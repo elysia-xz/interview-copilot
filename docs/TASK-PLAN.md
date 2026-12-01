@@ -490,7 +490,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-REPO-001` — 目录/文件存在性与基线 §3 一致性检查（脚本或清单比对）。
   - `UT-REPO-002` — `.gitignore` 规则命中检查（`git check-ignore` 覆盖表）。
   - `IT-REPO-001` — 仓库状态检查：工作区干净、跟踪文件清单不含构建产物与 `*.log`/`*.db`。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-01；证据见 docs/reports/TEST-REPORT-V0.1.md）
 
 ---
 
@@ -527,7 +527,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-REPO-003` — 规范文件存在性/必备章节检查（分支/提交/审查/文档索引）。
   - `UT-REPO-004` — 提交信息正则校验：合法样例通过、非法样例（缺 `Refs`、无 scope、大写开头）失败。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-01；证据见 docs/reports/TEST-REPORT-V0.1.md）
 
 ---
 
@@ -563,7 +563,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-ROOT-001` — 根 `package.json` 字段校验（workspaces/engines/version/包名）。
   - `UT-ROOT-002` — 根脚本键集合与基线 §11 一致；依赖版本与基线 §2.1 一致。
   - `IT-ROOT-001` — 干净环境 `npm ci` + `npm ls --depth=0` 校验。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-01；证据见 docs/reports/TEST-REPORT-V0.1.md）
 
 ---
 
@@ -594,7 +594,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-ENV-001` — 全通过场景：断言输出无 FAIL、退出码 0、每项格式合法。
   - `UT-ENV-002` — 缺失项场景：注入失败（mock PATH/环境变量），断言 FAIL 项、汇总与退出码 1。
   - `IT-ENV-001` — 在实机执行并与基线 §1 实测表逐项比对，记录允许的 WARN（pnpm/VS Build Tools）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-01；证据见 docs/reports/TEST-REPORT-V0.1.md）
 
 ---
 
@@ -2751,16 +2751,18 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 ## 10. 任务状态总表
 
-> **说明**：本表为 V0.1 任务状态的唯一汇总入口，**当前全部为 `TODO`**（尚未开工，仓库中仅有 docs）。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
+> **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
+>
+> **当前进度（2026-12-01）**：Sprint 0 第一批 TASK-001～TASK-004 已完成（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 60 项仍为 `TODO`。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
 | ID | 任务名称 | 依赖 | 预估 | 需求 | 状态 |
 |---|---|---|---|---|---|
-| TASK-001 | 仓库初始化与 Monorepo 目录骨架（git init、目录、.gitignore/.editorconfig、README） | — | 1d | FR-001 | TODO |
-| TASK-002 | 工程规范与协作约定（分支模型、提交规范、审查清单、文档索引） | TASK-001 | 0.5d | FR-001 | TODO |
-| TASK-003 | 根工作区与依赖锁定（npm workspaces、engines、.nvmrc、lock） | TASK-001 | 0.5d | FR-001 | TODO |
-| TASK-004 | 环境自检脚本 `scripts/check-env.ps1` | TASK-001 | 0.5d | FR-001 | TODO |
+| TASK-001 | 仓库初始化与 Monorepo 目录骨架（git init、目录、.gitignore/.editorconfig、README） | — | 1d | FR-001 | DONE |
+| TASK-002 | 工程规范与协作约定（分支模型、提交规范、审查清单、文档索引） | TASK-001 | 0.5d | FR-001 | DONE |
+| TASK-003 | 根工作区与依赖锁定（npm workspaces、engines、.nvmrc、lock） | TASK-001 | 0.5d | FR-001 | DONE |
+| TASK-004 | 环境自检脚本 `scripts/check-env.ps1` | TASK-001 | 0.5d | FR-001 | DONE |
 | TASK-005 | 后端 Maven 骨架 + Spring Boot 启动 + `/health` | TASK-003 | 1d | FR-004 | TODO |
 | TASK-006 | 后端统一基础设施（ApiResponse/ErrorCode/异常处理/traceId/日志） | TASK-005 | 1d | FR-004 | TODO |
 | TASK-007 | SQLite + Flyway V1/V2 + MyBatis 接入 + 迁移测试 | TASK-006 | 1.5d | FR-005、FR-006 | TODO |
@@ -2846,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 64 | 全部任务尚未开工（仓库仅有 docs） |
+| `TODO` | 60 | 尚未开工（TASK-005 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 0 | — |
+| `DONE` | 4 | TASK-001～TASK-004（2026-12-01，证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
@@ -3040,7 +3042,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - [ ] Sprint 划分与基线 §12 逐字一致：S0 = 001–014、S1 = 015–028、S2 = 029–042、S3 = 043–056、S4 = 057–064。
 - [ ] Sprint 0 的 14 条任务名称、依赖、预估与基线 §12 表格逐条一致（TASK-001–TASK-014）。
 - [ ] 每个任务都有 9 个固定字段（任务 ID、名称、需求描述、技术实现、前置依赖、修改文件、验收标准、测试用例、当前状态）。
-- [ ] 所有任务"当前状态"为 `TODO`；§10 汇总 64 TODO / 0 其他；无虚构完成状态。
+- [x] 任务状态与 §10 汇总一致：截至 2026-12-01，`DONE` = 4（TASK-001～TASK-004）、`TODO` = 60；无虚构完成状态。
 
 **B. 依赖与进度**
 

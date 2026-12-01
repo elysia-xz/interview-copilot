@@ -385,6 +385,10 @@ com.interviewcopilot
 
 补充说明：
 
+- **当前实现状态（2026-12-01，TASK-003 交付后）**：上表中 `check:env`、`lint`、`format` 已为**真实可用命令**（实测通过，见 `docs/reports/TEST-REPORT-V0.1.md`）；其余脚本（`dev`、`build`、`build:server`、`build:jre`、`build:installer`、`test`、`test:server`、`test:desktop`、`test:e2e`、`typecheck`、`verify`）为**显式未实现占位**——执行时打印 `TASK-0xx: not implemented` 并以退出码 **1** 结束，不存在"空跑即通过"。这些占位随 TASK-005/009/012/013/040/042 逐步替换为真实命令。
+- **Prettier 作用域**：根 `.prettierignore` 排除了 `docs/`、`*.md` 与 `scripts/*.ps1`（人工排版/含中文注释），Prettier 只作用于代码与配置文件；`npm run format` 只做校验（`--check`），写回请显式执行 `npx prettier --write <file>`。
+- **PowerShell 脚本编码**：含中文的 `.ps1` 必须保存为 **UTF-8 with BOM**（PS 5.1 按 ANSI 解析无 BOM 脚本会乱码并报语法错误）；`.editorconfig` 已对 `[*.ps1]` 声明 `charset = utf-8-bom`。
+- **换行符**：由 `.gitattributes` 统一——文本文件 LF，`*.ps1/*.cmd/*.bat` 为 CRLF。
 - 脚本统一由根 `package.json` 提供。需要只跑某个 workspace 的脚本时使用 `npm run <script> -w @interview-copilot/desktop` 之类的 workspace 形式，不要 `cd` 进去直接 `npx` 调工具（避免版本漂移与锁版失效）——设计补充。
 - 根脚本内部并行/等待使用 `concurrently` 10.0.7、`wait-on` 9.5.1、`cross-env` 10.1.0（基线 §2.1）；开发者无需自己再装这些工具。
 - 任何脚本行为变更（尤其 `dev`、`build`、`verify`）必须同步本文与 TEST-PLAN（门禁部分）。

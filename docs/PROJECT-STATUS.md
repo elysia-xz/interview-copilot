@@ -12,10 +12,12 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | Sprint 0（**未开工**：基础设施编码尚未开始） |
-| 已完成阶段 | 第一阶段：技术文档设计 + 架构一致性审查 |
-| 更新时间 | 2026-11-30 |
-| 代码状态 | 仓库中**无任何源码**，仅有 `docs/` 文档 |
+| 当前阶段 | Sprint 0（进行中） |
+| 已完成阶段 | 第一阶段：技术文档设计 + 架构一致性审查；Sprint 0 第一批（TASK-001～004） |
+| 更新时间 | 2026-12-01 |
+| 代码状态 | Monorepo 骨架 + 工程规范 + npm workspaces 已就绪；**无业务代码** |
+| 当前提交 | `4801240 chore(repo): initialize monorepo skeleton` |
+| 任务进度 | DONE 4 / 64（TODO 60） |
 
 ---
 
@@ -42,15 +44,35 @@
 - [x] 审查发现的 P0/P1 问题已由各文档作者修复并复审（详见各 `review-*.md` 的复审结论章节）
 - [x] 设计基线 `docs/_design-baseline.md` 冻结为唯一事实来源（含 ADR-001–020）
 
-### Sprint 0 功能（尚未开始，全部未勾选）
+### Sprint 0 第一批（TASK-001～TASK-004）— 全部 DONE
 
-- [ ] 项目初始化（Monorepo 骨架、git init、工程规范）
-- [ ] Electron 主窗口
-- [ ] Spring Boot 服务
-- [ ] SQLite
-- [ ] Flyway
+- [x] **TASK-001** 仓库初始化与 Monorepo 目录骨架
+  - `git init -b main` 完成，首次提交 `4801240`；目录树与基线 §3 一致（`apps/desktop`、`apps/server`、`packages/shared`、`scripts`、`docs`）
+  - `.gitignore`（12 类忽略规则经 `git check-ignore` 逐项验证）、`.editorconfig`、`.gitattributes`、`README.md`
+- [x] **TASK-002** 工程规范与协作约定
+  - `CONTRIBUTING.md`（分支模型、Conventional Commits + `Refs: TASK-0xx`、PR 流程、审查清单、红线）
+  - `.github/pull_request_template.md`、`.github/ISSUE_TEMPLATE/task.md`、`docs/README.md`（文档索引）
+  - `.prettierrc` + `.prettierignore`、`eslint.config.mjs`（ESLint 9 flat config）
+- [x] **TASK-003** 根工作区与依赖锁定
+  - 根 `package.json`（`private`、`workspaces:["apps/*","packages/*"]`、`engines`、11 个基线脚本 + 2 个补充脚本）
+  - `apps/desktop/package.json`、`packages/shared/package.json`、`.nvmrc`(24.18.0)
+  - `npm ci` 干净环境 13s 通过；`package-lock.json`（lockfileVersion 3）已提交
+- [x] **TASK-004** 环境自检脚本
+  - `scripts/check-env.ps1`（PS 5.1 兼容、UTF-8 BOM、只读、`-Json` 输出）
+  - 实测：`16 PASS / 3 WARN / 0 FAIL / 1 INFO`，退出码 0，耗时 2.6s；失败场景退出码 1
 
-> 说明：以上 5 项对应 Sprint 0 的 TASK-001/TASK-009/TASK-005/TASK-007，状态均为 **TODO**，尚未编码。勾选条件是对应任务卡验收标准全部通过且测试实际执行通过。
+### 尚未开始（Sprint 0 剩余）
+
+- [ ] **TASK-005** Spring Boot 后端骨架 + `/health`
+- [ ] **TASK-006** 后端统一基础设施（ApiResponse/ErrorCode/异常/traceId/日志）
+- [ ] **TASK-007** SQLite + Flyway V1/V2 + MyBatis 接入
+- [ ] **TASK-008** 本地令牌安全过滤器 + CORS
+- [ ] **TASK-009** Electron + Vue3 工程骨架
+- [ ] **TASK-010** 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题）
+- [ ] **TASK-011** Electron 托管 Java 服务
+- [ ] **TASK-012** 打包骨架（jar/JRE 构建、electron-builder、首次安装包）
+- [ ] **TASK-013** 冒烟脚本与 `verify.ps1`
+- [ ] **TASK-014** Sprint 0 验收
 
 ---
 
@@ -58,27 +80,30 @@
 
 - 无
 
-> 注：文档复审子任务（recheck 组）仍在收尾，不影响代码开工；其结论将并入 Sprint 0 开工前的文档冻结记录。
-
 ---
 
 ## 阻塞问题
 
-- 无
+- 无（截至本快照）
 
 > 已知环境约束（非阻塞，但影响实现方式）：
 > 1. 本机**未安装 pnpm** → 已决策使用 npm workspaces（ADR-001）。
 > 2. 本机**未安装 VS Build Tools / Windows SDK** → 禁止引入需本地编译的 Node 原生模块；凭据管理走 Java 侧 JNA（ADR-006）。
 > 3. 安装包**未签名**（无证书）→ SmartScreen 提示属预期（ADR-011）。
-> 4. PowerShell 5.1 默认执行策略为 Restricted → 脚本执行需 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 或使用 `npm.cmd`。
+> 4. PowerShell 5.1 执行策略为 Restricted → 统一使用 `npm.cmd`，脚本不修改系统策略。
+>
+> 遗留风险（不阻塞本阶段，TASK-009 前置处理）：
+> - **Electron 二进制未就绪**：npm 11.16 的 `allowScripts` 拦截 postinstall，且下载极慢。TASK-009 开工前需执行 `npm approve-scripts electron` 或配置 `ELECTRON_MIRROR` 后重装。
 
 ---
 
 ## 下一步
 
-1. 初始化 Monorepo（TASK-001–TASK-004：目录骨架、工程规范、工作区与依赖锁定、环境自检脚本）。
-2. 建立前后端启动机制（TASK-005 后端骨架 + `/health`，TASK-009 Electron 骨架，TASK-011 托管 Java 进程）。
-3. 打通 SQLite + Flyway 迁移（TASK-007），并完成 Sprint 0 验收（TASK-014）。
+1. **TASK-005**：Spring Boot 后端骨架 + `/health`（依赖 TASK-003，已满足）
+2. **TASK-009**：Electron + Vue3 工程骨架（依赖 TASK-003；需先解决 Electron 二进制）
+3. **TASK-011**：Electron 托管 Java 进程（依赖 TASK-005、TASK-008、TASK-009）
+
+> 执行顺序以 `docs/TASK-PLAN.md` 的依赖关系为准；TASK-006～TASK-008 可与 TASK-009 并行。
 
 ---
 
@@ -86,4 +111,5 @@
 
 | 日期 | 变更 | 操作人 |
 |---|---|---|
+| 2026-12-01 | TASK-001～TASK-004 完成并转 DONE；新建 `docs/reports/TEST-REPORT-V0.1.md`；首次提交 `4801240` | Lead |
 | 2026-11-30 | 建立本文件；登记第一阶段文档完成、Sprint 0 未开工 | Lead |

@@ -22,6 +22,7 @@
     "test": "node -e \"console.error('TASK-013: not implemented');process.exit(1)\"",
     "test:server": "node -e \"console.error('TASK-005: not implemented');process.exit(1)\"",
     "test:desktop": "node -e \"console.error('TASK-040: not implemented');process.exit(1)\"",
+    "test:e2e": "node -e \"console.error('TASK-042: not implemented');process.exit(1)\"",
     "lint": "eslint .",
     "format": "prettier --check .",
     "typecheck": "node -e \"console.error('TASK-009: not implemented');process.exit(1)\"",
