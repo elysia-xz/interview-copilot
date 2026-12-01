@@ -1,0 +1,62 @@
+# ---- 依赖与构建产物 ----
+node_modules/
+dist/
+build/
+out/
+target/
+*.tsbuildinfo
+
+# ---- 日志 ----
+*.log
+logs/
+npm-debug.log*
+yarn-error.log*
+
+# ---- 本地数据库（SQLite，含 WAL/SHM 边车文件）----
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ---- 环境变量与密钥（禁止提交任何真实凭据）----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+secrets/
+
+# ---- 测试与覆盖率产物 ----
+coverage/
+test-results/
+playwright-report/
+.nyc_output/
+
+# ---- IDE / 编辑器（只忽略个人配置，共享配置需提交）----
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.local
+*.swp
+
+# .vscode 中仅忽略个人本地文件，共享的 extensions/settings 允许提交
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ---- Electron Builder 临时产物 ----
+release/
+*.exe
+*.msi
+*.nsis
+*.7z
+
+# ---- 安装包输出 ----
+InterviewCopilot-*.exe
+
+# ---- 其它 ----
+*.bak
+*.tmp

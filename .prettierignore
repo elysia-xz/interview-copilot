@@ -1,0 +1,24 @@
+# Prettier 忽略清单
+# 说明：Markdown 文档为人工排版（大量表格、Mermaid、中文全角标点），
+# 自动格式化会破坏可读性与 mermaid 语法，故排除；Prettier 只作用于代码文件。
+
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+out/
+target/
+coverage/
+test-results/
+playwright-report/
+
+# 文档（人工排版）
+docs/
+*.md
+
+# 锁文件与生成文件
+package-lock.json
+*.tsbuildinfo
+
+# PowerShell 脚本含中文注释，按 BOM/CRLF 约定维护，不走 Prettier
+scripts/*.ps1

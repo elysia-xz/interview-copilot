@@ -1,0 +1,23 @@
+# 换行符统一策略（跨平台一致）
+# 文本文件默认 LF，与 .editorconfig 的 end_of_line=lf 一致；
+# Windows 脚本保持 CRLF（cmd/PowerShell 兼容性更好）。
+
+* text=auto eol=lf
+
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+
+# 二进制文件不做换行转换
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.ico    binary
+*.gif    binary
+*.exe    binary
+*.dll    binary
+*.jar    binary
+*.zip    binary
+
+# 锁文件：diff 噪音大，但仍需纳入版本控制
+package-lock.json  text eol=lf

@@ -1,0 +1,16 @@
+{
+  "name": "@interview-copilot/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interview Copilot 前后端共享类型与常量（IPC 契约、API DTO、错误码）",
+  "type": "module",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=24.18.0 <25"
+  }
+}

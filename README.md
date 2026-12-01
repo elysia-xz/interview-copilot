@@ -1,0 +1,110 @@
+# Interview Copilot
+
+Windows 本地优先的 AI 面试与笔试辅助桌面应用（Electron + Vue 3 + Java 21 + SQLite）。
+
+> **一句话定位**：在**面试方明确允许**的前提下，为求职者提供 AI 模拟面试、实时问答辅助、笔试训练与个人面试知识库的**本地优先**桌面工具。
+
+---
+
+## 产品红线（不可协商）
+
+本项目**永久不实现**以下能力，任何 PR 出现即拒绝合并：
+
+1. 隐藏 AI 使用痕迹、伪装人类作答、欺骗考官；
+2. 规避监考、绕过考试检测、对抗屏幕录制/监考软件（**不启用** `setContentProtection` 等使窗口对录屏/共享不可见的能力）；
+3. 隐蔽后台截屏、OCR 窃取题目、注入其他进程、模拟键鼠代替用户操作；
+4. 任何"阅后即焚""对考官隐藏"类功能。
+
+使用本产品前，用户须自行确认已获得面试方/考试方的明确授权。窗口交互透明可控，产品名与"AI 辅助"标识常显。
+
+---
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 桌面端 | Electron 45.5.0、Vue 3.5.46、TypeScript 5.9.3、Element Plus 2.14.9、Tailwind CSS 3.4.19 |
+| 构建 | electron-vite 6.0.0、Vite 8.4.0、electron-builder 26.18.0 |
+| 后端 | Java 21、Spring Boot 3.5.16、MyBatis 3.0.5、Maven |
+| 数据库 | SQLite 3（Flyway 11.7.2 迁移） |
+| AI | 多供应商（OpenAI Compatible / OpenAI / Anthropic / Gemini / DeepSeek），SSE 流式 |
+| 安全 | Windows Credential Manager（JNA）、127.0.0.1 绑定、contextIsolation |
+| 架构 | Monorepo、模块化单体、本地优先、不依赖云端业务服务器 |
+
+---
+
+## 目录结构
+
+```text
+interview-copilot/
+├── apps/
+│   ├── desktop/          # Electron + Vue 3 桌面端（@interview-copilot/desktop）
+│   │   ├── electron/     # 主进程：main/{windows,backend,ipc,security,store}、preload
+│   │   └── src/          # 渲染进程：router/layouts/views/components/stores/services/composables/styles/types
+│   └── server/           # Spring Boot 后端（Maven，不参与 npm workspace）
+│       └── src/main/{java/com/interviewcopilot,resources}
+├── packages/
+│   └── shared/           # 前后端共享类型与常量（@interview-copilot/shared）
+├── scripts/              # 开发与构建脚本（check-env.ps1 等）
+├── docs/                 # 全部技术文档（见下方索引）
+├── .editorconfig
+├── .gitignore
+├── package.json          # 根工作区（npm workspaces）
+└── README.md
+```
+
+---
+
+## 快速启动
+
+**完整步骤以 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) 为准**，此处只给最短路径：
+
+```powershell
+# 0) 若执行策略受限（Windows PowerShell 5.1 默认 Restricted）
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+# 1) 检查环境（只读，不修改系统）
+npm.cmd run check:env
+
+# 2) 安装依赖（npm workspaces，一次装齐全仓库）
+npm.cmd install
+
+# 3) 启动开发（需 TASK-005/TASK-009/TASK-011 完成后可用）
+npm.cmd run dev
+```
+
+> 说明：Sprint 0 阶段部分根脚本为**显式未实现占位**（会打印 `not implemented` 并以非 0 退出），避免"空跑即通过"。
+
+---
+
+## 文档索引
+
+> `docs/_design-baseline.md` 是**唯一事实来源**；交付文档与之冲突时以基线为准。
+
+| 文档 | 说明 |
+|---|---|
+| [_design-baseline.md](docs/_design-baseline.md) | 设计基线（版本矩阵、数据模型、API、ADR-001–020） |
+| [PRD.md](docs/PRD.md) | 产品需求（FR-001–FR-018、非功能需求、红线） |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计（模块边界、时序图、技术决策） |
+| [DATABASE.md](docs/DATABASE.md) | 数据库设计（V1/V2 DDL、数据字典、Flyway 策略） |
+| [ER-DIAGRAM.md](docs/ER-DIAGRAM.md) | ER 图 |
+| [API.md](docs/API.md) | 本地 API 规范（26 端点、SSE 协议、错误码） |
+| [AI-INTEGRATION.md](docs/AI-INTEGRATION.md) | AI 集成（多协议适配、流式归一化） |
+| [ELECTRON.md](docs/ELECTRON.md) | 桌面端设计（IPC、窗口、快捷键、CSP） |
+| [SECURITY.md](docs/SECURITY.md) | 安全设计（威胁模型、密钥生命周期） |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | 开发指南（环境、脚本、规范、常见问题） |
+| [TEST-PLAN.md](docs/TEST-PLAN.md) | 测试计划 |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | 部署与打包 |
+| [TASK-PLAN.md](docs/TASK-PLAN.md) | 任务计划（TASK-001–TASK-064） |
+| [PROJECT-STATUS.md](docs/PROJECT-STATUS.md) | 项目状态看板 |
+| [README.md](docs/README.md) | 文档索引与维护约定 |
+
+---
+
+## 协作约定
+
+分支模型、提交规范（Conventional Commits + `Refs: TASK-0xx`）与 PR 审查清单见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+
+## 许可
+
+内部项目，未授权不得外部分发。
