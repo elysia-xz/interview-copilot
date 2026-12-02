@@ -1384,3 +1384,50 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 |---|---|---|
 | R-40 | 空闲超时依赖看门狗轮询（250ms 精度） | 可接受；如未来需要更精确可改 `BodySubscriber` 自定义实现 |
 | R-41 | `stream_options.include_usage` 对不支持的供应商可能返回 400 | 已在错误映射中归为 BAD_RESPONSE；TASK-023 可加"不支持则重试无该字段"的容错 |
+---
+---
+
+# 批次 18：TASK-021（Anthropic 协议适配器）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 18） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-021 |
+| 结论 | **通过**（243 后端用例全绿；桩上游覆盖事件序列/请求头/错误/取消） |
+
+## B18.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `AnthropicEventParser` | 按 `event:` + `data:` 分派：`message_start`（input_tokens）、`content_block_delta`（`text_delta`→TextDelta、`thinking_delta`→ReasoningDelta）、`message_delta`（output_tokens）、`message_stop`→Completed、`error`→按 `error.type` 映射；忽略 ping/坏行 |
+| `AnthropicRequestBuilder` | system 抽到顶层、`max_tokens` 必填（缺省 4096）、`stream:true`；头含 `x-api-key` + `anthropic-version: 2023-06-01`，extraHeaders 不得覆盖鉴权/版本头 |
+| `AnthropicErrorMapper` | 401/403→AUTH_FAILED、429 与 **529 overloaded**→RATE_LIMITED、5xx→CONNECT_FAILED、408/504→TIMEOUT、400+`prompt is too long`/context→CONTEXT_TOO_LONG、404（models 不支持）→BAD_RESPONSE |
+| `AnthropicAdapter` | `POST /v1/messages` 流式；复用 TASK-019 的 TimeoutPolicy/看门狗/取消机制；`testConnection` 走 `/v1/models` |
+
+**Usage 合并去重**：`message_start` 的 input_tokens 与 `message_delta` 的 output_tokens **合并为一条** `Usage`，仅上报一次（验收项）。
+
+## B18.2 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 243, Failures: 0, Errors: 0, Skipped: 0**（新增 19 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `AnthropicParsingTest`（UT-ANTHROPIC-001/002） | 11 | 完整事件序列（文本拼接 `JVM 内存`、usage 25/9、Completed）、thinking 分离、**usage 只上报一次**、缺 message_stop 时 finish 补齐、error 事件按 type 映射（overloaded/auth）、ping/坏行容错；请求体 system 抽取、max_tokens 默认 4096、头含 x-api-key 与 version、**禁止覆盖版本头**、状态码映射（含 529） |
+| `AnthropicAdapterTest`（IT-ANTHROPIC-001） | 8 | 桩上游流式（含 reasoning 与合并 usage）、缺 message_stop 仍完成、401 不泄漏、529→RATE_LIMITED、**取消后 1.5s 内返回**、`testConnection` 只打 `/v1/models`（对话请求=0）、`/v1/models` 404→BAD_RESPONSE、协议为 ANTHROPIC |
+
+门禁：`npm run verify` → 5/5 PASS。
+
+## B18.3 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实 Anthropic 端点联调 | 需真实 Key 与外网 |
+| 模型同步桥接到 provider 层 | TASK-023 |
+
+## B18.4 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-42 | Anthropic `thinking` 块仅在 `thinking_delta` 时映射为 ReasoningDelta | 与基线 §8 一致；如需完整 thinking 开关（`thinking` 参数）留待后续 |
+| R-43 | 部分第三方 Anthropic 兼容网关可能不支持 `/v1/models` | 已映射 BAD_RESPONSE 并在 UI 提示手工添加模型 |

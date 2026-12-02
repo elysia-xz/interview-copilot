@@ -1261,7 +1261,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-ANTHROPIC-001` — 事件解析（message_start/content_block_delta/message_delta/message_stop/error）。
   - `UT-ANTHROPIC-002` — 请求体与请求头组装、usage 合并去重。
   - `IT-ANTHROPIC-001` — `HttpServer` 桩流式全链路 + 错误/取消路径。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 18」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～020；剩余 TASK-021～TASK-028。
+> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～021；剩余 TASK-022～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2784,7 +2784,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-018 | 模型 CRUD、模型同步与聚合端点 | TASK-017 | 1.5d | FR-009 | DONE |
 | TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | DONE |
 | TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | DONE |
-| TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
+| TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | DONE |
 | TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
 | TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | TODO |
 | TASK-024 | 提示词模板、上下文装配与 Token 估算 | TASK-007、TASK-019 | 1.5d | FR-011 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 44 | Sprint 1 剩余（TASK-021 起） |
+| `TODO` | 43 | Sprint 1 剩余（TASK-022 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 20 | Sprint 0 全部 + TASK-015～020 |
+| `DONE` | 21 | Sprint 0 全部 + TASK-015～021 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
