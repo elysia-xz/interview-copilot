@@ -6,9 +6,14 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import com.interviewcopilot.provider.dto.AggregatedModelResponse;
 import com.interviewcopilot.provider.entity.AiModel;
 
-/** {@code ai_model} 最小数据访问（完整 CRUD 在 TASK-018 扩展）。 */
+/**
+ * {@code ai_model} 数据访问（TASK-018）。
+ *
+ * <p>读用注解；写与聚合查询在 {@code mapper/provider/ModelMapper.xml}。
+ */
 @Mapper
 public interface AiModelMapper {
 
@@ -24,4 +29,24 @@ public interface AiModelMapper {
     /** 某供应商下的模型数量（列表页 modelCount）。 */
     @Select("SELECT COUNT(*) FROM ai_model WHERE provider_id = #{providerId}")
     int countByProviderId(@Param("providerId") long providerId);
+
+    /** 按 (provider_id, model_key) 查重。 */
+    @Select("SELECT * FROM ai_model WHERE provider_id = #{providerId} AND model_key = #{modelKey}")
+    AiModel findByProviderAndKey(
+            @Param("providerId") long providerId, @Param("modelKey") String modelKey);
+
+    /** 新增（XML，回填主键）。 */
+    int insert(AiModel model);
+
+    /** 部分更新（XML 动态 SET）。 */
+    int update(AiModel model);
+
+    /** 删除（XML）。 */
+    int deleteById(@Param("id") long id);
+
+    /** 清除某供应商的默认标记（设置新默认前调用）。 */
+    int clearDefault(@Param("providerId") long providerId);
+
+    /** 聚合模型视图（XML）：仅启用供应商；{@code enabledOnly=true} 时再过滤启用模型。 */
+    List<AggregatedModelResponse> listAggregated(@Param("enabledOnly") boolean enabledOnly);
 }

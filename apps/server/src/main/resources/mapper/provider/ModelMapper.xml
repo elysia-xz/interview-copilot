@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  ai_model 写操作与聚合查询（TASK-018）。
+  读操作（findById/listByProviderId/countByProviderId）使用接口注解。
+-->
+<mapper namespace="com.interviewcopilot.provider.repository.AiModelMapper">
+
+    <insert id="insert" parameterType="com.interviewcopilot.provider.entity.AiModel"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO ai_model
+            (provider_id, model_key, display_name, context_window, max_output_tokens,
+             supports_stream, supports_reasoning, default_temperature, is_default,
+             enabled, sort_order, created_at, updated_at)
+        VALUES
+            (#{providerId}, #{modelKey}, #{displayName}, #{contextWindow}, #{maxOutputTokens},
+             COALESCE(#{supportsStream}, 1), COALESCE(#{supportsReasoning}, 0),
+             COALESCE(#{defaultTemperature}, 0.7), COALESCE(#{isDefault}, 0),
+             COALESCE(#{enabled}, 1), COALESCE(#{sortOrder}, 0),
+             COALESCE(#{createdAt}, strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+             COALESCE(#{updatedAt}, strftime('%Y-%m-%dT%H:%M:%fZ','now')))
+    </insert>
+
+    <update id="update" parameterType="com.interviewcopilot.provider.entity.AiModel">
+        UPDATE ai_model
+        <set>
+            <if test="displayName != null">display_name = #{displayName},</if>
+            <if test="contextWindow != null">context_window = #{contextWindow},</if>
+            <if test="maxOutputTokens != null">max_output_tokens = #{maxOutputTokens},</if>
+            <if test="supportsStream != null">supports_stream = #{supportsStream},</if>
+            <if test="supportsReasoning != null">supports_reasoning = #{supportsReasoning},</if>
+            <if test="defaultTemperature != null">default_temperature = #{defaultTemperature},</if>
+            <if test="isDefault != null">is_default = #{isDefault},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM ai_model WHERE id = #{id}
+    </delete>
+
+    <update id="clearDefault">
+        UPDATE ai_model
+           SET is_default = 0,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         WHERE provider_id = #{providerId}
+           AND is_default = 1
+    </update>
+
+    <!-- 聚合视图：仅启用供应商 + （可选）仅启用模型，按供应商排序、模型排序、id 排序 -->
+    <select id="listAggregated" resultType="com.interviewcopilot.provider.dto.AggregatedModelResponse">
+        SELECT m.id                AS id,
+               m.provider_id       AS providerId,
+               p.code              AS providerCode,
+               p.name              AS providerName,
+               p.protocol          AS protocol,
+               m.model_key         AS modelKey,
+               m.display_name      AS displayName,
+               m.context_window    AS contextWindow,
+               m.max_output_tokens AS maxOutputTokens,
+               m.supports_stream   AS supportsStream,
+               m.supports_reasoning AS supportsReasoning,
+               m.default_temperature AS defaultTemperature,
+               m.is_default        AS isDefault,
+               m.enabled           AS enabled,
+               m.sort_order        AS sortOrder
+          FROM ai_model m
+          JOIN ai_provider p ON p.id = m.provider_id
+         WHERE p.enabled = 1
+        <if test="enabledOnly != null and enabledOnly">
+           AND m.enabled = 1
+        </if>
+         ORDER BY p.sort_order ASC, p.id ASC, m.sort_order ASC, m.id ASC
+    </select>
+
+</mapper>

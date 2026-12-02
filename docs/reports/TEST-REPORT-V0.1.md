@@ -1207,3 +1207,67 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 |---|---|---|
 | R-33 | 列表为一次性返回（不分页），与 API.md §5.3.1 一致 | 供应商数量级小，符合契约 |
 | R-34 | `name` 中文经 PowerShell 控制台显示为乱码 | 仅控制台编码问题；DB 与 JSON 均为 UTF-8（已核对存储值） |
+---
+---
+
+# 批次 15：TASK-018（模型 CRUD、同步与聚合端点）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 15） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-018 |
+| 结论 | **通过**（170 后端用例全绿 + 真机 HTTP 端到端 8 步） |
+
+## B15.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 端点 | `GET/POST /providers/{id}/models`、`POST /providers/{id}/models/sync`、`PUT/DELETE /models/{id}`、`GET /models?enabledOnly=` |
+| DTO | `ModelCreateRequest` / `ModelUpdateRequest`（Bean Validation：正整数、温度 0–2）/ `ModelResponse` / `AggregatedModelResponse`（含 providerCode/providerName/protocol）/ `ModelSyncResult{imported,updated,items}` |
+| 持久化 | `AiModelMapper` 读用注解、写用 XML（动态 SET + 回填主键 + `clearDefault` + `listAggregated` 联表） |
+| 单默认语义 | 设置 `isDefault=true` 时同事务内 `clearDefault(providerId)`；删除默认模型**不自动指定**新默认 |
+| 同步 | 只增不删；已存在模型仅更新展示名（保留用户 enabled/temperature/sortOrder 等）；供应商首个模型自动置默认；失败整批回滚 |
+| 解耦 | 新增 `RemoteModelDiscovery` 端口 + `RemoteModelInfo`；`UnavailableModelDiscovery` 作为 TASK-020–022 接入前的兜底（返回可读 502） |
+
+## B15.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-36** | 59 个 Spring 用例连锁失败：`No qualifying bean of type RemoteModelDiscovery` | 把 `@Component` 与 `@ConditionalOnMissingBean` 放在同一实现类上，条件评估与组件扫描顺序不可靠，Bean 未注册 | 改为 `ModelDiscoveryConfig` 中的 `@Bean + @ConditionalOnMissingBean`（条件在用户 Bean 之后评估，行为确定） |
+
+## B15.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 170, Failures: 0, Errors: 0, Skipped: 0**（新增 20 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `ModelServiceTest` | 13 | 创建字段、重复 modelKey 409、未知供应商 404、**单默认语义**（创建/更新切默认）、更新字段、禁止改 providerId/modelKey、温度越界、删除默认后无默认、删除不存在 404、聚合 enabledOnly 过滤、禁用供应商模型不进聚合、供应商删除级联 |
+| `ModelSyncTest` | 7 | 首次同步全导入且首个为默认、二次同步 imported=0/updated=变化数、**保留用户设置且不删除远端消失模型**、无 Key 拒绝、供应商禁用拒绝、上游 401 整批回滚、不可解析 → BAD_RESPONSE |
+
+## B15.4 真机 HTTP 端到端（jar + 端口 18831）
+
+```text
+1) 新增模型（isDefault=true, temperature=0.6）   → id=1，isDefault=true，temperature=0.6
+2) 重复 modelKey                               → 409
+3) 第二个模型设为默认                           → model_count=2，default_count=1，default_key=m-two
+4) PUT 更新（温度 0.2 / enabled=false）         → temperature=0.2，enabled=false
+5) 聚合列表                                    → all 含 m1；enabledOnly 不含 m1；含 providerCode
+6) 删除默认模型                                → remaining=1，default_after_delete=0
+7) 同步（尚无适配器）                          → 502 AI_PROVIDER_BAD_RESPONSE（可读提示）
+8) 删除供应商后访问其模型                       → 404（级联删除生效）
+```
+
+## B15.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实上游模型同步 | 适配器属 TASK-020–022；本任务以桩（`@MockBean RemoteModelDiscovery`）验证 |
+| 上游 429/超时映射 | 由适配器实现，TASK-023 端到端验证 |
+
+## B15.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-35 | `UnavailableModelDiscovery` 为临时兜底 | TASK-020–022 提供实现后自动让位（`@ConditionalOnMissingBean`） |
+| R-36 | 同步只更新 displayName | 与 API.md §5.3.7 设计补充一致（保留用户设置，避免覆盖） |
