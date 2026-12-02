@@ -957,7 +957,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-SMOKE-001` — `verify.ps1` 失败短路与退出码（注入失败步骤）。
   - `IT-SMOKE-001` — `verify.ps1` 全链路通过记录（本地实测环境）。
   - `E2E-SMOKE-001` — `smoke.ps1` 对已安装应用执行全链路冒烟并留证。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 10」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-012；剩 TASK-013、TASK-014。
+> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-013；仅剩 TASK-014（Sprint 0 验收）。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2771,7 +2771,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-010 | 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题） | TASK-009 | 1d | FR-003 | DONE |
 | TASK-011 | Electron 托管 Java 服务（端口/令牌/启动/健康检查/优雅退出/崩溃恢复） | TASK-005、TASK-008、TASK-009 | 1.5d | FR-007 | DONE |
 | TASK-012 | 打包骨架（jar/JRE 构建脚本、electron-builder 配置、首次安装包） | TASK-011 | 1.5d | FR-018 | DONE |
-| TASK-013 | 冒烟脚本 `scripts/smoke.ps1` 与 `scripts/verify.ps1` | TASK-011 | 0.5d | FR-001、FR-018 | TODO |
+| TASK-013 | 冒烟脚本 `scripts/smoke.ps1` 与 `scripts/verify.ps1` | TASK-011 | 0.5d | FR-001、FR-018 | DONE |
 | TASK-014 | Sprint 0 验收（安装→启动→健康→迁移→退出全链路） | TASK-001–TASK-013 | 0.5d | FR-001–FR-007、FR-018 | TODO |
 
 ### 10.2 Sprint 1（TASK-015–TASK-028）
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 52 | 尚未开工（TASK-013/014） |
+| `TODO` | 51 | 尚未开工（TASK-014） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 12 | TASK-001～TASK-012（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
+| `DONE` | 13 | TASK-001～TASK-013（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

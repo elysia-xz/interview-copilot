@@ -793,3 +793,76 @@ OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
 |---|---|---|
 | R-22 | 设置页 EP 组件使 `SettingsView` chunk 约 300 kB | TASK-054 前端性能优化时按需拆分 |
 | R-23 | 主题仅内存态，未持久化到 `app_setting` | TASK-048 接入持久化 |
+---
+---
+
+# 批次 10：TASK-013（质量门禁与冒烟脚本）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 10） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-013 |
+| 结论 | **通过**（verify 五步全绿 29.8s；smoke 10/10 全通过） |
+
+## B10.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| `scripts/verify.ps1` | 步骤表 lint → test:server → test:desktop → build:server → build；逐步打印 `[PASS]/[FAIL]` 与耗时，失败立即停止；支持 `-SkipTests`、`-Only <step>` |
+| `scripts/smoke.ps1` | 可执行文件探测 → 端口空闲 → 启动 → 健康（status=UP）→ `db=UP` → 数据库文件 → 退出 → 无残留 app/java → 端口释放；输出 `[PASS]/[FAIL]` 与汇总；支持 `-ExePath`/`-Port`/`-DataDir`/`-TimeoutSeconds` |
+| 根脚本接线 | `test` = `test:server && test:desktop`；`test:server` = `apps\server\mvnw.cmd -f apps/server/pom.xml -B test`；`test:desktop` = `npm run test -w @interview-copilot/desktop`；`verify` / `smoke` 指向对应 ps1 |
+| 契约测试 | `apps/desktop/test/scripts.test.ts`（5 例）：脚本存在、UTF-8 BOM、verify 步骤顺序、smoke 关键断言、根脚本非占位 |
+
+## B10.2 缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-23 | `verify.ps1` 首步 lint 即 FAIL（0s） | 步骤通过 `Invoke-Step 'lint' { }` 传了空命令字符串 | 改为显式 `$steps` 命令表（name + command），顺序执行 |
+| D-24 | `npm run test:server` 报 `mvnw.cmd 不是内部或外部命令` | `mvnw.cmd` 位于 `apps/server`，不在 PATH | 脚本改为 `apps\server\mvnw.cmd -f apps/server/pom.xml -B test` |
+| D-25 | `scripts.test.ts` lint 报 `no-require-imports` | 在测试内使用 `require('node:fs')` | 改为顶层 `import { readFileSync }` |
+| D-26 | 一次错误替换导致测试文件结构残缺 | 文本替换误删了 `describe` 开头 | 重写整文件并复跑 |
+
+## B10.3 执行结果
+
+**`npm run verify`**
+
+```text
+lint         PASS       1.4
+test:server  PASS      18.1
+test:desktop PASS       2.3
+build:server PASS       6.1
+build        PASS       1.9
+结论：verify 全部通过
+```
+
+**`npm run smoke`**（针对 `dist/win-unpacked/Interview Copilot.exe`）
+
+```text
+[PASS] 应用可执行文件 — ...\dist\win-unpacked\Interview Copilot.exe
+[PASS] 端口可用性 — 18765 空闲
+[PASS] 启动应用 — PID 11656
+[PASS] 本地服务健康 — 18765/api/v1/health → 200 status=UP
+[PASS] 数据库状态 — db=UP
+[PASS] 数据库文件 — %APPDATA%\InterviewCopilot\data\interview-copilot.db
+[PASS] 退出应用 — 进程已结束
+[PASS] 无残留应用进程 — 0 个
+[PASS] 无残留 java 进程 — 0 个
+[PASS] 端口释放 — 18765 已释放
+汇总：10 PASS / 0 FAIL
+```
+
+**单元测试**：`npm run test -w desktop` → **43 passed**（新增 scripts 契约 5 例）。
+
+## B10.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| `-Only` / `-SkipTests` 参数组合的完整矩阵 | 已实现并做 `-Only lint` 冒烟；全矩阵留待 TASK-042 |
+| 安装后应用（非 win-unpacked）的 smoke | `-ExePath` 参数已支持，安装后路径在 TASK-058 复核 |
+
+## B10.5 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-24 | smoke 依赖 `dist/win-unpacked` 或已安装应用 | 文档已说明先执行 `build:installer` |
