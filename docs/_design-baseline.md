@@ -426,7 +426,7 @@ public interface AiProtocolAdapter {
 ## 9. 安全基线
 
 1. **API Key 生命周期**：明文只存在于 (a) 用户输入端 (b) Java 进程内存 (c) Windows Credential Manager（`CRED_TYPE_GENERIC`, `Persist=LOCAL_MACHINE`，target `InterviewCopilot:ai-provider:<providerCode>`，用户名 `interview-copilot`）。渲染进程/主进程/DB/日志均无明文；GET 接口仅返回 `hasCredential` 与 `keyHint`（末 4 位）。
-2. **CredMan 实现**：Java + JNA `Advapi32Util.credRead/credWrite/credDelete`；写入失败时**默认不保存**，仅在用户明确确认后降级 DPAPI（`CryptProtectData`，用户级）写 `%APPDATA%\InterviewCopilot\secrets\<providerCode>.bin`，并在设置页持续展示"降级存储"状态（ADR-019）。启动时如 CredMan 不可用不阻塞应用，禁用保存并提示。
+2. **CredMan 实现**：Java + JNA 直接声明 advapi32 的 `CredReadW/CredWriteW/CredDeleteW/CredFree`（JNA 5.19.1 的 `jna-platform` 未内置 `WinCred`/`Advapi32Util.cred*`，故在 `WinCredApi` 中自声明等价绑定，依赖仍为 JNA）；写入失败时**默认不保存**，仅在用户明确确认后降级 DPAPI（`CryptProtectData`，用户级）写 `%APPDATA%\InterviewCopilot\secrets\<providerCode>.bin`，并在设置页持续展示"降级存储"状态（ADR-019）。启动时如 CredMan 不可用不阻塞应用，禁用保存并提示。
 3. **本地 API 防护**：仅 127.0.0.1；32B 随机令牌每启动轮换；常量时间比较（`MessageDigest.isEqual`）；令牌不落盘、不写日志；CORS 允许 `http://localhost:5173`（dev）与 `Origin: null`（file:// prod），其余拒绝；无 CSRF token（本地无浏览器 cookie 会话，靠自定义头 + Origin 校验）。
 4. **Electron 加固**：`contextIsolation:true`、`nodeIntegration:false`、`sandbox:true`、`webviewTag:false`、`webSecurity:true`；preload 仅暴露 §5 白名单；`setWindowOpenHandler` 一律 deny，外链走 `shell.openExternal`（仅 http/https 且非 file）；拦截 `will-navigate` 到非应用 origin；禁用 `remote` 模块。
 5. **CSP**（生产通过 `session.defaultSession.webRequest.onHeadersReceived` 注入）：`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:*; object-src 'none'; frame-src 'none'; base-uri 'none'`。开发模式放宽 `connect-src` 以支持 Vite HMR，但不得引入远程脚本。

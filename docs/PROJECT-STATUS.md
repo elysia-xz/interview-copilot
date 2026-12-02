@@ -12,11 +12,11 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | **Sprint 0 已完成**（TASK-001～TASK-014 全部 DONE）；下一阶段 Sprint 1 |
+| 当前阶段 | **Sprint 1 进行中**（TASK-015 已完成；Sprint 0 全部 14 项已完成） |
 | 已完成阶段 | 技术文档设计 + 架构一致性审查；**Sprint 0 全部 14 个任务** |
 | 更新时间 | 2026-12-02 |
 | 代码状态 | 可安装的 Windows 桌面应用骨架：Electron + Vue 3 前端、Spring Boot 后端、SQLite/Flyway、进程托管、NSIS 安装包 |
-| 任务进度 | **DONE 14 / 64**（Sprint 0 全部完成；Sprint 1 起 50 项待做） |
+| 任务进度 | **DONE 15 / 64**（Sprint 0 全部 + TASK-015；Sprint 1 剩余 13 项） |
 | 验收结论 | `npm run verify` 5/5 PASS；`npm run smoke` 10 PASS / 0 FAIL；安装→启动→卸载全链路通过 |
 
 ---
@@ -48,10 +48,15 @@
 | TASK-013 | 质量门禁 `verify.ps1` + 冒烟 `smoke.ps1` | `b175704` |
 | TASK-014 | Sprint 0 全链路验收（干净环境 → 安装 → 运行 → 卸载） | 见下 |
 
-### 尚未开始（Sprint 1 起）
+### Sprint 1（TASK-015～TASK-028）
 
-- [ ] **TASK-015** 凭据服务与 Windows Credential Manager（JNA）
-- [ ] TASK-016～TASK-028（Sprint 1：凭据降级、供应商/模型 CRUD、AI 三协议适配器、SSE 服务端、设置/提示词）
+- [x] **TASK-015** 凭据服务与 Windows Credential Manager（JNA）— DONE 2026-12-02
+  - `CredentialService`（save/load/exists/delete/backend）+ `WindowsCredentialManager`（按 code 分锁、幂等删除、错误码映射）
+  - `WinCredApi`：JNA 直接声明 advapi32 `Cred*`（JNA 5.19.1 无内置 `WinCred`，已修正基线表述）
+  - `MaskUtil`：target/keyHint(code 长度 ≥8 取末 4 位)/脱敏
+  - 实测：106 后端用例全绿（含 5 个真机 CredMan 用例 + 结构断言 type=1/persist=2/userName）
+- [ ] **TASK-016** DPAPI 降级、启动自检与密钥掩码
+- [ ] TASK-017～TASK-028（供应商/模型 CRUD、AI 三协议适配器、提示词/设置/会话消息、SSE 服务端）
 - [ ] Sprint 2～4（TASK-029～TASK-064）
 
 ---
@@ -78,13 +83,12 @@
 
 ## 下一步
 
-**Sprint 1（TASK-015 起）**，建议顺序：
+**Sprint 1 剩余（按依赖）**：
 
-1. **TASK-015**：凭据服务 + Windows Credential Manager（JNA）— 依赖 TASK-007 ✅
-2. **TASK-016**：DPAPI 降级 + 启动自检 + 掩码
-3. **TASK-017/018**：供应商 / 模型 CRUD 与同步
-4. **TASK-019～023**：AI 适配器接口与三协议实现
-5. **TASK-024～028**：提示词、设置、会话/消息、SSE 服务端与集成测试
+1. **TASK-016**：DPAPI 降级 + 启动自检 + 掩码（依赖 TASK-015 ✅）
+2. **TASK-017/018**：供应商 / 模型 CRUD 与同步（依赖 TASK-015/007 ✅）
+3. **TASK-019～023**：AI 适配器接口与三协议实现
+4. **TASK-024～028**：提示词、设置、会话/消息、SSE 服务端与集成测试
 
 > 执行顺序以 `docs/TASK-PLAN.md` 依赖关系为准；不得跳过验收。
 
@@ -94,6 +98,7 @@
 
 | 日期 | 变更 | 操作人 |
 |---|---|---|
+| 2026-12-02 | **TASK-015 完成**（凭据服务 + CredMan + JNA 绑定；修正基线 JNA API 事实性错误；修复 MapperScan 误扫普通接口的缺陷） | Lead |
 | 2026-12-02 | **TASK-014 完成，Sprint 0 全部 14 项 DONE**；干净环境全链路验收通过；修复优雅关闭双前缀缺陷（退出 5.2s→293ms） | Lead |
 | 2026-12-02 | TASK-013 完成（verify/smoke 质量门禁）；TASK-010 完成（前端基础） | Lead |
 | 2026-12-02 | TASK-011（进程托管）、TASK-012（打包与安装包）完成 | Lead |

@@ -25,6 +25,7 @@
     <!-- 版本由基线 §2.2 锁定，不随 Boot BOM 漂移 -->
     <jacoco.version>0.8.16</jacoco.version>
     <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
+    <jna.version>5.19.1</jna.version>
   </properties>
 
   <dependencies>
@@ -54,6 +55,18 @@
       <groupId>org.mybatis.spring.boot</groupId>
       <artifactId>mybatis-spring-boot-starter</artifactId>
       <version>${mybatis-spring-boot.version}</version>
+    </dependency>
+
+    <!-- TASK-015：Windows Credential Manager / DPAPI（JNA 自带 win32 原生库，无需 VS Build Tools） -->
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna</artifactId>
+      <version>${jna.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna-platform</artifactId>
+      <version>${jna.version}</version>
     </dependency>
 
     <dependency>

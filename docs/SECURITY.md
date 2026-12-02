@@ -64,7 +64,7 @@
 
 **§9.2 CredMan 实现（原文）**
 
-> **CredMan 实现**：Java + JNA `Advapi32Util.credRead/credWrite/credDelete`；失败降级 DPAPI（`CryptProtectData`，用户级）写 `%APPDATA%\InterviewCopilot\secrets\<providerCode>.bin`，并在设置页明示降级状态。启动时如 CredMan 不可用不阻塞应用，仅禁用保存并提示。
+> **CredMan 实现**：Java + JNA 直接声明 advapi32 的 `CredReadW/CredWriteW/CredDeleteW/CredFree`（JNA 5.19.1 未内置 `WinCred`）；写入失败时**默认不保存**，仅在用户明确确认后降级 DPAPI（`CryptProtectData`，用户级）写 `%APPDATA%\InterviewCopilot\secrets\<providerCode>.bin`，并在设置页持续展示"降级存储"状态（ADR-019）。启动时如 CredMan 不可用不阻塞应用，禁用保存并提示。
 
 **§9.3 本地 API 防护（原文）**
 
@@ -494,7 +494,7 @@ sequenceDiagram
 | 字段 | 类型 | 说明 | 示例 |
 |---|---|---|---|
 | `hasCredential` | boolean | 是否已保存可用凭据 | `true` |
-| `keyHint` | string \| null | 末 4 位提示；长度 < 8 时整体掩码；未配置为 `null` | `"****a1b2"` |
+| `keyHint` | string \| null | 末 4 位提示；Key 长度 < 8 时为 `null`；未配置为 `null` | `"a1b2"`（界面展示为 `****a1b2`） |
 
 > 设计补充：`keyHint` 的生成规则为"仅当 Key 长度 ≥ 8 时取末 4 位；否则返回 `null` 且 `hasCredential` 仍可为 `true`"，禁止在 `keyHint` 中携带前缀、长度、供应商特征等可辅助猜测的信息。`POST/PUT` 的响应同样只返回上述两个字段（基线 §7.1："服务端写 CredMan 后返回掩码信息"）。
 

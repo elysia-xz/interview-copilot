@@ -959,3 +959,81 @@ build        PASS       1.9
 | R-26 | `npm ci` 后 `node_modules/electron/dist` 需按需下载（Electron 45 无 postinstall） | 已在 DEVELOPMENT.md §9.6 记录，使用镜像 18s 完成 |
 | R-27 | `electron-winstaller` install script 未批准（npm allowScripts 警告） | 不影响 NSIS 打包 |
 | R-28 | 用户数据备份保留在 `%TEMP%\icp-backup-20261202-130834` | 验收产生的新数据未覆盖备份；如需恢复历史数据可从此目录复制 |
+---
+---
+
+# 批次 12：TASK-015（凭据服务与 Windows Credential Manager / JNA）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 12） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-015（Sprint 1 第 1 项） |
+| 结论 | **通过**（106 后端用例全绿；真机 CredMan 往返 + 结构断言；无明文泄漏） |
+
+## B12.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 凭据服务接口 | `CredentialService`：`save / load / exists / delete / backend`；错误码映射 WRITE_FAILED / DELETE_FAILED / KEY_UNAVAILABLE |
+| Windows 实现 | `WindowsCredentialManager`：**按 providerCode 独立加锁**（同 code 写/删串行，不同 code 并行）；保存前校验 code 与 Key，后端不可用时禁用保存 |
+| 平台绑定 | `WinCredApi`（JNA 直接声明 advapi32 `CredWriteW/CredReadW/CredDeleteW/CredFree`）+ `WinCredSecretStore`（`CRED_TYPE_GENERIC`、`CRED_PERSIST_LOCAL_MACHINE`、`ERROR_NOT_FOUND` 幂等） |
+| 工具 | `MaskUtil`：target 构造与前缀校验、provider code 白名单、`keyHint`（长度 ≥ 8 取末 4 位，否则 `null`）、脱敏委托 `LogMasker` |
+| 存储抽象 | `SecretStore`（包内接口）+ `CredentialStoreException`（只带操作类型与 Win32 错误码，**不含明文**） |
+
+**文件清单**：`security/credential/{CredentialService,CredentialBackend,MaskUtil,WinCredApi,SecretStore,CredentialStoreException,WinCredSecretStore,WindowsCredentialManager}.java`；`pom.xml`（jna、jna-platform 5.19.1）。
+
+## B12.2 关键决策与偏差（需知悉）
+
+| # | 事项 | 说明 |
+|---|---|---|
+| **V-01** | **基线 §9.2 的 JNA API 引用有误，已修正** | 原文写 `Advapi32Util.credRead/credWrite/credDelete`，但 **JNA 5.19.1 的 `jna-platform` 并不包含 `WinCred` 类与这些方法**（已核对 Maven Central 与本地产物，二者 SHA256 完全一致 `3B3864F5…2F82`，均为 1381 个条目且无 `WinCred`）。实现改为在 `WinCredApi` 中直接声明等价的 Win32 API；**依赖仍是 JNA**，未引入新技术栈，安全语义不变。已同步修正 `_design-baseline.md` §9.2 与 `SECURITY.md` §1.4 |
+| V-02 | `keyHint` 取值口径 | 统一为"仅末 4 位"（如 `a1b2`），长度 < 8 返回 `null`；界面展示的 `****` 前缀由前端拼接（同步修正 SECURITY.md §5.5 示例） |
+| V-03 | 测试命名 | 真机集成测试命名为 `WindowsCredentialManagerRealTest`（`*IT` 不被 Surefire 执行，会"假绿"） |
+| V-04 | 清单外收紧 | 增加 `Key 长度 ≥ 8` 的下限校验（防止明显错误输入写入系统凭据库） |
+
+## B12.3 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-28** | Spring 启动报 `Invalid bound statement (not found): …CredentialService.backend` | `@MapperScan("com.interviewcopilot")` 按包扫描，把 `CredentialService` 这类普通接口也注册成了 MyBatis Mapper | 改为 `@MapperScan(basePackages=…, annotationClass = Mapper.class)`，只注册带 `@Mapper` 的接口（否则 TASK-017 起的服务装配都会踩雷） |
+| D-29 | `unavailableBackendStillRejectsWrites` 失败 | 实现未在写入前检查后端可用性 | `save()` 前置 `store.available()` 检查，符合基线"禁用保存并提示" |
+| D-30 | `rejectsIllegalProviderCode` 失败 | 对空字符串断言 `hasMessageNotContaining("")` 恒假 | 改为固定文案断言 + 非空输入不回显 |
+
+## B12.4 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 106, Failures: 0, Errors: 0, Skipped: 0**
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `MaskUtilTest` | 8 | target 格式/用户名固定/code 白名单（含中文、下划线、超长、前导连字符）/keyHint 边界（7、8 位）/脱敏/blank |
+| `WindowsCredentialManagerTest` | 14 | save→load 往返、target 落点、缺失→`CONFIG_KEY_UNAVAILABLE`、删除幂等、写/删/读失败各自错误码、后端不可用禁用保存、非法 code 前置拦截、blank/短 Key 拦截、**同 code 8 线程并发峰值=1**、不同 code 可并行、异常信息不含明文 |
+| `WindowsCredentialManagerRealTest`（真机） | 5 | save→load→delete 往返、覆盖写入、缺失→KEY_UNAVAILABLE、删除两次幂等、Unicode Key 往返、**读回原始 CREDENTIALW 断言 type=1/persist=2/targetName/userName** |
+| `CredentialServiceWiringTest`（Spring） | 2 | Bean 可注入、后端类型、经 Bean 完成往返 |
+
+门禁：`npm run verify` → **5/5 PASS**；`mvnw -DskipTests package` → BUILD SUCCESS（JNA 自带 `win32-x86-64/jnidispatch.dll`，**无需 VS Build Tools**；fat jar 内含 `jna-5.19.1.jar`、`jna-platform-5.19.1.jar`）。
+
+## B12.5 安全性证据
+
+| 检查 | 结果 |
+|---|---|
+| 日志中检索测试 Key（6 种模式） | **0 命中** |
+| `src/main` 源码 `sk-` 形态 | **0 命中** |
+| 异常 message / details 含明文 | 单测断言通过（`errorMessagesNeverContainPlainKey`） |
+| 数据库结构 | `ai_provider` 无明文 Key 列，仅 `credential_ref` / `key_hint`（当前均为 NULL，符合"未配置"状态） |
+| 内存处理 | 写入前 `secret` 副本用后 `Arrays.fill(0)`；JNA `Memory` 调用后 `clear()` + `close()` |
+
+## B12.6 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| `credential_ref='wincred'` / `key_hint` 写库 | 属 TASK-017（DB 事务与本服务联动） |
+| DPAPI 降级 | 属 TASK-016 |
+| REST 端点验证 | 属 TASK-017 |
+
+## B12.7 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-29 | 真机测试会在用户凭据管理器写入/删除 `icp-test-*` / `icp-wire-*` 条目 | 每条用例结束即删除；随机后缀避免冲突 |
+| R-30 | 明文 Key 以 `String` 存在于堆，无法主动擦除 | SECURITY.md §5.6 已声明该残余风险（R-01） |
