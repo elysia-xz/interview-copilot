@@ -17,7 +17,7 @@
 | 更新时间 | 2026-12-02 |
 | 代码状态 | Monorepo + 工程规范 + npm workspaces + **可运行的后端骨架（`/api/v1/health`）**；前端仍无业务代码 |
 | 当前提交 | 见「状态更新记录」 |
-| 任务进度 | DONE 5 / 64（TODO 59） |
+| 任务进度 | DONE 6 / 64（TODO 58） |
 
 ---
 
@@ -69,11 +69,18 @@
 - [x] `application.yml`：`server.address=127.0.0.1`、`server.port=${ICP_PORT:18765}`、`server.servlet.context-path=/api/v1`、`spring.threads.virtual.enabled=true`、日志输出到 `${ICP_LOG_DIR:./logs}/server.log`
 - [x] 测试 11 个全绿（上下文加载 1 / 配置 6 / 端点 4，含虚拟线程执行器运行时断言）
 - [x] 实测：jar 21.6 MB、`/api/v1/health` 200、`ICP_PORT=18766` 生效且 18765 不可达、仅 127.0.0.1 监听、无残留进程
-- 决策：前缀用 `context-path`（非 Controller 内拼 `/api/v1`）；`@MapperScan` 推迟到 TASK-007；health 暂为扁平响应体（TASK-006 包裹）
+- 决策：前缀用 `context-path`（非 Controller 内拼 `/api/v1`）；`@MapperScan` 推迟到 TASK-007；health 响应体已由 TASK-006 包裹为统一信封
+
+### TASK-006 后端统一基础设施 — DONE
+
+- [x] 统一信封 `ApiResponse/ApiError/PageResult`（成功无 `error`、失败无 `data`），`TraceIdResponseAdvice` 自动补 `traceId`
+- [x] `ErrorCode` 22 项（逐项对应 API.md §3.1）、`BusinessException`、`GlobalExceptionHandler`（业务/校验/未捕获三分支）
+- [x] `TraceIdFilter`（MDC + 响应头 `X-Trace-Id`）、`LogMasker` + logback `%maskedMsg` 脱敏、滚动日志（10MB×7）
+- [x] `AppProperties`（`app.ai.*` 超时/重试、`app.chat.*`）+ `@ConfigurationPropertiesScan`
+- [x] 测试 38 个全绿；运行时验证：health 信封、404 统一错误、日志含 traceId 且密文被脱敏
 
 ### 尚未开始（Sprint 0 剩余）
 
-- [ ] **TASK-006** 后端统一基础设施（ApiResponse/ErrorCode/异常/traceId/日志）
 - [ ] **TASK-007** SQLite + Flyway V1/V2 + MyBatis 接入
 - [ ] **TASK-008** 本地令牌安全过滤器 + CORS
 - [ ] **TASK-009** Electron + Vue3 工程骨架
@@ -106,8 +113,8 @@
 
 ## 下一步
 
-1. **TASK-006**：后端统一基础设施（统一响应信封 / ErrorCode / 全局异常 / traceId / 日志）— 依赖 TASK-005，已满足
-2. **TASK-007**：SQLite + Flyway V1/V2 + MyBatis（health 的 `db` 需转为 `UP`）— 依赖 TASK-006
+1. **TASK-007**：SQLite + Flyway V1/V2 + MyBatis（health 的 `db` 需转为 `UP`）— 依赖 TASK-006，已满足
+2. **TASK-008**：本地令牌过滤器 + CORS — 依赖 TASK-005，已满足
 3. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，**环境阻塞已解除**（Electron 二进制就绪）
 
 > 执行顺序以 `docs/TASK-PLAN.md` 的依赖关系为准；TASK-008（令牌过滤器）可与 TASK-006/007 并行。

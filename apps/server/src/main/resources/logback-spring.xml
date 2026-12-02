@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Interview Copilot 后端日志配置（TASK-006）
+
+  要点：
+    1. 消息经 %maskedMsg 输出，统一脱敏（sk-/Bearer/x-api-key/X-ICP-Token/长十六进制/用户目录）。
+    2. 模式含 traceId（MDC），便于按请求追踪。
+    3. 文件按大小滚动（10 MB × 7 份），V0.1 不做按天归档。
+    4. 默认不打印请求/响应正文（privacy.logPromptContent=false 的落地：业务代码不得在日志中输出提示词内容）。
+-->
+<configuration>
+
+  <conversionRule conversionWord="maskedMsg"
+                  converterClass="com.interviewcopilot.common.logging.MaskingConverter"/>
+
+  <property name="LOG_DIR" value="${ICP_LOG_DIR:-./logs}"/>
+  <property name="PATTERN"
+            value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{traceId:-}] %logger{40} - %maskedMsg%n"/>
+
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>${PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_DIR}/server.log</file>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_DIR}/server.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+      <maxFileSize>10MB</maxFileSize>
+      <maxHistory>7</maxHistory>
+      <totalSizeCap>200MB</totalSizeCap>
+    </rollingPolicy>
+    <encoder>
+      <pattern>${PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <logger name="com.interviewcopilot" level="INFO"/>
+  <logger name="org.springframework" level="WARN"/>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="FILE"/>
+  </root>
+
+</configuration>

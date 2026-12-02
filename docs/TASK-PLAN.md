@@ -673,7 +673,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `IT-COMMON-001` — MockMvc 校验异常 → 400 + `COMMON_VALIDATION_FAILED` + `details.fields`。
   - `IT-COMMON-002` — 未捕获异常 → 500 统一结构、无堆栈泄漏、日志含 traceId 与异常。
   - `IT-COMMON-003` — traceId 在响应/日志一致性，相邻请求不同。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 3」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-005（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 59 项仍为 `TODO`。
+> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-006（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 58 项仍为 `TODO`。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2764,7 +2764,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-003 | 根工作区与依赖锁定（npm workspaces、engines、.nvmrc、lock） | TASK-001 | 0.5d | FR-001 | DONE |
 | TASK-004 | 环境自检脚本 `scripts/check-env.ps1` | TASK-001 | 0.5d | FR-001 | DONE |
 | TASK-005 | 后端 Maven 骨架 + Spring Boot 启动 + `/health` | TASK-003 | 1d | FR-004 | DONE |
-| TASK-006 | 后端统一基础设施（ApiResponse/ErrorCode/异常处理/traceId/日志） | TASK-005 | 1d | FR-004 | TODO |
+| TASK-006 | 后端统一基础设施（ApiResponse/ErrorCode/异常处理/traceId/日志） | TASK-005 | 1d | FR-004 | DONE |
 | TASK-007 | SQLite + Flyway V1/V2 + MyBatis 接入 + 迁移测试 | TASK-006 | 1.5d | FR-005、FR-006 | TODO |
 | TASK-008 | 本地令牌安全过滤器 + CORS | TASK-005 | 0.5d | FR-004 | TODO |
 | TASK-009 | Electron + Vue3 工程骨架（electron-vite、主窗口、preload 契约） | TASK-003 | 1.5d | FR-002 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 59 | 尚未开工（TASK-006 起） |
+| `TODO` | 58 | 尚未开工（TASK-007 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 5 | TASK-001～TASK-005（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
+| `DONE` | 6 | TASK-001～TASK-006（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

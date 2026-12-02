@@ -223,3 +223,73 @@
 - TASK-005 全部验收标准由实际执行结果支撑，判定 **DONE**。
 - 后端已具备：仅 loopback 监听、`ICP_PORT` 可覆盖端口、`/api/v1` 统一前缀、虚拟线程、健康检查端点。
 - TASK-009 环境阻塞已解除（Electron 二进制就绪），并明确了 `ELECTRON_RUN_AS_NODE` 这一必须处理的坑。
+
+---
+---
+
+# 批次 3：TASK-006（后端统一基础设施）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 3） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-006 |
+| 结论 | **通过**（38 个测试全绿 + 运行时信封/traceId/日志脱敏验证） |
+
+## B3.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 统一响应信封 | `common/api/{ApiResponse,ApiError,PageResult}.java`；`@JsonInclude(NON_NULL)` 保证"成功无 error、失败无 data" |
+| traceId 自动填充 | `common/api/TraceIdResponseAdvice`（ResponseBodyAdvice）为所有信封补 `traceId` |
+| 稳定错误码 | `common/error/ErrorCode`，**22 项**逐项对应 API.md §3.1 |
+| 业务异常 | `common/error/BusinessException(code,message,details)` |
+| 全局异常处理 | `common/error/GlobalExceptionHandler`：业务→对应 HTTP；校验→400+`details.fields`；未捕获→500 且不泄漏堆栈 |
+| traceId 贯穿 | `common/logging/TraceIdFilter`（MDC + 响应头 `X-Trace-Id`，UUID，防日志注入的正则校验） |
+| 日志脱敏 | `common/logging/LogMasker` + `MaskingConverter`（logback `%maskedMsg`） |
+| 日志配置 | `logback-spring.xml`：控制台+滚动文件（10MB×7）、模式含 traceId、路径 `${ICP_LOG_DIR:-./logs}` |
+| 配置绑定 | `common/config/AppProperties`（`app.ai.*` 超时/重试、`app.chat.*`）+ `@ConfigurationPropertiesScan` |
+
+## B3.2 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 38, Failures: 0, Errors: 0, Skipped: 0**
+
+| 测试类 | 用例数 | 覆盖 |
+|---|---|---|
+| `ErrorCodeTest` | 4 | 22 项数量、名称唯一、HTTP 映射逐项、中文默认文案 |
+| `ApiResponseTest` | 5 | 成功/失败信封 JSON 形状、details 恒为对象、PageResult 字段 |
+| `LogMaskerTest` | 9 | sk-/Bearer/x-api-key/X-ICP-Token/长 hex/用户目录/普通文本/空值/hint |
+| `GlobalExceptionHandlerTest` | 6 | 校验 400+fields、业务 404、冲突 409+details、未捕获 500 无堆栈、traceId 存在且相邻不同 |
+| `LogMaskingIntegrationTest` | 1 | **真实 logback 写盘**后文件中不含密文，含 `sk-****` |
+| `AppPropertiesDefaultsTest` / `AppPropertiesOverrideTest` | 1 / 1 | 基线默认值、属性覆盖绑定 |
+| TASK-005 既有测试（更新为信封断言） | 11 | health 信封、X-Trace-Id、context-path、虚拟线程 |
+
+## B3.3 运行时验证（jar 实启）
+
+```text
+GET /api/v1/health →
+HTTP 200
+X-Trace-Id: e815c757-0c74-4085-86db-de3cca816572
+{"success":true,"data":{"status":"UP","version":"0.1.0","db":"DOWN","startedAt":"2026-12-02T01:22:22.515Z"},"traceId":"e815c757-..."}
+
+GET /api/v1/nope →
+HTTP 404
+{"success":false,"error":{"code":"COMMON_NOT_FOUND","message":"请求的资源不存在","details":{}},"traceId":"7b269cc6-..."}
+
+logs/server.log：
+2026-12-02 09:22:23.804 WARN [tomcat-handler-2] [7b269cc6-...] o.s.web.servlet.PageNotFound - No mapping for GET /api/v1/nope
+2026-12-02 09:23:10.468 INFO [main] [] com.interviewcopilot.probe - probe secret sk=sk-**** bearer=Bearer **** apiKey=x-api-key: ****
+```
+
+## B3.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| `db=UP` | TASK-007 |
+| 令牌 401 | TASK-008 |
+
+## B3.5 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-11 | Spring 自身 `PageNotFound` 警告日志先于统一 404 信封输出 | 正常（仅服务端日志），不泄漏给客户端 |

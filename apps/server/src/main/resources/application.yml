@@ -1,11 +1,25 @@
-# Interview Copilot 本地后端服务配置（TASK-005）
-# 说明：本文件在 TASK-006 会补充日志/结构化/AppProperties 相关内容；
-#       TASK-007 会补充 SQLite/Flyway/MyBatis 数据源配置。
+# Interview Copilot 本地后端服务配置
+# TASK-005：基础服务参数（端口/地址/前缀/虚拟线程）
+# TASK-006：统一响应、错误码、traceId、日志（日志配置见 logback-spring.xml）
+# TASK-007：将补充 SQLite / Flyway / MyBatis 数据源配置
 
 app:
   version: 0.1.0
-  # 数据库未接入（TASK-007 前），health.db 固定 DOWN
+  # 数据库未接入（TASK-007 前），health.db 固定 DOWN；TASK-007 改为真实探测
   db-status: DOWN
+  ai:
+    # 基线 §8：连接 10s / 首包 30s / 空闲 60s / 总 300s
+    connect-timeout-ms: 10000
+    first-byte-timeout-ms: 30000
+    idle-timeout-ms: 60000
+    total-timeout-ms: 300000
+    # 重试仅限"未产生 delta 且可重试"，最多 2 次；退避 500ms 起，Retry-After 上限 10s
+    max-retries: 2
+    retry-backoff-ms: 500
+    max-retry-after-ms: 10000
+  chat:
+    # 上下文装配：最近 N 条 COMPLETED 消息
+    context-message-limit: 20
 
 server:
   # 仅监听回环地址（基线 §9.3：本地服务只绑定 127.0.0.1）
@@ -15,6 +29,10 @@ server:
   servlet:
     # 统一前缀：Controller 只声明 /health 等相对路径，避免重复拼接
     context-path: /api/v1
+  error:
+    # 关闭默认 /error 白页，异常统一走 GlobalExceptionHandler
+    whitelabel:
+      enabled: false
 
 spring:
   application:
@@ -25,13 +43,9 @@ spring:
       enabled: true
   jackson:
     default-property-inclusion: non_null
-
-logging:
-  file:
-    # 日志目录可由 Electron 通过 ICP_LOG_DIR 注入
-    name: ${ICP_LOG_DIR:./logs}/server.log
-  level:
-    root: INFO
-    com.interviewcopilot: INFO
-  pattern:
-    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n'
+  mvc:
+    # 未匹配路由抛 NoHandlerFoundException，交给 GlobalExceptionHandler 转 404 信封
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false

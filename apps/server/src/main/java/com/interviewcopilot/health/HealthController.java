@@ -9,19 +9,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.interviewcopilot.common.api.ApiResponse;
+
 /**
  * 健康检查端点。
  *
  * <p>对外路径为 {@code GET /api/v1/health}（前缀由 {@code server.servlet.context-path} 提供，
- * 本类只声明 {@code /health}）。
+ * 本类只声明 {@code /health}）。该端点是**唯一公开**端点，不需要 {@code X-ICP-Token}。
  *
- * <p>响应字段（TASK-005 约定）：{@code status}、{@code version}、{@code db}、{@code startedAt}。
- * <ul>
- *   <li>{@code db}：数据库尚未接入（TASK-007），当前恒为 {@code DOWN}；TASK-007 完成后必须为
- *       {@code UP}。</li>
- *   <li>响应体暂为扁平对象；TASK-006 引入统一响应信封
- *       {@code {success,data,traceId}} 后改为包裹形式（见 docs/API.md §5.1 目标契约）。</li>
- * </ul>
+ * <p>响应体遵循统一信封 {@code {success,data,traceId}}（TASK-006 起）。
+ * {@code data.db} 在 TASK-007 前固定为 {@code DOWN}，接入数据源后为 {@code UP}。
  */
 @RestController
 public class HealthController {
@@ -39,13 +36,12 @@ public class HealthController {
             @Value("${app.db-status:DOWN}") String dbStatus) {
         this.version = version;
         this.dbStatus = dbStatus;
-        // 记录 Bean 初始化时刻作为进程启动时间（上下文刷新期，足够代表启动时刻）
         this.startedAt = ISO_UTC_MILLIS.format(Instant.now(Clock.systemUTC()));
     }
 
     @GetMapping("/health")
-    public HealthResponse health() {
-        return new HealthResponse("UP", version, dbStatus, startedAt);
+    public ApiResponse<HealthResponse> health() {
+        return ApiResponse.ok(new HealthResponse("UP", version, dbStatus, startedAt));
     }
 
     /** 健康检查响应体。 */
