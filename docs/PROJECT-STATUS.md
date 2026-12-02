@@ -17,7 +17,7 @@
 | 更新时间 | 2026-12-02 |
 | 代码状态 | Monorepo + 工程规范 + npm workspaces + **可运行的后端骨架（`/api/v1/health`）**；前端仍无业务代码 |
 | 当前提交 | 见「状态更新记录」 |
-| 任务进度 | DONE 7 / 64（TODO 57） |
+| 任务进度 | DONE 8 / 64（TODO 56） |
 
 ---
 
@@ -82,7 +82,7 @@
 ### 尚未开始（Sprint 0 剩余）
 
 - [ ] **TASK-007** SQLite + Flyway V1/V2 + MyBatis 接入
-- [ ] **TASK-008** 本地令牌安全过滤器 + CORS
+- [x] **TASK-008** 本地令牌安全过滤器 + CORS（DONE 2026-12-02）
 - [ ] **TASK-009** Electron + Vue3 工程骨架
 - [ ] **TASK-010** 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题）
 - [ ] **TASK-011** Electron 托管 Java 服务
@@ -113,7 +113,7 @@
 
 ## 下一步
 
-1. **TASK-008**：本地令牌过滤器 + CORS — 依赖 TASK-005，已满足
+1. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，环境已就绪
 2. **TASK-010**：前端基础（依赖 TASK-009）
 3. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，**环境阻塞已解除**（Electron 二进制就绪）
 

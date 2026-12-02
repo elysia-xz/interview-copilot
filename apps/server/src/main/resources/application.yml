@@ -8,6 +8,10 @@ app:
   # 数据根目录：生产由 Electron 注入 ICP_DATA_DIR（%APPDATA%\InterviewCopilot）；
   # 未注入时回落到仓库内 ./.local-data，便于单独运行 jar 调试（该目录已 gitignore）。
   data-dir: ${ICP_DATA_DIR:./.local-data}
+  security:
+    # 本地访问令牌：由 Electron 主进程每次启动生成并经 ICP_LOCAL_TOKEN 注入。
+    # 未注入时为空 ⇒ LocalTokenService 拒绝启动（绝不进入"无鉴权可访问"状态）。
+    local-token: ${ICP_LOCAL_TOKEN:}
   ai:
     # 基线 §8：连接 10s / 首包 30s / 空闲 60s / 总 300s
     connect-timeout-ms: 10000

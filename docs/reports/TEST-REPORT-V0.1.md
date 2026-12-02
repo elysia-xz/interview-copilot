@@ -371,3 +371,71 @@ providers: 5 / prompts: 3 / settings: 12 / history: 2
 |---|---|---|
 | R-12 | 最小 Mapper 使用注解而非 XML（约定的 XML 目录保留，用于后续复杂查询） | 已记录；TASK-017 起复杂 SQL 落 XML |
 | R-13 | `./.local-data` 作为未注入 `ICP_DATA_DIR` 时的回落目录 | 已加入 `.gitignore`；生产由 Electron 注入真实目录 |
+---
+---
+
+# 批次 5：TASK-008（本地令牌过滤器 + CORS）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 5） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-008 |
+| 结论 | **通过**（72 个测试全绿 + 运行时令牌门禁/CORS 验证） |
+
+## B5.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 令牌服务 | `security/LocalTokenService`：从 `app.security.local-token`（`application.yml` 映射自 `ICP_LOCAL_TOKEN`）读取；缺失/过短抛 `IllegalStateException` 拒绝启动；`MessageDigest.isEqual` 常量时间比较；异常消息不回显令牌 |
+| 令牌过滤器 | `security/LocalTokenFilter`（OncePerRequestFilter，order = HIGHEST+10）：放行 `OPTIONS` 与 `GET /health`；其余缺失/错误令牌一律 401 `SECURITY_UNAUTHORIZED` + 统一信封（不区分缺失与错误） |
+| CORS | `common/config/WebConfig`（`WebMvcConfigurer`）：允许 `http://localhost:5173` 与 `null`，方法 GET/POST/PUT/PATCH/DELETE/OPTIONS，头 `X-ICP-Token,Content-Type,Accept`，暴露 `X-Trace-Id`，`allowCredentials=false`，其他 Origin 403 |
+| 注册方式 | 自研过滤器 + MVC CORS（未引入 spring-security，零新增依赖） |
+
+## B5.2 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-04 | Token 未生效：即使设置了 `ICP_LOCAL_TOKEN` 仍启动失败 | `@Value("${app.security.local-token:}")` 只读 Spring 属性，而 yml 未把 `ICP_LOCAL_TOKEN` 映射到该属性 | `application.yml` 增加 `app.security.local-token: ${ICP_LOCAL_TOKEN:}` |
+| D-05 | MockMvc 报 `Request URI [/probe/secure] does not start with context path [/api/v1]` | 显式 `.contextPath()` 后 URI 必须包含前缀 | 测试中不模拟 context-path，直接请求相对路径 |
+| D-06 | logback `conversionRule` 弃用告警 | `converterClass` 属性已弃用 | 改为 `class` 属性 |
+
+## B5.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 72, Failures: 0, Errors: 0, Skipped: 0**
+
+| 测试类 | 用例数 | 覆盖 |
+|---|---|---|
+| `LocalTokenServiceTest` | 7 | 正确/错误/空/空白/近似值、前后空白裁剪、缺失与过短拒绝启动、异常消息不含令牌 |
+| `LocalTokenFilterTest` | 10 | 401 统一信封、错误令牌、正确令牌放行、health 公开、OPTIONS 不被拦、CORS 允许 localhost/null、拒绝 evil、响应不含令牌、401 为 JSON |
+| 其余（TASK-005～007 既有） | 55 | 无回归 |
+
+## B5.4 运行时验证（真实 jar）
+
+```text
+# 缺少 ICP_LOCAL_TOKEN
+java -jar ... → 退出，日志：
+java.lang.IllegalStateException: SECURITY_UNAUTHORIZED: 未提供本地访问令牌（app.security.local-token / 环境变量 ICP_LOCAL_TOKEN）。服务拒绝启动...
+
+# 注入令牌后
+GET /api/v1/health（免令牌）           → 200 {"success":true,"data":{...,"db":"UP"}}
+GET /api/v1/nope  无令牌              → 401 {"error":{"code":"SECURITY_UNAUTHORIZED",...}}
+GET /api/v1/nope  错误令牌            → 401 同上
+GET /api/v1/nope  正确令牌            → 404 {"error":{"code":"COMMON_NOT_FOUND",...}}
+
+OPTIONS /api/v1/health  Origin=http://localhost:5173
+  → HTTP 200；Access-Control-Allow-Origin: http://localhost:5173
+                Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                Access-Control-Allow-Headers: X-ICP-Token
+OPTIONS /api/v1/health  Origin=null    → 200；ACAO: null
+OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
+```
+
+说明：预检请求必须命中真实映射，否则（如 `/api/v1/nope`）会在 CORS 处理前返回 404 —— 这是 Spring MVC 的正常行为，不是缺陷。
+
+## B5.5 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-14 | 业务端点尚未实现，运行时用 `/api/v1/nope` 验证门禁 | TASK-017 起以真实端点回归 |
+| R-15 | `src/test/resources/application.properties` 提供测试令牌夹具 | 仅 test classpath 生效，非真实密钥 |

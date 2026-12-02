@@ -11,7 +11,7 @@
 <configuration>
 
   <conversionRule conversionWord="maskedMsg"
-                  converterClass="com.interviewcopilot.common.logging.MaskingConverter"/>
+                  class="com.interviewcopilot.common.logging.MaskingConverter"/>
 
   <property name="LOG_DIR" value="${ICP_LOG_DIR:-./logs}"/>
   <property name="PATTERN"

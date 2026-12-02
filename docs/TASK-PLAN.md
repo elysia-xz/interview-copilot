@@ -752,7 +752,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `IT-SEC-001` — MockMvc/真实 HTTP：无令牌/错误令牌 → 401 统一结构；正确令牌 → 通过。
   - `IT-SEC-002` — `/health` 免鉴权与 `OPTIONS` 预检。
   - `IT-SEC-003` — CORS 允许清单与拒绝行为。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 5」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-007（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 57 项仍为 `TODO`。
+> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-008（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 56 项仍为 `TODO`。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2766,7 +2766,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-005 | 后端 Maven 骨架 + Spring Boot 启动 + `/health` | TASK-003 | 1d | FR-004 | DONE |
 | TASK-006 | 后端统一基础设施（ApiResponse/ErrorCode/异常处理/traceId/日志） | TASK-005 | 1d | FR-004 | DONE |
 | TASK-007 | SQLite + Flyway V1/V2 + MyBatis 接入 + 迁移测试 | TASK-006 | 1.5d | FR-005、FR-006 | DONE |
-| TASK-008 | 本地令牌安全过滤器 + CORS | TASK-005 | 0.5d | FR-004 | TODO |
+| TASK-008 | 本地令牌安全过滤器 + CORS | TASK-005 | 0.5d | FR-004 | DONE |
 | TASK-009 | Electron + Vue3 工程骨架（electron-vite、主窗口、preload 契约） | TASK-003 | 1.5d | FR-002 | TODO |
 | TASK-010 | 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题） | TASK-009 | 1d | FR-003 | TODO |
 | TASK-011 | Electron 托管 Java 服务（端口/令牌/启动/健康检查/优雅退出/崩溃恢复） | TASK-005、TASK-008、TASK-009 | 1.5d | FR-007 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 57 | 尚未开工（TASK-008 起） |
+| `TODO` | 56 | 尚未开工（TASK-009 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 7 | TASK-001～TASK-007（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
+| `DONE` | 8 | TASK-001～TASK-008（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
