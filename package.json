@@ -14,9 +14,9 @@
   },
   "scripts": {
     "check:env": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-env.ps1",
-    "dev": "node -e \"console.error('TASK-011: not implemented');process.exit(1)\"",
+    "dev": "npm run build:server && npm run dev -w @interview-copilot/desktop",
     "build": "npm run build -w @interview-copilot/desktop",
-    "build:server": "node -e \"console.error('TASK-005: not implemented');process.exit(1)\"",
+    "build:server": "mvn -f apps/server/pom.xml -DskipTests package",
     "build:jre": "node -e \"console.error('TASK-012: not implemented');process.exit(1)\"",
     "build:installer": "node -e \"console.error('TASK-012: not implemented');process.exit(1)\"",
     "test": "node -e \"console.error('TASK-013: not implemented');process.exit(1)\"",

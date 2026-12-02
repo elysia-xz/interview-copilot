@@ -1,7 +1,11 @@
-import { app, session } from 'electron'
+import { app, dialog, session, shell } from 'electron'
+import log from 'electron-log/main'
+import { join } from 'node:path'
 
 import { APP_DATA_DIR_NAME, APP_DATA_DIR_NAME_DEV } from '@interview-copilot/shared'
 
+import { BackendManager } from './backend/backend-client'
+import { resolveJavaPaths } from './backend/java-process'
 import { registerIpcHandlers } from './ipc'
 import { applyContentSecurityPolicy } from './security/csp'
 import { createMainWindow, focusMainWindow } from './windows/main-window'
@@ -9,44 +13,94 @@ import { createMainWindow, focusMainWindow } from './windows/main-window'
 const isDev = !app.isPackaged
 
 /**
- * 主进程入口（TASK-009）。
+ * 主进程入口（TASK-011）。
  *
- * 顺序：数据目录 → 单实例锁 → CSP → IPC → 主窗口。
- * 后端进程托管（启动/健康检查/退出）在 TASK-011 接入。
+ * 启动：单实例锁 → 数据目录 → 日志 → CSP → IPC → 主窗口（立即展示加载态）
+ *       → 后端托管（端口/令牌/spawn/健康检查）。
+ * 退出：before-quit 拦截 → 优雅关闭后端（shutdown → ≤5s → taskkill）→ app.exit。
  */
 
-// 1) 数据目录：生产 %APPDATA%\InterviewCopilot，开发 %APPDATA%\InterviewCopilot-dev
-app.setPath(
-  'userData',
-  `${app.getPath('appData')}\\${isDev ? APP_DATA_DIR_NAME_DEV : APP_DATA_DIR_NAME}`
-)
+// 1) 数据目录
+const userDataDir = join(app.getPath('appData'), isDev ? APP_DATA_DIR_NAME_DEV : APP_DATA_DIR_NAME)
+app.setPath('userData', userDataDir)
 
-// 2) 单实例锁：第二次启动只聚焦已有窗口
+// 2) 主进程日志
+log.transports.file.resolvePathFn = () => join(userDataDir, 'logs', 'main.log')
+log.transports.file.level = 'info'
+log.initialize()
+log.info(`main starting (dev=${isDev}, userData=${userDataDir})`)
+
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
+  const paths = resolveJavaPaths({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    userDataDir,
+  })
+  const backend = new BackendManager(paths, isDev)
+
   app.on('second-instance', () => {
     focusMainWindow()
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     applyContentSecurityPolicy(session.defaultSession, isDev)
-    registerIpcHandlers()
+    registerIpcHandlers(backend)
     createMainWindow()
 
-    app.on('activate', () => {
-      // Windows 上通常不触发，保留以兼容未来平台
-      if (app.isReady()) {
-        focusMainWindow()
-      }
-    })
+    log.info(`javaBin=${paths.javaBin}`)
+    log.info(`jarPath=${paths.jarPath}`)
+
+    await backend.start()
+
+    if (backend.getStatus() === 'FAILED') {
+      const message = backend.getEndpoint().message ?? '本地服务启动失败'
+      log.error(`backend failed: ${message}`)
+      const window = focusMainWindow()
+      void dialog
+        .showMessageBox(window, {
+          type: 'error',
+          title: '本地服务启动失败',
+          message,
+          detail: `日志目录：${paths.logDir}`,
+          buttons: ['打开日志目录', '关闭'],
+          defaultId: 0,
+          cancelId: 1,
+        })
+        .then((result) => {
+          if (result.response === 0) {
+            void shell.openPath(paths.logDir)
+          }
+        })
+    } else {
+      log.info(`backend ready on port ${backend.getEndpoint().apiBase}`)
+    }
   })
 
   app.on('window-all-closed', () => {
-    // V0.1：关闭主窗口即退出应用（TASK-011 会补充后端优雅退出）
     if (process.platform !== 'darwin') {
       app.quit()
     }
+  })
+
+  // 3) 优雅退出：只处理一次，避免重复弹窗/卡死
+  let quitting = false
+  app.on('before-quit', (event) => {
+    if (quitting) {
+      return
+    }
+    event.preventDefault()
+    quitting = true
+    log.info('before-quit: stopping backend')
+    void backend
+      .stop()
+      .catch((error) => log.error('backend stop failed', error))
+      .finally(() => {
+        log.info('backend stopped; exiting')
+        app.exit(0)
+      })
   })
 }

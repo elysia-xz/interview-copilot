@@ -536,3 +536,96 @@ OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
 |---|---|---|
 | R-16 | `ELECTRON_RUN_AS_NODE=1` 为本环境预设，启动前必须清除 | 已写入 DEVELOPMENT.md §9.13；TASK-011 的 dev 脚本需显式剔除 |
 | R-17 | 冒烟脚本位于 `apps/desktop/target/`（gitignored），未纳入版本库 | TASK-042 会以 Playwright 正式 E2E 落库 |
+---
+---
+
+# 批次 7：TASK-011（Electron 托管 Java 服务）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 7） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-011 |
+| 结论 | **通过**（77 后端 + 24 前端用例全绿；4 组真实 Electron 端到端验证） |
+
+## B7.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 端口选择 | `backend/port-picker.ts`：18765 → 18766–18774（共 10 次尝试），仅探测 127.0.0.1；全占用抛可读错误 |
+| 令牌 | `backend/token.ts`：`randomBytes(32).toString('hex')`（64 hex），每次（重）启动重新生成，只经环境变量注入，不落盘/不进命令行 |
+| 进程托管 | `backend/java-process.ts`：生产 `resources/runtime/bin/java.exe` + `resources/server/app.jar`；开发 `ICP_JAVA_BIN` 或 `JAVA_HOME/bin/java.exe` + `apps/server/target/*.jar`；注入 `ICP_DATA_DIR/ICP_PORT/ICP_LOCAL_TOKEN/ICP_LOG_DIR/ICP_ENV`；stdout/stderr → `logs/server-console.log` |
+| 健康检查 | `backend/health.ts`：250ms 间隔 / 45s 超时，READY = HTTP 200 且 `status=UP`，记录 `db` |
+| 状态机 | `backend/backend-client.ts`：STOPPED→STARTING→READY→FAILED→(重启)→…；崩溃后 2/5/10s 退避、最多 3 次；稳定 30s 重置计数；**每次重启重选端口与新令牌（ADR-017）** |
+| 优雅退出 | `POST /admin/shutdown` → 等待 ≤5s → `taskkill /PID /T /F` |
+| IPC | `icp:backend:get-endpoint` + `icp:event:backend-status` |
+| 后端 | `admin/ShutdownController`：令牌保护、幂等、先响应后异步 `context.close()` |
+| 脚本 | 根 `dev` = 构建 jar → electron-vite dev；`build:server` = Maven package |
+
+**文件日志分工**：Java logback 写 `logs/server.log`；Electron 捕获的子进程控制台写 `logs/server-console.log`（避免同文件双写）。
+
+## B7.2 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-11 | 坏 Java 路径时需空等 45s 健康检查 | spawn 的 `error` 事件只改状态，未中止健康轮询 | `error` 时置 `fatalError` 并 abort 轮询；轮询返回后按 fatalError 立即 FAILED |
+| D-12 | 启动期退出（jar 缺失）会进入自动重启循环 | 退出处理不区分"从未就绪"与"运行中崩溃" | 引入 `readyOnce`：从未就绪 → 直接 FAILED，不自动重启 |
+
+## B7.3 测试结果
+
+| 层级 | 命令 | 结果 |
+|---|---|---|
+| 后端单测/集成 | `mvnw -B test` | **77 passed**（新增 `ShutdownControllerTest` 5 例） |
+| 前端单测 | `npm run test -w desktop` | **24 passed**（新增 `backend.test.ts` 10 例） |
+| 类型/静态/格式 | typecheck / lint / format | 全部 exit 0 |
+| 构建 | `npm run build` | 三端成功 |
+
+## B7.4 真实 Electron 端到端验证
+
+**① 主链路 + 崩溃恢复 + 优雅退出**
+
+```json
+{
+  "endpoint1": { "apiBase": "http://127.0.0.1:18765/api/v1", "status": "READY", "tokenLength": 64, "tokenIsHex": true },
+  "authProbe": { "withToken": 404, "withoutToken": 401 },
+  "health": { "status": "UP", "db": "UP", "version": "0.1.0" },
+  "javaPidsBeforeKill": ["31164"],
+  "statusAfterCrash": "FAILED",
+  "endpoint2": { "apiBase": "http://127.0.0.1:18765/api/v1", "status": "READY", "tokenRotated": true },
+  "healthAfterRestart": { "status": "UP", "db": "UP" },
+  "residualJavaPids": [],
+  "residualElectron": 0,
+  "portReleased": true
+}
+```
+
+**② 端口回退（占用 18765）**
+
+```json
+{ "portUsed": 18766, "expectedPort": 18766, "health": { "success": true, "data": { "status": "UP", "db": "UP" } } }
+```
+
+**③ 失败路径（ICP_JAVA_BIN 指向不存在文件）**
+
+```json
+{
+  "failedWithin60s": true, "elapsedMs": 576, "status": "FAILED",
+  "message": "Java 进程启动失败：spawn ...definitely-not-a-java.exe ENOENT",
+  "mainLogExists": true, "serverConsoleExists": true
+}
+```
+
+## B7.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 10 端口全占用的实机失败提示 | 逻辑由 `UT-HOST-001` 覆盖（占用 19130–19139 断言抛错）；实机不额外占用 18765–18774 |
+| 快捷键/托盘 | TASK-045/047 |
+| 安装包内 runtime 路径 | TASK-012 打包后验证 |
+
+## B7.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---| 
+| R-18 | `npm run dev` 依赖 PATH 中的 `mvn` | 已在 DEVELOPMENT.md 记录；CI/新机需安装 Maven 3.10（或用 `mvnw`） |
+| R-19 | 冒烟脚本仍在 `target/`（gitignored） | TASK-042 以 Playwright 正式落库 |

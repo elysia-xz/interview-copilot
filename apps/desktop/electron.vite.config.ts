@@ -17,7 +17,7 @@ import { CSP_PRODUCTION } from './electron/main/security/csp-policy'
  * 若后续 shared 体积增长或需被 Node 直接 require，再改为构建 dist 产物。
  */
 const sharedAlias = {
-  '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts')
+  '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
 }
 
 /**
@@ -34,7 +34,7 @@ function injectProductionCsp(): Plugin {
       const meta = `<meta http-equiv="Content-Security-Policy" content="${CSP_PRODUCTION}" />`
       // 必须放在 <head> 起始位置：meta CSP 只对之后的资源生效
       return html.replace('<head>', `<head>\n    ${meta}`)
-    }
+    },
   }
 }
 
@@ -44,18 +44,18 @@ export default defineConfig({
     resolve: { alias: sharedAlias },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'electron/main/index.ts') }
-      }
-    }
+        input: { index: resolve(__dirname, 'electron/main/index.ts') },
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias: sharedAlias },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'electron/preload/index.ts') }
-      }
-    }
+        input: { index: resolve(__dirname, 'electron/preload/index.ts') },
+      },
+    },
   },
   renderer: {
     root: resolve(__dirname, 'src'),
@@ -63,14 +63,14 @@ export default defineConfig({
       alias: {
         ...sharedAlias,
         '@renderer': resolve(__dirname, 'src'),
-        '@shared': resolve(__dirname, '../../packages/shared/src')
-      }
+        '@shared': resolve(__dirname, '../../packages/shared/src'),
+      },
     },
     plugins: [vue(), injectProductionCsp()],
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/index.html') }
-      }
-    }
-  }
+        input: { index: resolve(__dirname, 'src/index.html') },
+      },
+    },
+  },
 })

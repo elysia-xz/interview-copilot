@@ -2,22 +2,22 @@ import { clipboard, ipcMain } from 'electron'
 
 import { IPC, type OkResult } from '@interview-copilot/shared'
 
-import { notImplemented } from './app'
-import { registerAppIpc } from './app'
+import type { BackendManager } from '../backend/backend-client'
+import { notImplemented, registerAppIpc } from './app'
+import { registerBackendIpc } from './backend'
 import { registerWindowIpc } from './window'
 
 /**
- * 注册全部 IPC handler（TASK-009）。
+ * 注册全部 IPC handler。
  *
- * 尚未实现的通道返回 NOT_IMPLEMENTED 而不是抛错，保证渲染进程拿到可处理的失败结果：
- * - `icp:backend:get-endpoint` → TASK-011
+ * 尚未实现的通道返回 NOT_IMPLEMENTED 而不是抛错：
  * - `icp:shortcut:*` → TASK-045/046
  */
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers(manager: BackendManager): void {
   registerAppIpc()
   registerWindowIpc()
+  registerBackendIpc(manager)
 
-  ipcMain.handle(IPC.backendGetEndpoint, () => notImplemented(IPC.backendGetEndpoint))
   ipcMain.handle(IPC.shortcutList, () => notImplemented(IPC.shortcutList))
   ipcMain.handle(IPC.shortcutUpdate, () => notImplemented(IPC.shortcutUpdate))
 

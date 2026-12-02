@@ -11,12 +11,12 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: {
-      '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts')
-    }
+      '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
+    },
   },
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
-    reporters: 'default'
-  }
+    reporters: 'default',
+  },
 })

@@ -887,7 +887,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `IT-HOST-001` — 健康检查轮询：就绪/超时/非 200 三种分支与最终状态。
   - `IT-HOST-002` — 后端 `/admin/shutdown` 鉴权、幂等与上下文关闭。
   - `E2E-HOST-001` — 启动→READY→退出无残留进程（TASK-042 前手工）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 7」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-009（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；其余 55 项仍为 `TODO`。
+> **当前进度（2026-12-02）**：Sprint 0 已完成 TASK-001～TASK-009 与 TASK-011（DONE，证据见 `docs/reports/TEST-REPORT-V0.1.md`）；剩 TASK-010/012/013/014。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2769,7 +2769,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-008 | 本地令牌安全过滤器 + CORS | TASK-005 | 0.5d | FR-004 | DONE |
 | TASK-009 | Electron + Vue3 工程骨架（electron-vite、主窗口、preload 契约） | TASK-003 | 1.5d | FR-002 | DONE |
 | TASK-010 | 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题） | TASK-009 | 1d | FR-003 | TODO |
-| TASK-011 | Electron 托管 Java 服务（端口/令牌/启动/健康检查/优雅退出/崩溃恢复） | TASK-005、TASK-008、TASK-009 | 1.5d | FR-007 | TODO |
+| TASK-011 | Electron 托管 Java 服务（端口/令牌/启动/健康检查/优雅退出/崩溃恢复） | TASK-005、TASK-008、TASK-009 | 1.5d | FR-007 | DONE |
 | TASK-012 | 打包骨架（jar/JRE 构建脚本、electron-builder 配置、首次安装包） | TASK-011 | 1.5d | FR-018 | TODO |
 | TASK-013 | 冒烟脚本 `scripts/smoke.ps1` 与 `scripts/verify.ps1` | TASK-011 | 0.5d | FR-001、FR-018 | TODO |
 | TASK-014 | Sprint 0 验收（安装→启动→健康→迁移→退出全链路） | TASK-001–TASK-013 | 0.5d | FR-001–FR-007、FR-018 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 55 | 尚未开工（TASK-010 起） |
+| `TODO` | 54 | 尚未开工（TASK-010 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 9 | TASK-001～TASK-009（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
+| `DONE` | 10 | TASK-001～TASK-009、TASK-011（证据见 `docs/reports/TEST-REPORT-V0.1.md`） |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
