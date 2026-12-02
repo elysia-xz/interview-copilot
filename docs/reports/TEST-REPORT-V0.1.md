@@ -1330,3 +1330,57 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 | R-37 | `provider.spi.RemoteModelInfo` 与 `ai.adapter.model.RemoteModel` 并存 | TASK-023 桥接（适配器返回 `RemoteModel`，provider 层映射）；届时可统一 |
 | R-38 | `AiStreamService` 暂未持久化任何内容 | TASK-027 接入 SSE + `chat_message` + `ai_call_log` |
 | R-39 | 未缓存 Key（每次装配重新解密） | 保守选择：本地 CredMan 读取开销小，避免明文常驻内存超过 5 分钟 |
+---
+---
+
+# 批次 17：TASK-020（OpenAI 兼容协议适配器）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 17） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-020 |
+| 结论 | **通过**（224 后端用例全绿；桩上游覆盖流式/错误/取消/探测） |
+
+## B17.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `OpenAiSseParser` | 逐行解析：`data:` / `[DONE]` / `delta.content` / `delta.reasoning_content` / 顶层 `usage` / `finish_reason`；忽略空行与 `:` 注释；坏行容错；`error` 对象 → `AI_PROVIDER_BAD_RESPONSE` |
+| `OpenAiRequestBuilder` | 组装 `model/stream/stream_options.include_usage/temperature/max_tokens/messages`；`extra_headers` 合并但**拒绝鉴权头**，`Authorization` 最后写入不被覆盖 |
+| `OpenAiErrorMapper` | 401/403→AUTH_FAILED（不可重试）、429→RATE_LIMITED（可重试+Retry-After）、5xx→CONNECT_FAILED（可重试）、408/504→TIMEOUT、400+token 关键词→CONTEXT_TOO_LONG、其它 4xx→BAD_RESPONSE；**异常不含上游报文** |
+| `OpenAiCompatibleAdapter` | JDK 21 `HttpClient` + `ofLines()` 流式；首包超时用 `sendAsync().get(firstByteTimeout)`；空闲/整体由看门狗线程监控（超时关闭流）；取消注册 `onCancel` 关闭流并正常返回；`testConnection` 优先 `/models` |
+
+覆盖 OpenAI、DeepSeek 与自定义兼容端点（同一协议实现，差异仅在 baseUrl）。
+
+## B17.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-38** | 取消用例抛 `AI 流式响应中断` 而非正常返回 | 用户取消会关闭响应流，迭代器随之抛异常；代码把它当作"流中断" | 在 `hasNext` 与外层 catch 中先判断 `ct.isCancelled()` → **正常返回**（取消不是错误） |
+
+## B17.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 224, Failures: 0, Errors: 0, Skipped: 0**（新增 26 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `OpenAiParsingTest`（UT-OPENAI-001/002） | 14 | 多段 content 拼接、reasoning 与正文分离、usage（estimated=false）、`finish_reason=length`、缺失 `[DONE]` 时 finish 补齐、坏行/非 data 行/null 行容错、error 对象映射；请求体含 `stream_options.include_usage`、`max_tokens` 缺省省略、extraHeaders 合并、**鉴权头拒绝**、错误码全表、网络异常映射、映射异常不含上游报文 |
+| `OpenAiCompatibleAdapterTest`（IT-OPENAI-001） | 12 | 桩上游正常流（拼接=`JVM 内存模型`、含 usage 与 Completed）、reasoning 变体、length 无 usage、401 不含泄漏报文、429 带 `Retry-After: 2`→2000ms、500 可重试、坏 JSON 容错、**取消后 1.5s 内返回且事件数<50**、`testConnection` 只打 `/models`（chat 请求数=0）、`listModels` 解析、`/models` 401 映射 |
+
+门禁：`npm run verify` → 5/5 PASS。
+
+## B17.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实 OpenAI/DeepSeek 端点联调 | 需真实 Key 与外网；本任务以 `HttpServer` 桩覆盖协议行为 |
+| SSE 输出到前端 | TASK-027 |
+| 模型同步桥接 | TASK-023（`RemoteModel` → `provider.spi.RemoteModelInfo`） |
+
+## B17.5 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-40 | 空闲超时依赖看门狗轮询（250ms 精度） | 可接受；如未来需要更精确可改 `BodySubscriber` 自定义实现 |
+| R-41 | `stream_options.include_usage` 对不支持的供应商可能返回 400 | 已在错误映射中归为 BAD_RESPONSE；TASK-023 可加"不支持则重试无该字段"的容错 |

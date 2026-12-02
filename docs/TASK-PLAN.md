@@ -1229,7 +1229,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-OPENAI-001` — SSE 行解析：data/[DONE]/content/reasoning_content/usage/异常行容错。
   - `UT-OPENAI-002` — 请求体组装（stream_options、extra_headers 合并、模型/温度）与错误码映射。
   - `IT-OPENAI-001` — `HttpServer` 桩流式全链路（含 reasoning、usage、finishReason 变体与取消）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 17」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～019；剩余 TASK-020～TASK-028。
+> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～020；剩余 TASK-021～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2783,7 +2783,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-017 | 供应商 CRUD 服务与 REST 端点（凭据联动） | TASK-015、TASK-008 | 1.5d | FR-009、FR-010 | DONE |
 | TASK-018 | 模型 CRUD、模型同步与聚合端点 | TASK-017 | 1.5d | FR-009 | DONE |
 | TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | DONE |
-| TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | TODO |
+| TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | DONE |
 | TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
 | TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
 | TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 45 | Sprint 1 剩余（TASK-020 起） |
+| `TODO` | 44 | Sprint 1 剩余（TASK-021 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 19 | Sprint 0 全部 + TASK-015～019 |
+| `DONE` | 20 | Sprint 0 全部 + TASK-015～020 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
