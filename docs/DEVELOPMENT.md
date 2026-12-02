@@ -430,6 +430,47 @@ npm run build:installer
 
 ## 5. 后端开发
 
+### 5.0 工程现状与路径前缀约定（TASK-005 交付后）
+
+`apps/server` 已具备可运行骨架：`pom.xml`（Boot 3.5.16 / Java 21）、Maven Wrapper 3.10.0、`InterviewCopilotApplication`、`health/HealthController`、`application.yml`。
+
+**路径前缀（重要，已定稿）**：`/api/v1` 由 `server.servlet.context-path` 统一提供，**Controller 内只写相对路径**：
+
+```java
+@RestController
+public class HealthController {
+    @GetMapping("/health")   // 实际对外路径 = /api/v1/health
+    public HealthResponse health() { ... }
+}
+```
+
+- **禁止**在 Controller 上再写 `@RequestMapping("/api/v1")`，否则会出现 `/api/v1/api/v1/...` 重复前缀。
+- 集成测试中注意：Spring Boot 的 `TestRestTemplate` 会把 `context-path` 追加到根 URI，用相对路径 `/health` 实际请求的是 `/api/v1/health`；要验证前缀行为请使用**绝对 URL**（见 `HealthEndpointTest`）。
+
+**本地启动与冒烟**：
+
+```powershell
+cd apps/server
+.\mvnw.cmd -B test                 # 单测 + 集成测试（当前 11 个）
+.\mvnw.cmd -B -DskipTests package  # 产出 target/interview-copilot-server-0.1.0.jar
+java -jar target\interview-copilot-server-0.1.0.jar
+
+# 另一个终端
+Invoke-WebRequest http://127.0.0.1:18765/api/v1/health -UseBasicParsing
+
+# 指定端口（Electron 启动时即通过 ICP_PORT 注入）
+$env:ICP_PORT=18766; java -jar target\interview-copilot-server-0.1.0.jar
+```
+
+**当前已知的过渡状态**（后续任务收敛，勿当作缺陷）：
+
+| 项 | 现状 | 收敛任务 |
+|---|---|---|
+| `health` 响应体 | 扁平 `{status,version,db,startedAt}` | TASK-006 包裹为 `{success,data,traceId}` |
+| `health.db` | 恒为 `DOWN` | TASK-007 接入数据源后改为 `UP` |
+| `@MapperScan` | 未声明（无 MyBatis 依赖） | TASK-007 |
+| 令牌鉴权 | 未启用（`/health` 本就公开） | TASK-008 |
+
 ### 5.1 分层规则
 
 依赖方向固定为 **Controller → Service → Repository(Mapper) → SQLite**，禁止反向依赖与跨层跳跃：
@@ -804,18 +845,28 @@ Refs: TASK-025
 
 ### 9.6 Electron / Maven 下载慢或超时
 
-- **现象**：`npm install` 卡在 electron postinstall；electron-builder 下载 NSIS/winCodeSign 超时；Maven 依赖下载缓慢。
+- **现象**：`npm install` 后 `node_modules/electron` 没有 `dist/electron.exe`；首次启动 Electron 卡住；electron-builder 下载 NSIS/winCodeSign 超时；Maven 依赖下载缓慢。
 - **原因**：GitHub / 境外源网络慢；代理未配置。
+- **重要澄清（TASK-005 实测）**：**Electron 45 已移除 `postinstall`**，改为首次 `require('electron')` 时懒下载（`index.js` → `install.js`）。因此：
+  - `npm install` 不再触发 Electron 二进制下载，`dist/` 缺失属正常现象；
+  - `npm approve-scripts electron` **无效**（该包无 install script 可批准）；
+  - 正确做法是显式执行安装脚本或先设置镜像再启动。
 - **处理（设计补充：只改下载源，不改锁版与校验）**：
 
 ```powershell
+# 1) 设置镜像（当前终端生效）
 $env:ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
 $env:ELECTRON_BUILDER_BINARIES_MIRROR = "https://npmmirror.com/mirrors/electron-builder-binaries/"
-# npm 与 Maven 可分别配置 registry / settings.xml 镜像（以公司可用源为准）
-npm cache clean --force
+
+# 2) 显式下载 Electron 二进制（TASK-005 实测：默认源 1 小时未完成，镜像源 18 秒完成）
+node node_modules\electron\install.js
+
+# 3) 验证
+node_modules\.bin\electron.cmd --version   # 期望 v45.5.0
 ```
 
 - 环境变量只在当前终端生效；验证下载成功后确认 `package-lock.json` 未被修改。仍失败时检查代理与证书，**不要**关闭 SSL 校验、不要手工改 lock 中的 integrity。
+- 若 `ELECTRON_MIRROR` 指向其他源，须保证 `checksums.json` 校验通过（`@electron/get` 会校验 SHA-256）。
 
 ### 9.7 winCodeSign 符号链接失败
 
@@ -859,6 +910,25 @@ npm cache clean --force
 - **杀毒软件占用 `node_modules`**：将仓库目录加入杀毒白名单（设计补充），否则 install/rename 可能 EPERM。
 - **超长路径**：若构建报路径过长，启用 Windows 长路径支持（注册表 `LongPathsEnabled=1`，需管理员）或缩短上层目录（设计补充）。
 - **托盘/快捷键无响应**：检查是否被其他软件占用（快捷键冲突由 `icp:shortcut:update` 返回 `conflict`），见 ELECTRON.md。
+
+### 9.13 `ELECTRON_RUN_AS_NODE` 导致 Electron 不显示窗口
+
+- **现象**：`electron --version` 输出的是 **Node 版本**（如 `v24.22.3`）而不是 `v45.5.0`；启动 Electron 应用没有窗口、进程秒退；`electron-vite dev` 卡住或报错。
+- **原因**：环境中预设了 `ELECTRON_RUN_AS_NODE=1`（部分 IDE/终端/harness 会注入），此时 Electron 二进制以**纯 Node 模式**运行，不加载 Chromium 与主进程窗口逻辑。**本开发机即存在该预设**（TASK-005 实测）。
+- **处理**：
+
+```powershell
+# 查看是否被设置
+Get-ChildItem Env: | Where-Object { $_.Name -match 'ELECTRON' }
+
+# 当前终端清除（推荐写入启动脚本或 IDE 运行配置）
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+
+# 验证：应输出 v45.5.0 而非 Node 版本
+node_modules\.bin\electron.cmd --version
+```
+
+- **注意**：不要在系统级永久删除该变量（可能有其他工具依赖）；只在启动本项目的终端/运行配置中清除。TASK-009 起的 `dev` 脚本应在 spawn Electron 前显式剔除该变量。
 
 ---
 

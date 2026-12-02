@@ -13,11 +13,11 @@
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
 | 当前阶段 | Sprint 0（进行中） |
-| 已完成阶段 | 第一阶段：技术文档设计 + 架构一致性审查；Sprint 0 第一批（TASK-001～004） |
-| 更新时间 | 2026-12-01 |
-| 代码状态 | Monorepo 骨架 + 工程规范 + npm workspaces 已就绪；**无业务代码** |
-| 当前提交 | `4801240 chore(repo): initialize monorepo skeleton` |
-| 任务进度 | DONE 4 / 64（TODO 60） |
+| 已完成阶段 | 第一阶段：技术文档设计 + 架构一致性审查；Sprint 0 第一批（TASK-001～004）、TASK-005 |
+| 更新时间 | 2026-12-02 |
+| 代码状态 | Monorepo + 工程规范 + npm workspaces + **可运行的后端骨架（`/api/v1/health`）**；前端仍无业务代码 |
+| 当前提交 | 见「状态更新记录」 |
+| 任务进度 | DONE 5 / 64（TODO 59） |
 
 ---
 
@@ -61,9 +61,18 @@
   - `scripts/check-env.ps1`（PS 5.1 兼容、UTF-8 BOM、只读、`-Json` 输出）
   - 实测：`16 PASS / 3 WARN / 0 FAIL / 1 INFO`，退出码 0，耗时 2.6s；失败场景退出码 1
 
+### TASK-005 后端 Maven 骨架 + Spring Boot 启动 + `/health` — DONE
+
+- [x] `apps/server/pom.xml`：Spring Boot 3.5.16 父工程、Java 21（`maven.compiler.release=21`）、web/validation/test 依赖、spring-boot-maven-plugin、jacoco 0.8.16
+- [x] Maven Wrapper **3.10.0**（`mvnw` / `mvnw.cmd` / `.mvn/wrapper/maven-wrapper.properties`，`distributionType=only-script`）
+- [x] `InterviewCopilotApplication` 启动类；`HealthController` 提供 `GET /api/v1/health`
+- [x] `application.yml`：`server.address=127.0.0.1`、`server.port=${ICP_PORT:18765}`、`server.servlet.context-path=/api/v1`、`spring.threads.virtual.enabled=true`、日志输出到 `${ICP_LOG_DIR:./logs}/server.log`
+- [x] 测试 11 个全绿（上下文加载 1 / 配置 6 / 端点 4，含虚拟线程执行器运行时断言）
+- [x] 实测：jar 21.6 MB、`/api/v1/health` 200、`ICP_PORT=18766` 生效且 18765 不可达、仅 127.0.0.1 监听、无残留进程
+- 决策：前缀用 `context-path`（非 Controller 内拼 `/api/v1`）；`@MapperScan` 推迟到 TASK-007；health 暂为扁平响应体（TASK-006 包裹）
+
 ### 尚未开始（Sprint 0 剩余）
 
-- [ ] **TASK-005** Spring Boot 后端骨架 + `/health`
 - [ ] **TASK-006** 后端统一基础设施（ApiResponse/ErrorCode/异常/traceId/日志）
 - [ ] **TASK-007** SQLite + Flyway V1/V2 + MyBatis 接入
 - [ ] **TASK-008** 本地令牌安全过滤器 + CORS
@@ -91,19 +100,18 @@
 > 2. 本机**未安装 VS Build Tools / Windows SDK** → 禁止引入需本地编译的 Node 原生模块；凭据管理走 Java 侧 JNA（ADR-006）。
 > 3. 安装包**未签名**（无证书）→ SmartScreen 提示属预期（ADR-011）。
 > 4. PowerShell 5.1 执行策略为 Restricted → 统一使用 `npm.cmd`，脚本不修改系统策略。
->
-> 遗留风险（不阻塞本阶段，TASK-009 前置处理）：
-> - **Electron 二进制未就绪**：npm 11.16 的 `allowScripts` 拦截 postinstall，且下载极慢。TASK-009 开工前需执行 `npm approve-scripts electron` 或配置 `ELECTRON_MIRROR` 后重装。
+> 5. **`ELECTRON_RUN_AS_NODE=1` 在本环境被预设** → 启动 Electron 前必须清除，否则 Electron 以纯 Node 运行、不出现窗口。
 
 ---
 
 ## 下一步
 
-1. **TASK-005**：Spring Boot 后端骨架 + `/health`（依赖 TASK-003，已满足）
-2. **TASK-009**：Electron + Vue3 工程骨架（依赖 TASK-003；需先解决 Electron 二进制）
-3. **TASK-011**：Electron 托管 Java 进程（依赖 TASK-005、TASK-008、TASK-009）
+1. **TASK-006**：后端统一基础设施（统一响应信封 / ErrorCode / 全局异常 / traceId / 日志）— 依赖 TASK-005，已满足
+2. **TASK-007**：SQLite + Flyway V1/V2 + MyBatis（health 的 `db` 需转为 `UP`）— 依赖 TASK-006
+3. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，**环境阻塞已解除**（Electron 二进制就绪）
 
-> 执行顺序以 `docs/TASK-PLAN.md` 的依赖关系为准；TASK-006～TASK-008 可与 TASK-009 并行。
+> 执行顺序以 `docs/TASK-PLAN.md` 的依赖关系为准；TASK-008（令牌过滤器）可与 TASK-006/007 并行。
+> 遗留观察项（已在批次 2 报告登记）：Mockito self-attach 警告、企业 Maven 仓库 metadata 告警。
 
 ---
 
@@ -111,5 +119,6 @@
 
 | 日期 | 变更 | 操作人 |
 |---|---|---|
+| 2026-12-02 | TASK-005 完成并转 DONE（后端骨架 + `/api/v1/health`，11 测试全绿）；TASK-009 环境检查完成（Electron 45.5.0 二进制就绪，记录 `ELECTRON_RUN_AS_NODE` 坑）；报告追加「批次 2」 | Lead |
 | 2026-12-01 | TASK-001～TASK-004 完成并转 DONE；新建 `docs/reports/TEST-REPORT-V0.1.md`；首次提交 `4801240` | Lead |
 | 2026-11-30 | 建立本文件；登记第一阶段文档完成、Sprint 0 未开工 | Lead |

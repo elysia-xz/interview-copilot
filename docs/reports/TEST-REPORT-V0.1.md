@@ -135,3 +135,91 @@
 - TASK-001～TASK-004 的验收标准均**由实际执行结果支撑**，无虚构。
 - 工程初始化达成：Monorepo 骨架、工程规范、npm workspaces + 锁文件、只读环境自检脚本。
 - 下一步：TASK-005（Spring Boot 骨架 + `/health`）→ TASK-009（Electron 骨架）→ TASK-011（托管 Java 进程）。
+
+---
+---
+
+# 批次 2：TASK-005（Spring Boot 骨架 + `/health`）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 2） |
+| 执行日期 | 2026-12-02 |
+| 执行环境 | Windows 11 Build 26300 x64；PowerShell 5.1；JDK 21.0.12.1；Maven Wrapper 3.10.0；Node 24.18.0；npm 11.16.0 |
+| 覆盖任务 | TASK-005（另含 TASK-009 开工前环境检查，无代码交付） |
+| 结论 | **通过**（11/11 自动化测试 + 全部运行时验收项 PASS） |
+
+## B2.1 关键实现决策
+
+| 决策 | 选择 | 理由 |
+|---|---|---|
+| `/api/v1` 前缀实现方式 | `server.servlet.context-path: /api/v1`，Controller 只声明 `/health` | 26 个端点统一继承前缀，避免每个 Controller 手写前缀导致遗漏或**重复拼接**；已由集成测试断言"未加前缀的 `/health` 返回 404" |
+| 集成测试命名 | `HealthEndpointTest`（非 `*IT`） | V0.1 未引入 maven-failsafe-plugin，`*IT` 不会被 `mvn test` 执行；重命名为 `*Test` 以确保集成测试**真实运行**。TASK-013 引入 failsafe 后可拆分 |
+| `@MapperScan` 占位 | **未添加** | TASK-005 未引入 mybatis-spring-boot-starter，注解无法编译；在 TASK-007 接入 MyBatis 时一并添加（任务卡"占位"按"预留"理解） |
+| health 响应体 | 扁平 `{status,version,db,startedAt}` | 用户指令明确"不提前实现 TASK-006 统一响应体系"；TASK-006 完成后包裹为 `{success,data,traceId}`（目标契约见 API.md §5.1） |
+| `db` 字段 | 恒为 `DOWN` | TASK-007 前无数据源；任务卡允许，TASK-007 完成后必须为 `UP` |
+
+## B2.2 执行结果
+
+| # | 用例 | 命令 / 方法 | 预期 | 实际 | 结论 |
+|---|---|---|---|---|---|
+| 1 | Maven Wrapper 版本 | `mvnw.cmd -v` | Maven 3.10.0 | `Apache Maven 3.10.0`，wrapper 发行版路径 `~/.m2/wrapper/dists/apache-maven-3.10.0` | PASS |
+| 2 | 单元+集成测试 | `mvnw.cmd -B test` | 全绿 | `Tests run: 11, Failures: 0, Errors: 0, Skipped: 0` | PASS |
+| 3 | 打包 | `mvnw.cmd -B -DskipTests package` | 产出可执行 jar | `BUILD SUCCESS`；`target/interview-copilot-server-0.1.0.jar`（21.6 MB） | PASS |
+| 4 | 默认端口启动 + 健康检查 | `java -jar ...jar`；`GET http://127.0.0.1:18765/api/v1/health` | 200 + 字段齐全 | `HTTP 200`；`{"status":"UP","version":"0.1.0","db":"DOWN","startedAt":"2026-12-02T01:07:15.621Z"}` | PASS |
+| 5 | `ICP_PORT` 覆盖 | `ICP_PORT=18766` 启动；请求 18766 / 18765 | 18766 通、18765 不通 | 18766 → `HTTP 200`；18765 → `无法连接到远程服务器` | PASS |
+| 6 | 仅监听 loopback | `Get-NetTCPConnection -State Listen -LocalPort 18765` + `netstat -ano` | 仅 `127.0.0.1` | `127.0.0.1:18765 LISTENING 36128`；无 `0.0.0.0`/`::` 绑定 | PASS |
+| 7 | Java 21 | `jcmd <pid> VM.version` | 21.x | `OpenJDK 64-Bit Server VM version 21.0.12.1+1-LTS` | PASS |
+| 8 | 虚拟线程启用 | 运行时断言 Tomcat 协议处理器执行器类型 | 虚拟线程执行器 | `org.apache.tomcat.util.threads.VirtualThreadExecutor`（`requestHandlingUsesVirtualThreads` 通过）；运行日志请求线程名为 `tomcat-handler-0` | PASS |
+| 9 | 清理无残留 | 停止后检查进程与端口 | 无残留 | 无 `interview-copilot-server` 进程；18765/18766 均无监听 | PASS |
+| 10 | 构建产物不入库 | `git check-ignore` | 忽略 | `target/`（jar）、`logs/`（server.log）均命中 `.gitignore` | PASS |
+
+## B2.3 自动化测试明细
+
+| 测试类 | 用例数 | 覆盖 |
+|---|---|---|
+| `InterviewCopilotApplicationTests` | 1 | 应用上下文加载 |
+| `ServerConfigurationTest` | 6 | 默认端口 18765 / `${ICP_PORT}` 占位解析 / `server.address` / context-path / 虚拟线程开关 / `app.db-status` 与 `app.version` |
+| `HealthEndpointTest` | 4 | `/api/v1/health` 200 与字段格式（ISO-8601 UTC 毫秒）/ context-path 前缀生效（无前缀 404）/ 基线配置断言 / 虚拟线程执行器运行时断言 |
+| **合计** | **11** | 全部 PASS |
+
+## B2.4 未执行项（NOT RUN）
+
+| 用例 | 状态 | 原因 |
+|---|---|---|
+| `/health` 的 `db=UP` 断言 | NOT RUN | 数据库未接入（TASK-007 范围）；当前断言允许 `DOWN` |
+| 统一响应信封 `{success,data,traceId}` | NOT RUN | TASK-006 范围，按指令不提前实现 |
+| 令牌过滤器 401 场景 | NOT RUN | TASK-008 范围 |
+| 根脚本 `npm run build:server` / `test:server` | NOT RUN | 仍为占位，TASK-012/013 落地真实命令 |
+
+## B2.5 遗留与风险（批次 2）
+
+| # | 问题 | 影响 | 处置 |
+|---|---|---|---|
+| R-06 | `docker`/`mvnw` 首次运行会从 `repo.maven.apache.org` 下载 Maven 发行版；本机已配置阿里云镜像加速依赖 | 首次构建耗时 | 已记录于 DEVELOPMENT.md；离线环境需预热 `~/.m2` |
+| R-07 | Mockito 提示 "self-attaching to enable the inline-mock-maker" | 无功能影响，未来 JDK 会失效 | 列入技术债：后续以 `-javaagent` 方式配置 mockito |
+| R-08 | `mvnw.cmd -v` 经 `cmd /c` 调用时退出码偶发为 `-1`（输出正确） | 脚本化判断需以输出为准 | 已在 verify 脚本设计时规避（TASK-013） |
+| R-09 | 本机 Maven `settings.xml` 指向企业仓库 `packages.aliyun.com`，部分 metadata 拉取失败（`RFC9457Payload`） | 仅告警，不影响构建 | 不改全局 `settings.xml`；如需纯净构建可用 `-s` 指定仓库配置 |
+
+## B2.6 TASK-009 开工前环境检查（只检查，未编码）
+
+| 检查项 | 结果 |
+|---|---|
+| Electron 安装版本 | `45.5.0`（与基线 §2.1 一致） |
+| 安装脚本机制 | **Electron 45 已移除 `postinstall`**，改为首次 `require('electron')` 时懒下载（`index.js` → `install.js`）；`npm approve-scripts electron` **无效**（无脚本可批准） |
+| 是否存在 `electron.exe` | **已就绪**：`node_modules/electron/dist/electron.exe`，238.8 MB，`path.txt` = `electron.exe` |
+| 下载方式 | 默认源长时间未完成；改用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后 **18 秒**完成 |
+| `electron --version` | `v45.5.0`（**必须清除 `ELECTRON_RUN_AS_NODE=1`**，否则输出 Node 版本 `v24.22.3`） |
+| 其他依赖问题 | `electron-winstaller@5.4.0` 的 install script 未被 npm allowScripts 覆盖（警告）；V0.1 走 NSIS，不影响 TASK-009 |
+
+**TASK-009 前置条件（开工时必须遵守）**：
+
+1. 启动 Electron 前 `unset ELECTRON_RUN_AS_NODE`（本环境预设为 `1`，会导致 Electron 以纯 Node 运行、无窗口）。
+2. 若需重装依赖，设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 以避免长时间下载。
+3. `electron-builder` 相关下载（winCodeSign/NSIS）在网络受限时同样需要镜像，属 TASK-012 风险。
+
+## B2.7 结论（批次 2）
+
+- TASK-005 全部验收标准由实际执行结果支撑，判定 **DONE**。
+- 后端已具备：仅 loopback 监听、`ICP_PORT` 可覆盖端口、`/api/v1` 统一前缀、虚拟线程、健康检查端点。
+- TASK-009 环境阻塞已解除（Electron 二进制就绪），并明确了 `ELECTRON_RUN_AS_NODE` 这一必须处理的坑。
