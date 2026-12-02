@@ -532,7 +532,7 @@ Remove-Item -Recurse -Force .\build\jre -ErrorAction SilentlyContinue
 
 & "$env:JAVA_HOME\bin\jlink.exe" `
   --module-path "$env:JAVA_HOME\jmods" `
-  --add-modules java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss `
+  --add-modules java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss,java.xml,java.desktop,java.instrument `
   --output .\build\jre `
   --strip-debug `
   --no-header-files `
@@ -545,7 +545,7 @@ Remove-Item -Recurse -Force .\build\jre -ErrorAction SilentlyContinue
 | 参数/值 | 作用 |
 |---|---|
 | `--module-path "$env:JAVA_HOME\jmods"` | 指定 Temurin JDK 的 jmods 目录 |
-| `--add-modules java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss` | 基线 §11 固定的 9 个显式模块（传递依赖会被自动加入） |
+| `--add-modules java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss,java.xml,java.desktop,java.instrument,java.xml,java.desktop,java.instrument` | 基线 §11 固定的 9 个显式模块（传递依赖会被自动加入） |
 | `--output .\build\jre` | 输出目录固定 `build/jre`（基线 §11；打包时映射为 `runtime/**`） |
 | `--strip-debug` | 去除调试符号，减小体积 |
 | `--no-header-files` | 不生成 JNI 头文件 |
@@ -1405,7 +1405,7 @@ Write-Host "日志包：$dst"
 - [ ] §2 版本策略：`0.1.0`、三处版本号一致（根 `package.json` / `apps/desktop/package.json` / `apps/server/pom.xml`）、构建号与 git commit 记录方式、CHANGELOG 规范；
 - [ ] §3 构建机要求与前置检查可执行（工具链版本、锁文件、git 干净、磁盘、PowerShell 执行策略/`npm.cmd`、发布产物目录已清空）；
 - [ ] §4 流水线步骤完整：clean → `npm ci` → `build:server` → `build:jre` → `build`（electron-vite，main/preload/renderer）→ `electron-builder --win nsis`，`npm run build:installer` 的等价展开与基线 §11（ADR-020：build 仅前端；build:installer = server→jre→build→builder；执行前清理）一致，并覆盖产物清单与 SHA-256；
-- [ ] §5 内置 JRE：jlink 模块列表逐字为 `java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss`，参数逐字为 `--strip-debug --no-header-files --no-man-pages --compress=2`，含体积预期、内置 java 启动 jar + `/health` 验证、完整 JRE 回退、Temurin jmods 前置；
+- [ ] §5 内置 JRE：jlink 模块列表逐字为 `java.base,java.logging,java.naming,java.management,java.sql,java.net.http,jdk.crypto.ec,jdk.unsupported,java.security.jgss,java.xml,java.desktop,java.instrument,java.xml,java.desktop,java.instrument`，参数逐字为 `--strip-debug --no-header-files --no-man-pages --compress=2`，含体积预期、内置 java 启动 jar + `/health` 验证、完整 JRE 回退、Temurin jmods 前置；
 - [ ] §6 安装包结构：`dist/`、asar 内容、`extraResources`（`server/app.jar`、`runtime/**`）、NSIS 参数、`InterviewCopilot-0.1.0-x64-setup.exe` 示例；
 - [ ] §7 签名策略：V0.1 不签名、SmartScreen 提示与用户引导（不引导关闭安全策略）、未来签名预留、winCodeSign 符号链接失败处理（开发者模式优先，`signAndEditExecutable=false` 取舍）；
 - [ ] §8 安装/首次启动/升级/回滚/卸载：数据目录 `%APPDATA%\InterviewCopilot`（data/logs/window-state.json）、升级 Flyway 自动迁移、回滚=重装旧版+备份恢复（Flyway 无自动回滚）、卸载保留数据与彻底清理；

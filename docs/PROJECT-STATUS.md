@@ -17,7 +17,7 @@
 | 更新时间 | 2026-12-02 |
 | 代码状态 | Monorepo + 工程规范 + npm workspaces + **可运行的后端骨架（`/api/v1/health`）**；前端仍无业务代码 |
 | 当前提交 | 见「状态更新记录」 |
-| 任务进度 | DONE 10 / 64（TODO 54） |
+| 任务进度 | DONE 11 / 64（TODO 53） |
 
 ---
 
@@ -86,7 +86,7 @@
 - [x] **TASK-009** Electron + Vue3 工程骨架（DONE 2026-12-02）
 - [ ] **TASK-010** 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题）
 - [x] **TASK-011** Electron 托管 Java 服务（DONE 2026-12-02）
-- [ ] **TASK-012** 打包骨架（jar/JRE 构建、electron-builder、首次安装包）
+- [x] **TASK-012** 打包骨架（DONE 2026-12-02）（jar/JRE 构建、electron-builder、首次安装包）
 - [ ] **TASK-013** 冒烟脚本与 `verify.ps1`
 - [ ] **TASK-014** Sprint 0 验收
 

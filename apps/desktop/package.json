@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Interview Copilot 桌面端（Electron + Vue 3 + TypeScript）",
+  "author": "Interview Copilot",
   "main": "./out/main/index.js",
   "engines": {
     "node": ">=24.18.0 <25"

@@ -629,3 +629,86 @@ OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
 |---|---|---| 
 | R-18 | `npm run dev` 依赖 PATH 中的 `mvn` | 已在 DEVELOPMENT.md 记录；CI/新机需安装 Maven 3.10（或用 `mvnw`） |
 | R-19 | 冒烟脚本仍在 `target/`（gitignored） | TASK-042 以 Playwright 正式落库 |
+---
+---
+
+# 批次 8：TASK-012（打包骨架与首个安装包）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 8） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-012 |
+| 结论 | **通过**（jlink JRE + NSIS 安装包 + 安装/启动/卸载全链路实测） |
+
+## B8.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 后端构建 | `scripts/build-server.ps1`：mvnw package → 校验 jar → 复制 `build/server/app.jar` |
+| 内置 JRE | `scripts/build-jre.ps1`：jlink → `build/jre`（48.9 MB），并用该 java 启动 jar 断言 `/api/v1/health` 200 且 `status=UP`；失败回退完整 JRE 并显式打印体积/原因 |
+| 一次成包 | `scripts/build-installer.ps1`：版本号三处校验 → server → jre → electron-vite → electron-builder → 校验产物名 → 生成 SHA256SUMS |
+| builder 配置 | `apps/desktop/electron-builder.yml`：appId/productName/artifactName/`files: out/**`/asar/extraResources（server/app.jar、runtime）/NSIS（oneClick=false、perMachine=false、可改目录、桌面+开始菜单、deleteAppDataOnUninstall=false），不配置签名（ADR-011） |
+| 图标 | `apps/desktop/resources/icon.ico`（256×256） |
+| 脚本接线 | 根 `build:server` / `build:jre` / `build:installer` 替换占位为真实命令 |
+
+## B8.2 关键缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-13 | **裁剪 JRE 无法启动后端**（`NoClassDefFoundError: java/beans/PropertyEditorSupport`、`java.lang.instrument.IllegalClassFormatException`） | 基线 §11 的 jlink 模块清单缺少 `java.xml`、`java.desktop`、`java.instrument` | 清单补全为 12 个模块；**同步修正基线 §11、DEPLOYMENT.md 与脚本**（属基线缺陷，需记录） |
+| D-14 | `$PSScriptRoot` 在 param 默认值中为空 | PS 5.1 行为 | 改为脚本体内解析仓库根目录 |
+| D-15 | jlink 报"目录已存在" | 脚本预创建了输出目录 | 移除预创建，交由 jlink 创建 |
+| D-16 | jlink 成功但脚本误判失败 | `$ErrorActionPreference='Stop'` 把 stderr 弃用告警当终止错误 | 局部降级为 `Continue` 并检查 `$LASTEXITCODE` |
+| D-17 | 版本校验误判 server=3.5.16 | 正则抓到 pom 中 parent 的 version | 改为 `[xml]$pomXml` 取 `project.version` |
+| D-18 | electron-builder 下载超时（GitHub 网络） | 网络受限 | 脚本默认设置 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`（只改源，不改版本/校验） |
+| D-19 | 安装包构建告警缺 author | package.json 无 author | 补充 `author` 字段 |
+
+## B8.3 构建与验证结果
+
+| 步骤 | 命令 | 结果 |
+|---|---|---|
+| 后端 jar | `npm run build:server` | `build/server/app.jar`（38.8 MB） |
+| 内置 JRE（jlink） | `npm run build:jre` | `build/jre/bin/java.exe` 48.9 MB；`/api/v1/health` → 200 `status=UP`；**未触发回退** |
+| 安装包 | `npm run build:installer` | `dist/InterviewCopilot-0.1.0-x64-setup.exe` **192.8 MB**；SHA256 `f7b81931…c7015`；生成 `dist/SHA256SUMS.txt` |
+
+**打包产物内容校验**：`win-unpacked/resources/runtime/bin/java.exe` ✅、`win-unpacked/resources/server/app.jar` ✅、不含 `node_modules` 源码目录。
+
+## B8.4 打包产物运行验证（Playwright）
+
+```json
+{
+  "exeExists": true,
+  "packagedJavaExists": true,
+  "packagedJarExists": true,
+  "backendStatus": "READY",
+  "health": { "status": "UP", "db": "UP", "version": "0.1.0" },
+  "residualElectron": 0,
+  "residualJava": 0
+}
+```
+（`win-unpacked/Interview Copilot.exe` 与安装后的 exe 均验证通过）
+
+## B8.5 安装 / 卸载实测
+
+| 步骤 | 结果 |
+|---|---|
+| 静默安装（`/S /D=<临时目录>`，用户级） | installer exit=0；生成 `Interview Copilot.exe`、`Uninstall Interview Copilot.exe`、`resources/server/app.jar`、`resources/runtime/bin/java.exe` |
+| 快捷方式 | 桌面 `Interview Copilot.lnk` ✅；开始菜单 `Interview Copilot.lnk` ✅ |
+| 安装后启动 | READY；`/api/v1/health` → `status=UP, db=UP` |
+| 静默卸载 | uninstaller exit=0；安装目录删除；桌面/开始菜单快捷方式移除 |
+| 用户数据 | `%APPDATA%\InterviewCopilot` **保留**（`deleteAppDataOnUninstall=false`，符合基线） |
+| 残留进程 | 0 |
+
+> 安全说明：安装包**未签名**（ADR-011），首次运行会被 Windows SmartScreen 拦截，属预期；发布时以 SHA256 校验。
+
+## B8.6 自动化测试
+
+`npm run test -w desktop` → **33 passed**（新增 `packaging.test.ts` 9 例：版本三处一致、appId/productName/artifactName、`files: out/**`、asar、extraResources、NSIS 6 项、无签名配置）。
+
+## B8.7 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-20 | 安装包 192.8 MB（Electron 运行时 + 48.9 MB JRE + 38.8 MB jar） | 体积优化属后续项；如需可再裁剪 JRE 模块 |
+| R-21 | `build/`、`dist/` 为 gitignored 产物，不纳入版本库 | 符合基线；发布时以产物 + SHA256 交付 |

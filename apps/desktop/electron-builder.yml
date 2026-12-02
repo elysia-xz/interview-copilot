@@ -1,0 +1,46 @@
+# electron-builder 配置（TASK-012，字段与基线 §11 逐项一致）
+# 未配置代码签名（ADR-011）：安装包为未签名，SmartScreen 会提示未知发布者。
+
+appId: com.interviewcopilot.desktop
+productName: Interview Copilot
+copyright: Copyright © 2026 Interview Copilot
+
+directories:
+  output: ../../dist
+  buildResources: resources
+
+# 只打包构建产物，绝不包含源码 / node_modules 源码目录
+files:
+  - out/**
+  - package.json
+
+asar: true
+
+# 后端 jar 与内置 JRE 打散为独立资源（在 asar 之外，便于 java.exe 直接执行）
+extraResources:
+  - from: ../../build/server/app.jar
+    to: server/app.jar
+  - from: ../../build/jre
+    to: runtime
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: InterviewCopilot-${version}-${arch}-setup.${ext}
+  # 不配置 certificateFile / sign 相关字段（ADR-011）
+  requestedExecutionLevel: asInvoker
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Interview Copilot
+  deleteAppDataOnUninstall: false
+  runAfterFinish: false
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
