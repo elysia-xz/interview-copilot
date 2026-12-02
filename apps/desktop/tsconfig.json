@@ -1,0 +1,5 @@
+{
+  "//": "编辑器总入口：各子项目分开类型检查（tsc -p tsconfig.node.json / vue-tsc -p tsconfig.web.json）",
+  "files": [],
+  "include": []
+}

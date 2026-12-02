@@ -439,3 +439,100 @@ OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
 |---|---|---|
 | R-14 | 业务端点尚未实现，运行时用 `/api/v1/nope` 验证门禁 | TASK-017 起以真实端点回归 |
 | R-15 | `src/test/resources/application.properties` 提供测试令牌夹具 | 仅 test classpath 生效，非真实密钥 |
+---
+---
+
+# 批次 6：TASK-009（Electron + Vue3 工程骨架）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 6） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-009 |
+| 结论 | **通过**（真实启动 Electron 验证 + 14 个契约单测 + lint/typecheck/build 全绿） |
+
+## B6.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 构建 | `electron.vite.config.ts`（main/preload/renderer 三端）、`tsconfig.{json,node,web}.json` |
+| 主进程 | `electron/main/index.ts`：数据目录（prod `%APPDATA%\InterviewCopilot` / dev `-dev`）、单实例锁 + 二次启动聚焦、CSP、IPC 注册、主窗口 |
+| 窗口 | `windows/main-window.ts`：1280×820、最小 1024×680、`frame:false`、`contextIsolation/sandbox/nodeIntegration=false/webviewTag=false`、`backgroundThrottling:false`、dev 才开 devTools |
+| 几何持久化 | `store/window-state.ts`：`window-state.json`、300ms 节流写盘、损坏/越界回退默认、多显示器校正 |
+| 安全 | `security/csp-policy.ts`（生产/开发 CSP 字符串）+ `csp.ts`（onHeadersReceived）+ 构建期 `transformIndexHtml` 注入 `<meta>`；`navigation.ts`：`setWindowOpenHandler` deny、`will-navigate` 拦截、外链仅 http/https |
+| IPC | `ipc/{index,app,window}.ts`；未实现通道返回 `NOT_IMPLEMENTED`（不抛未捕获异常） |
+| preload | 仅暴露 `app/backend/window/shortcut/clipboard` 五组，与基线 §5 一一对应 |
+| shared | `packages/shared/src/{constants,ipc,api,index}.ts`（端口、窗口、快捷键、透明度、错误码、SSE 事件） |
+
+**关键决策（记录）**：`packages/shared` 为纯源码包，由 electron-vite 通过别名**打包进产物**，不声明为 desktop runtime 依赖（否则 `externalizeDepsPlugin` 会外部化并在运行时解析 `.ts` 失败）。若未来需要独立构建，再改为 dist 产物。
+
+## B6.2 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-07 | Electron 启动即退出：`ERR_MODULE_NOT_FOUND ... packages/shared/src/constants` | 把 `@interview-copilot/shared` 加为 desktop 依赖后被外部化 | 移除该依赖 + 在 electron.vite.config / vitest.config 增加显式 alias，改为打包 |
+| D-08 | `npm run test -w` 报 "No workspaces found" 且 desktop 的 package.json 被覆盖 | PowerShell 中 `.NET` 使用进程 CWD（仓库根），相对路径读错了文件 | 以绝对路径重写 `apps/desktop/package.json`（已核对 name/scripts 正确） |
+| D-09 | Vitest 提示 `ESM syntax in a file loaded as CommonJS` | `vitest.config.ts` 处于 CJS 包内 | 重命名为 `vitest.config.mts` |
+| D-10 | Playwright 首次失败：`spawn cmd.exe ENOENT` / 路径 `apps/apps/desktop` | 脚本内 `path.resolve(__dirname, '../../apps/desktop')` 层级算错 | 改为 `resolve(__dirname, '..')` |
+
+## B6.3 测试结果
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 类型检查 | `npm run typecheck` | exit 0（tsc + vue-tsc） |
+| 静态检查 | `npm run lint` | exit 0 |
+| 格式检查 | `npm run format` | exit 0 |
+| 构建 | `npm run build` | main 13.38 kB / preload 3.19 kB / renderer 159 kB，三端成功 |
+| 单测 | `npm run test -w @interview-copilot/desktop` | **14 passed**（constants 7 + ipc-contract 7） |
+| 生产 CSP | 检查 `out/renderer/index.html` | `<head>` 起始处存在与基线 §9.5 一致的 `Content-Security-Policy` meta |
+
+## B6.4 真实启动验证（Playwright `_electron`）
+
+```json
+{
+  "bounds": { "width": 1280, "height": 820 },
+  "minimumSize": [1024, 680],
+  "isMenuBarVisible": false,
+  "icpKeys": ["app", "backend", "clipboard", "shortcut", "window"],
+  "icpSubKeys": {
+    "app": ["getInfo", "openDataDir", "openExternal"],
+    "backend": ["getEndpoint", "onStatus"],
+    "window": ["close", "isMaximized", "maximize", "minimize", "openMain", "setAlwaysOnTop", "setOpacity", "toggleFloating"],
+    "shortcut": ["list", "onTriggered", "update"],
+    "clipboard": ["writeText"]
+  },
+  "appInfo": { "version": "0.1.0", "platform": "win32", "dataDir": "C:\\Users\\...\\InterviewCopilot-dev", "isDev": true },
+  "nodeExposed": false,
+  "processExposed": false,
+  "cspMeta": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; ..."
+}
+```
+
+窗口状态与单实例：
+
+```json
+{
+  "defaultBounds": { "width": 1280, "height": 820 },
+  "stateFileExists": true,
+  "stateFileContent": { "width": 1100, "height": 760, "x": 120, "y": 140, "isMaximized": false },
+  "secondInstance": { "exitCode": 0 },
+  "restoredBounds": { "x": 120, "y": 140, "width": 1100, "height": 760 },
+  "corruptFallbackBounds": { "width": 1280, "height": 820 }
+}
+```
+
+## B6.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 后端托管（启动/健康/退出） | TASK-011 |
+| 悬浮窗、快捷键、托盘 | TASK-043/045/047 |
+| 打包安装包 | TASK-012 |
+| 完整 E2E 套件 | TASK-042 |
+
+## B6.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-16 | `ELECTRON_RUN_AS_NODE=1` 为本环境预设，启动前必须清除 | 已写入 DEVELOPMENT.md §9.13；TASK-011 的 dev 脚本需显式剔除 |
+| R-17 | 冒烟脚本位于 `apps/desktop/target/`（gitignored），未纳入版本库 | TASK-042 会以 Playwright 正式 E2E 落库 |

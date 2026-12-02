@@ -15,7 +15,7 @@
   "scripts": {
     "check:env": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-env.ps1",
     "dev": "node -e \"console.error('TASK-011: not implemented');process.exit(1)\"",
-    "build": "node -e \"console.error('TASK-009: not implemented');process.exit(1)\"",
+    "build": "npm run build -w @interview-copilot/desktop",
     "build:server": "node -e \"console.error('TASK-005: not implemented');process.exit(1)\"",
     "build:jre": "node -e \"console.error('TASK-012: not implemented');process.exit(1)\"",
     "build:installer": "node -e \"console.error('TASK-012: not implemented');process.exit(1)\"",
@@ -25,7 +25,7 @@
     "test:e2e": "node -e \"console.error('TASK-042: not implemented');process.exit(1)\"",
     "lint": "eslint .",
     "format": "prettier --check .",
-    "typecheck": "node -e \"console.error('TASK-009: not implemented');process.exit(1)\"",
+    "typecheck": "npm run typecheck -w @interview-copilot/desktop",
     "verify": "node -e \"console.error('TASK-013: not implemented');process.exit(1)\""
   },
   "devDependencies": {

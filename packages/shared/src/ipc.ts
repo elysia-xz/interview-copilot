@@ -1,0 +1,171 @@
+/**
+ * IPC 契约（基线 §5）：通道名与载荷类型。
+ *
+ * 通道命名：invoke/handle 用 `icp:<domain>:<action>`；主进程推送事件用 `icp:event:<name>`。
+ * preload 只暴露本文件列出的方法，禁止额外暴露。
+ */
+
+export const IPC = {
+  appGetInfo: 'icp:app:get-info',
+  appOpenExternal: 'icp:app:open-external',
+  appOpenDataDir: 'icp:app:open-data-dir',
+
+  backendGetEndpoint: 'icp:backend:get-endpoint',
+  backendStatusEvent: 'icp:event:backend-status',
+
+  windowMinimize: 'icp:window:minimize',
+  windowMaximize: 'icp:window:maximize',
+  windowClose: 'icp:window:close',
+  windowIsMaximized: 'icp:window:is-maximized',
+  windowToggleFloating: 'icp:window:toggle-floating',
+  windowOpenMain: 'icp:window:open-main',
+  windowSetAlwaysOnTop: 'icp:window:set-always-on-top',
+  windowSetOpacity: 'icp:window:set-opacity',
+
+  shortcutList: 'icp:shortcut:list',
+  shortcutUpdate: 'icp:shortcut:update',
+  shortcutTriggeredEvent: 'icp:event:shortcut-triggered',
+
+  clipboardWriteText: 'icp:clipboard:write-text',
+} as const
+
+/** 所有 invoke 通道名（供契约测试核对 preload 暴露面）。 */
+export const INVOKE_CHANNELS = [
+  IPC.appGetInfo,
+  IPC.appOpenExternal,
+  IPC.appOpenDataDir,
+  IPC.backendGetEndpoint,
+  IPC.windowMinimize,
+  IPC.windowMaximize,
+  IPC.windowClose,
+  IPC.windowIsMaximized,
+  IPC.windowToggleFloating,
+  IPC.windowOpenMain,
+  IPC.windowSetAlwaysOnTop,
+  IPC.windowSetOpacity,
+  IPC.shortcutList,
+  IPC.shortcutUpdate,
+  IPC.clipboardWriteText,
+] as const
+
+/** 主进程 → 渲染进程的事件通道。 */
+export const EVENT_CHANNELS = [IPC.backendStatusEvent, IPC.shortcutTriggeredEvent] as const
+
+export type BackendStatus = 'STARTING' | 'READY' | 'FAILED' | 'STOPPED'
+
+export interface AppInfo {
+  version: string
+  platform: 'win32'
+  dataDir: string
+  isDev: boolean
+}
+
+export interface BackendEndpoint {
+  apiBase: string
+  token: string
+  status: BackendStatus
+  message?: string
+}
+
+export interface BackendStatusPayload {
+  status: BackendStatus
+  message?: string
+}
+
+export type ShortcutAction = 'toggle_floating' | 'quick_send'
+
+export interface ShortcutTriggeredPayload {
+  action: ShortcutAction
+}
+
+export interface ShortcutItem {
+  action: ShortcutAction
+  accelerator: string
+  registered: boolean
+}
+
+export interface OkResult {
+  ok: boolean
+  code?: string
+  message?: string
+}
+
+export interface MaximizedResult {
+  maximized: boolean
+}
+
+export interface AlwaysOnTopResult {
+  enabled: boolean
+}
+
+export interface OpacityResult {
+  opacity: number
+}
+
+export interface ShortcutListResult {
+  items: ShortcutItem[]
+}
+
+export interface ShortcutUpdateResult {
+  ok: boolean
+  conflict?: string
+}
+
+export interface OpenExternalPayload {
+  url: string
+}
+
+export interface SetAlwaysOnTopPayload {
+  enabled: boolean
+}
+
+export interface SetOpacityPayload {
+  opacity: number
+}
+
+export interface ShortcutUpdatePayload {
+  action: ShortcutAction
+  accelerator: string
+}
+
+export interface WriteTextPayload {
+  text: string
+}
+
+/** 未实现通道的统一返回码。 */
+export const NOT_IMPLEMENTED = 'NOT_IMPLEMENTED'
+
+/**
+ * preload 暴露给渲染进程的 `window.icp` 结构。
+ *
+ * 与基线 §5 通道表一一对应；新增方法必须先更新基线。
+ */
+export interface IcpApi {
+  app: {
+    getInfo(): Promise<AppInfo>
+    openExternal(payload: OpenExternalPayload): Promise<OkResult>
+    openDataDir(): Promise<OkResult>
+  }
+  backend: {
+    getEndpoint(): Promise<BackendEndpoint>
+    onStatus(listener: (payload: BackendStatusPayload) => void): () => void
+  }
+  window: {
+    minimize(): Promise<OkResult>
+    maximize(): Promise<OkResult>
+    close(): Promise<OkResult>
+    isMaximized(): Promise<MaximizedResult>
+    toggleFloating(): Promise<{ visible: boolean }>
+    openMain(): Promise<OkResult>
+    setAlwaysOnTop(payload: SetAlwaysOnTopPayload): Promise<AlwaysOnTopResult>
+    setOpacity(payload: SetOpacityPayload): Promise<OpacityResult>
+  }
+  shortcut: {
+    list(): Promise<ShortcutListResult>
+    update(payload: ShortcutUpdatePayload): Promise<ShortcutUpdateResult>
+    onTriggered(listener: (payload: ShortcutTriggeredPayload) => void): () => void
+  }
+  clipboard: {
+    writeText(payload: WriteTextPayload): Promise<OkResult>
+  }
+}

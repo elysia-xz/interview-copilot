@@ -1,0 +1,43 @@
+import { app, BrowserWindow, ipcMain } from 'electron'
+
+import { IPC, NOT_IMPLEMENTED, type AppInfo, type OkResult } from '@interview-copilot/shared'
+
+import { openExternalSafely } from '../security/navigation'
+
+/** `icp:app:*` 通道（TASK-009）。 */
+export function registerAppIpc(): void {
+  ipcMain.handle(IPC.appGetInfo, (): AppInfo => {
+    return {
+      version: app.getVersion(),
+      platform: 'win32',
+      dataDir: app.getPath('userData'),
+      isDev: !app.isPackaged,
+    }
+  })
+
+  ipcMain.handle(IPC.appOpenExternal, (_event, payload: { url?: string }): OkResult => {
+    const url = payload?.url
+    if (typeof url !== 'string' || url.length === 0) {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'url 不能为空' }
+    }
+    const opened = openExternalSafely(url)
+    return opened
+      ? { ok: true }
+      : { ok: false, code: 'INVALID_URL', message: '仅允许打开 http/https 链接' }
+  })
+
+  ipcMain.handle(IPC.appOpenDataDir, async (event): Promise<OkResult> => {
+    const { shell } = await import('electron')
+    const window = BrowserWindow.fromWebContents(event.sender)
+    void shell.openPath(app.getPath('userData'))
+    if (window) {
+      window.focus()
+    }
+    return { ok: true }
+  })
+}
+
+/** 供尚未实现的通道统一返回（避免抛未捕获异常）。 */
+export function notImplemented(channel: string): { ok: false; code: string; message: string } {
+  return { ok: false, code: NOT_IMPLEMENTED, message: `${channel} 尚未实现（后续任务补齐）` }
+}

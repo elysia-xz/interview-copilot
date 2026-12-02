@@ -17,7 +17,7 @@
 | 更新时间 | 2026-12-02 |
 | 代码状态 | Monorepo + 工程规范 + npm workspaces + **可运行的后端骨架（`/api/v1/health`）**；前端仍无业务代码 |
 | 当前提交 | 见「状态更新记录」 |
-| 任务进度 | DONE 8 / 64（TODO 56） |
+| 任务进度 | DONE 9 / 64（TODO 55） |
 
 ---
 
@@ -83,7 +83,7 @@
 
 - [ ] **TASK-007** SQLite + Flyway V1/V2 + MyBatis 接入
 - [x] **TASK-008** 本地令牌安全过滤器 + CORS（DONE 2026-12-02）
-- [ ] **TASK-009** Electron + Vue3 工程骨架
+- [x] **TASK-009** Electron + Vue3 工程骨架（DONE 2026-12-02）
 - [ ] **TASK-010** 前端基础（Element Plus + Tailwind + 路由 + 布局 + 主题）
 - [ ] **TASK-011** Electron 托管 Java 服务
 - [ ] **TASK-012** 打包骨架（jar/JRE 构建、electron-builder、首次安装包）
@@ -113,8 +113,8 @@
 
 ## 下一步
 
-1. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，环境已就绪
-2. **TASK-010**：前端基础（依赖 TASK-009）
+1. **TASK-010**：前端基础（Element Plus + Tailwind + 路由 + 布局）— 依赖 TASK-009，已满足
+2. **TASK-011**：Electron 托管 Java 进程 — 依赖 TASK-005/008/009，均已满足
 3. **TASK-009**：Electron + Vue3 工程骨架 — 依赖 TASK-003，**环境阻塞已解除**（Electron 二进制就绪）
 
 > 执行顺序以 `docs/TASK-PLAN.md` 的依赖关系为准；TASK-008（令牌过滤器）可与 TASK-006/007 并行。
