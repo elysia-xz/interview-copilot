@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  ai_provider 的写操作（TASK-017）。
+  读操作仍使用接口注解（见 AiProviderMapper），此处只放需要动态 SQL 的写语句。
+-->
+<mapper namespace="com.interviewcopilot.provider.repository.AiProviderMapper">
+
+    <insert id="insert" parameterType="com.interviewcopilot.provider.entity.AiProvider"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO ai_provider
+            (code, name, protocol, base_url, credential_ref, key_hint, extra_headers,
+             enabled, is_builtin, sort_order, created_at, updated_at)
+        VALUES
+            (#{code}, #{name}, #{protocol}, #{baseUrl}, #{credentialRef}, #{keyHint}, #{extraHeaders},
+             COALESCE(#{enabled}, 1), COALESCE(#{isBuiltin}, 0), COALESCE(#{sortOrder}, 0),
+             COALESCE(#{createdAt}, strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+             COALESCE(#{updatedAt}, strftime('%Y-%m-%dT%H:%M:%fZ','now')))
+    </insert>
+
+    <update id="update" parameterType="com.interviewcopilot.provider.entity.AiProvider">
+        UPDATE ai_provider
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="protocol != null">protocol = #{protocol},</if>
+            <if test="baseUrl != null">base_url = #{baseUrl},</if>
+            <if test="credentialRef != null">credential_ref = #{credentialRef},</if>
+            <if test="keyHint != null">key_hint = #{keyHint},</if>
+            <if test="extraHeaders != null">extra_headers = #{extraHeaders},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM ai_provider WHERE id = #{id}
+    </delete>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM ai_provider
+    </select>
+
+</mapper>

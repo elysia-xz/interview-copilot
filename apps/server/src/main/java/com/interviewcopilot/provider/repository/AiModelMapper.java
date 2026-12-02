@@ -20,4 +20,8 @@ public interface AiModelMapper {
 
     @Select("SELECT COUNT(*) FROM ai_model")
     int count();
+
+    /** 某供应商下的模型数量（列表页 modelCount）。 */
+    @Select("SELECT COUNT(*) FROM ai_model WHERE provider_id = #{providerId}")
+    int countByProviderId(@Param("providerId") long providerId);
 }

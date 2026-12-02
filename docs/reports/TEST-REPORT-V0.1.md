@@ -1135,3 +1135,75 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 |---|---|---|
 | R-31 | `force-windows-unavailable` 为诊断开关（默认 false） | 生产不启用；已写入 application.yml 注释 |
 | R-32 | DPAPI 文件不含来源标记（无法区分"用户迁移过"） | 迁移逻辑以文件存在为准，属设计内行为 |
+---
+---
+
+# 批次 14：TASK-017（供应商 CRUD 服务与 REST 端点）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 14） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-017 |
+| 结论 | **通过**（150 后端用例全绿 + 真机 HTTP 端到端 9 步验证） |
+
+## B14.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 端点 | `GET /providers`、`POST /providers`、`GET/PUT/DELETE /providers/{id}`（路径只写 `/providers`，`/api/v1` 由 context-path 提供） |
+| DTO | `ProviderCreateRequest` / `ProviderUpdateRequest`（Bean Validation）/ `ProviderResponse`（**字段白名单**） |
+| 服务 | `ProviderService`：校验、唯一性、baseUrl 规范化、extraHeaders 安全过滤、凭据联动、事务与补偿 |
+| 持久化 | `AiProviderMapper` 读用注解、写用 XML（`mapper/provider/ProviderMapper.xml`，动态 SET + 回填主键）；`ai_model` 计数查询 |
+| 凭据联动 | 创建：先写凭据→再落库（失败整单失败；落库失败补偿删除凭据）；更新：`apiKey` 非空才覆盖；删除：**先删凭据再删 DB**（顺序不可逆） |
+| 安全 | 响应永不含 `apiKey`/`credentialRef`；`extraHeaders` 拒绝 `Authorization`/`x-api-key`/`api-key`（Key 只走 `apiKey` 字段）；日志无 Key |
+
+## B14.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-34** | `modelCount` 在插入模型后仍为 0（JDBC 查到 1、Mapper 查到 0） | MyBatis **一级缓存默认 SESSION 级**；同一事务内通过 JdbcTemplate 写入不会让 MyBatis 缓存失效，导致读到陈旧结果 | `mybatis.configuration.local-cache-scope: statement`（全局修正，已写入 application.yml 并注释原因） |
+| D-35 | 测试中调试代码残留导致断言行偏移 | 诊断过程临时插入 `System.out` 与额外断言 | 清理后重跑 |
+
+## B14.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 150, Failures: 0, Errors: 0, Skipped: 0**（新增 19 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `ProviderContractTest` | 6 | 响应字段**精确集合**（无 apiKey/credentialRef）、创建请求含 apiKey 而响应不含、校验错误含 field、错误码 HTTP 映射稳定、异常不含明文 |
+| `ProviderServiceTest` | 13 | 列表 5 内置且无凭据、创建带 Key（hasCredential/keyHint/DB 仅存 ref+hint）、创建不带 Key、重复 code 409、非法 protocol 400、非法 baseUrl 400（details 含 baseUrl）、更新换 Key、更新不带 Key 保留原凭据、禁止改 code 400、删除清行+清凭据、**级联删除模型**、详情 404、extraHeaders 拒绝鉴权头 |
+
+## B14.4 真机 HTTP 端到端（jar + 真实端口 18821）
+
+```text
+1) 无令牌 GET /providers                  → 401（TASK-008 过滤器生效）
+2) 带令牌列表                             → count=5，codes=openai,deepseek,anthropic,gemini,openai-compatible
+                                            hasApiKeyField=False，hasCredentialRefField=False
+3) POST 创建（含 apiKey/extraHeaders/尾部斜杠 baseUrl）
+                                          → id=6，keyHint=4321，hasCredential=True
+                                            baseUrl 规范化去掉尾部斜杠；extraHeaders={"X-Tenant":"team-a"}
+4) 重复 code                              → 409
+5) 非法 protocol                          → 400，details.fields=[{field:protocol,message:...}]
+6) PUT 换 Key                             → keyHint=8765，enabled=false
+7) GET 详情                               → keyHint=8765，modelCount=0
+8) DELETE                                 → deleted=true；再 GET → 404
+9) 列表                                   → count 恢复 5
+```
+
+删除后核对：`cmdkey /list` 无 `e2e-` 残留（凭据已清理）；`ai_provider` 仅剩 5 行内置数据（`credential_ref`/`key_hint` 均为 NULL）；日志检索测试 Key **0 命中**。
+
+## B14.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| `credential_ref='dpapi'` 写入路径 | 需强制降级环境；TASK-016 已覆盖 DPAPI 链路，本任务默认路径为 `wincred` |
+| 凭据写失败回滚（真机） | 单测路径已覆盖映射；真实 CredMan 失败难以安全注入，留待 TASK-028 集成测试桩 |
+| `POST /providers/{id}/test` 等模型端点 | TASK-018/023 |
+
+## B14.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-33 | 列表为一次性返回（不分页），与 API.md §5.3.1 一致 | 供应商数量级小，符合契约 |
+| R-34 | `name` 中文经 PowerShell 控制台显示为乱码 | 仅控制台编码问题；DB 与 JSON 均为 UTF-8（已核对存储值） |

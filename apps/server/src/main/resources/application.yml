@@ -99,3 +99,6 @@ mybatis:
     arg-name-based-constructor-auto-mapping: true
     default-fetch-size: 100
     default-statement-timeout: 30
+    # 一级缓存设为 STATEMENT：本应用同时使用 JdbcTemplate 与 MyBatis，
+    # SESSION 级缓存会导致同一事务内读到 JdbcTemplate 写入前的陈旧数据（TASK-017 实测）。
+    local-cache-scope: statement

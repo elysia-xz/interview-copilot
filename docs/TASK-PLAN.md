@@ -1121,7 +1121,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `IT-PROV-001` — 创建→查询→更新（含 apiKey 覆盖）→删除全链路，断言凭据与 DB 状态。
   - `IT-PROV-002` — 删除级联模型 + 凭据清理 + 内置供应商删除不重建。
   - `IT-PROV-003` — 凭据写失败回滚：`key_hint/credential_ref` 不变，返回 `CONFIG_CREDENTIAL_WRITE_FAILED`。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 14」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015、TASK-016；剩余 TASK-017～TASK-028。
+> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015/016/017；剩余 TASK-018～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2780,7 +2780,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 |---|---|---|---|---|---|
 | TASK-015 | 凭据服务与 Windows Credential Manager 接入（JNA） | TASK-007 | 1.5d | FR-010 | DONE |
 | TASK-016 | 凭据 DPAPI 降级、启动自检与掩码/脱敏 | TASK-015 | 1d | FR-010 | DONE |
-| TASK-017 | 供应商 CRUD 服务与 REST 端点（凭据联动） | TASK-015、TASK-008 | 1.5d | FR-009、FR-010 | TODO |
+| TASK-017 | 供应商 CRUD 服务与 REST 端点（凭据联动） | TASK-015、TASK-008 | 1.5d | FR-009、FR-010 | DONE |
 | TASK-018 | 模型 CRUD、模型同步与聚合端点 | TASK-017 | 1.5d | FR-009 | TODO |
 | TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | TODO |
 | TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 48 | Sprint 1 剩余（TASK-017 起） |
+| `TODO` | 47 | Sprint 1 剩余（TASK-018 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 16 | Sprint 0 全部 + TASK-015/016 |
+| `DONE` | 17 | Sprint 0 全部 + TASK-015/016/017 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
