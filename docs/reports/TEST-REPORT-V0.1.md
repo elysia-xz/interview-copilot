@@ -866,3 +866,96 @@ build        PASS       1.9
 | # | 问题 | 处置 |
 |---|---|---|
 | R-24 | smoke 依赖 `dist/win-unpacked` 或已安装应用 | 文档已说明先执行 `build:installer` |
+---
+---
+
+# 批次 11：TASK-014（Sprint 0 全链路验收）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 11） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-014（Sprint 0 出口验收） |
+| 结论 | **通过**（干净环境从零构建 → 安装 → 运行 → 卸载全链路；发现并修复 1 个真实缺陷） |
+
+## B11.1 环境清理与数据备份
+
+| 步骤 | 结果 |
+|---|---|
+| 备份用户数据 | `%APPDATA%\InterviewCopilot` → `%TEMP%\icp-backup-20261202-130834`（82 文件 / 9.74 MB） |
+| 删除构建产物 | `node_modules`、`build`、`dist`、`apps/server/target`、`apps/desktop/out` 全部移除 |
+| 残留进程 | app=0、java=0，端口空闲 |
+
+## B11.2 干净环境构建链路
+
+| # | 步骤 | 命令 | 结果 |
+|---|---|---|---|
+| 1 | 依赖 | `npm ci` | exit 0，`added 723 packages in 15s` |
+| 2 | 环境自检 | `npm run check:env` | **17 PASS / 2 WARN / 0 FAIL**，exit 0 |
+| 3 | 质量门禁 | `npm run verify` | **5/5 PASS**（lint 1.4s / test:server 21s / test:desktop 2.6s / build:server 6.2s / build 1.9s） |
+| 4 | 打包 | `npm run build:installer` | build:server 9.8s → build:jre 12.0s（jlink 模式）→ electron-vite 2.4s → NSIS 51.0s |
+| 5 | 产物 | `InterviewCopilot-0.1.0-x64-setup.exe` | **192.9 MB**，SHA256 记录于 `dist/SHA256SUMS.txt` |
+
+## B11.3 安装 → 运行 → 卸载
+
+| 检查 | 结果 |
+|---|---|
+| 静默安装（用户级、自定义目录） | exit 0；`Interview Copilot.exe`、`Uninstall Interview Copilot.exe`、`resources/server/app.jar`、`resources/runtime/bin/java.exe` 齐全 |
+| 快捷方式 | 桌面 + 开始菜单各 1 个 |
+| 首次启动 → READY | **4475 ms**；`apiBase=http://127.0.0.1:18765/api/v1` |
+| `/api/v1/health` | 200，`status=UP`、`db=UP`、`version=0.1.0` |
+| 数据库迁移 | 7 张业务表齐全；4 个索引齐全；`flyway_schema_history` 2 条成功（V1、V2） |
+| 种子数据 | 供应商 5（openai/deepseek/anthropic/gemini/openai-compatible）、提示词 3、设置 12 |
+| SQLite 参数 | `journal_mode=wal`、`busy_timeout=5000`；`foreign_keys` 为**连接级**设置，由 JDBC URL 下发，应用内已由 `SqliteDatasourceTest` 断言为 1（用独立 sqlite3 连接查询会显示 0，属正常） |
+| 日志落盘 | `logs/main.log`（2.2 KB）、`logs/server.log`（11.2 KB）、`logs/server-console.log`（12.4 KB），内容可读且含 traceId |
+| 明文 Key 泄漏 | `sk-*` 模式检索 **0 命中** |
+| 单实例 | 第二实例 15s 内 **exit 0** 退出，首实例保持 `READY` |
+| 优雅退出 | `closeMs=293ms`；日志出现 `shutdown requested by host process` 与 `Stopping ProtocolHandler` |
+| 退出后残留 | app=0、java=0，18765 已释放 |
+| 卸载 | exit 0；安装目录删除、快捷方式清零；**用户数据保留**（`data/interview-copilot.db`、`logs/` 仍在） |
+
+## B11.4 验收中发现并修复的缺陷（重要）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-27** | 每次退出都耗时约 5 秒（退化为强制 `taskkill`）；`server.log` 出现 `No mapping for POST /api/v1/api/v1/admin/shutdown` | `requestShutdown` 在已含 `/api/v1` 的 `apiBase` 上又拼接了一次 `API_PREFIX`，导致 404 | 改为 `${apiBase}/admin/shutdown`；新增 `test/shutdown.test.ts`（3 例）回归断言"恰好一层前缀" |
+
+修复后复测：退出耗时 **5.2s → 293ms**，日志确认走的是 `POST /api/v1/admin/shutdown` 正常路径。历史 404 记录时间戳均为 12:10–13:11（修复前），13:16 之后无新增。
+
+**该缺陷说明**：此前批次（TASK-011/012）的"退出无残留"结论虽然成立（因为超时后有 `taskkill` 兜底），但**优雅关闭链路本身并未真正跑通**；本次验收通过日志才暴露出来，已修正并加回归测试。
+
+## B11.5 验收标准逐条对照
+
+| 验收标准 | 结果 | 证据 |
+|---|---|---|
+| 干净状态按序执行构建链路全部成功 | ✅ | B11.2 |
+| 安装包可安装（普通用户/可改目录/快捷方式），启动显示主窗口 | ✅ | B11.3 |
+| `/health` 200 且 `db=UP`；迁移 7 表 + 4 索引 + 种子 | ✅ | B11.3 |
+| 退出无残留进程、端口释放；两个日志文件落盘可读 | ✅ | B11.3 |
+| `verify.ps1` / `smoke.ps1` 均以退出码表达结果 | ✅ | verify exit 0；smoke 10 PASS / 0 FAIL |
+| 不通过项登记为阻断 | ✅ 无遗留阻断 | — |
+| 验收记录与 §10 状态同步 | ✅ | 本报告 + TASK-PLAN §10 |
+
+## B11.6 Sprint 0 出口确认
+
+| 出口标准（基线 §12） | 状态 |
+|---|---|
+| Monorepo + 工程规范 + 依赖锁定 | ✅ TASK-001～004 |
+| 后端骨架 + 统一基础设施 + SQLite/Flyway/MyBatis | ✅ TASK-005～007 |
+| 本地令牌鉴权 + CORS | ✅ TASK-008 |
+| Electron 骨架 + 前端基础 | ✅ TASK-009～010 |
+| 进程托管（端口/令牌/健康/崩溃恢复/优雅退出） | ✅ TASK-011 |
+| 打包与安装包 | ✅ TASK-012 |
+| 质量门禁与冒烟脚本 | ✅ TASK-013 |
+| 全链路验收 | ✅ TASK-014 |
+
+**Sprint 0 达成，M0「可安装骨架」成立。**
+
+## B11.7 遗留与风险
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-25 | 安装包 192.9 MB，未签名 | 体积优化与签名属后续版本（R-20/ADR-011） |
+| R-26 | `npm ci` 后 `node_modules/electron/dist` 需按需下载（Electron 45 无 postinstall） | 已在 DEVELOPMENT.md §9.6 记录，使用镜像 18s 完成 |
+| R-27 | `electron-winstaller` install script 未批准（npm allowScripts 警告） | 不影响 NSIS 打包 |
+| R-28 | 用户数据备份保留在 `%TEMP%\icp-backup-20261202-130834` | 验收产生的新数据未覆盖备份；如需恢复历史数据可从此目录复制 |

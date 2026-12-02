@@ -2,8 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createWriteStream, mkdirSync, type WriteStream } from 'node:fs'
 import { join } from 'node:path'
 
-import { API_PREFIX, TOKEN_HEADER } from '@interview-copilot/shared'
-
+import { TOKEN_HEADER } from '@interview-copilot/shared'
 export interface ResolvedPaths {
   javaBin: string
   jarPath: string
@@ -96,10 +95,16 @@ export function spawnBackend(options: SpawnOptions): BackendHandle {
   return { process: child, consoleLog }
 }
 
-/** 请求后端优雅关闭；返回是否被受理。 */
+/**
+ * 请求后端优雅关闭；返回是否被受理。
+ *
+ * @param apiBase 已含 `/api/v1` 前缀的 Base URL（如 `http://127.0.0.1:18765/api/v1`）。
+ *                **不得**再次拼接前缀，否则会得到 `/api/v1/api/v1/admin/shutdown` 而 404
+ *                （TASK-014 实测发现，会导致优雅关闭退化为 5 秒超时后强制结束进程）。
+ */
 export async function requestShutdown(apiBase: string, token: string): Promise<boolean> {
   try {
-    const response = await fetch(`${apiBase}${API_PREFIX}/admin/shutdown`, {
+    const response = await fetch(`${apiBase}/admin/shutdown`, {
       method: 'POST',
       headers: { [TOKEN_HEADER]: token },
       signal: AbortSignal.timeout(3_000),
