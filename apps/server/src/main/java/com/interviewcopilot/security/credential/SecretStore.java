@@ -36,4 +36,13 @@ interface SecretStore {
 
     /** 存储类型（供 {@link CredentialService#backend()} 使用）。 */
     CredentialBackend backend();
+
+    /**
+     * 枚举本存储中属于本产品的 target（TASK-016 启动清理用）。
+     *
+     * <p>默认返回空列表；仅支持枚举的后端（CredMan）覆盖。
+     */
+    default java.util.List<String> listTargets() {
+        return java.util.List.of();
+    }
 }

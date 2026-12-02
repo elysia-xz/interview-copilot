@@ -1037,3 +1037,101 @@ build        PASS       1.9
 |---|---|---|
 | R-29 | 真机测试会在用户凭据管理器写入/删除 `icp-test-*` / `icp-wire-*` 条目 | 每条用例结束即删除；随机后缀避免冲突 |
 | R-30 | 明文 Key 以 `String` 存在于堆，无法主动擦除 | SECURITY.md §5.6 已声明该残余风险（R-01） |
+---
+---
+
+# 批次 13：TASK-016（DPAPI 降级、启动自检、掩码/脱敏）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 13） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-016 |
+| 结论 | **通过**（131 后端用例全绿；降级/迁移/清理均实测；`verify` 5/5 PASS） |
+
+## B13.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| DPAPI 降级存储 | `DpapiFallback`（`SecretStore` 实现）：`Crypt32Util.cryptProtectData/cryptUnprotectData`，文件 `<dir>/secrets/<code>.bin`，格式 `[0x01][DPAPI blob]`，临时文件 + 原子移动写盘，损坏/跨用户解密 → `CONFIG_KEY_UNAVAILABLE` |
+| 后端选择 | `FallbackCredentialService`（`@Primary`）：CredMan 优先；**未确认则拒绝保存**；确认 + 配置允许才写 DPAPI；读取时 CredMan → DPAPI 依次回退 |
+| 用户确认建模 | `CredentialSaveOptions`（`defaultDeny()` / `userConfirmedFallback()`）——服务层无"静默降级"路径 |
+| 状态暴露 | `CredentialBackendState`（`windowsCredManAvailable` / `dpapiFallbackEnabled` / `active` / `degraded()` / `summary()`） |
+| 启动自检 | `CredentialStartupCheck`（`ApplicationRunner`）：只记日志、不可用仅 WARN、**不阻塞启动**，并在后台线程触发孤儿清理 |
+| 孤儿清理 | `CredentialOrphanCleaner`：枚举 `InterviewCopilot:ai-provider:*`，与 `ai_provider.code` 比对后删除孤儿；DB 不可用/枚举失败时**放弃清理**（防误删）；失败仅 WARN |
+| 迁移回 CredMan | `migrateToCredentialManager`：读 `.bin` → `credWrite` → 成功才删 `.bin`；任一步失败保持原状 |
+| 配置 | `app.security.credential.{dpapi-fallback-enabled, force-windows-unavailable, secrets-dir}`（env：`ICP_DPAPI_FALLBACK` / `ICP_CREDMAN_FORCE_UNAVAILABLE`） |
+
+**未新增任何对外 API**（遵循任务卡与 API.md 约束；`credential_ref='dpapi'` 的写库属 TASK-017）。
+
+## B13.2 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-31** | 移除 `WindowsCredentialManager` 的 `@Service` 后，`credentialOrphanCleaner` 与 `FallbackCredentialService` 依赖缺失，33 个 Spring 用例连锁失败 | TASK-015 时该类自身是 Bean；改为组合后需显式声明 | 新增 `CredentialConfig` 声明 `WindowsCredentialManager` Bean |
+| **D-32** | 随后报 `NoUniqueBeanDefinitionException`（2 个 `CredentialService`） | `WindowsCredentialManager` 也实现同一接口 | `FallbackCredentialService` 加 `@Primary` |
+| **D-33** | `No default constructor found` | 该类有两个构造器（含测试用），Spring 无法推断 | 主构造器加 `@Autowired` |
+
+## B13.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 131, Failures: 0, Errors: 0, Skipped: 0**（新增 25 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `DpapiFallbackTest`（真机） | 10 | 加解密往返、版本头、密文不含明文、覆盖写、删除幂等、缺失→null、**篡改 blob → READ（不泄漏明文）**、未知版本→格式错误、空文件、外部 target 拒绝 |
+| `FallbackCredentialServiceTest`（真机 DPAPI + 注入不可用 CredMan） | 8 | 未确认拒绝保存（且不产生 .bin）、配置未启用拒绝、确认后保存/读取/删除、缺失→`CONFIG_KEY_UNAVAILABLE`、**损坏文件→`CONFIG_KEY_UNAVAILABLE`**、CredMan 不可用时迁移不执行且保留 .bin、state 降级/不可用 |
+| `CredentialOrphanCleanerTest`（替身） | 5 | 只删本产品前缀且 code 未知的项、已知 code 保留、非本产品 target **从不触碰**、枚举失败/DB 不可用→0 且不删、删除失败不抛错 |
+| `CredentialOrphanCleanerRealTest`（真机） | 2 | 真实枚举只返回本产品前缀；孤儿删除后已知凭据仍在 |
+| 既有（TASK-015 等） | 106 | 无回归 |
+
+## B13.4 运行时验证
+
+| 场景 | 命令/条件 | 结果 |
+|---|---|---|
+| 正常启动 | 默认配置 | `凭据存储：Windows 凭据管理器`，`/health` → `db=UP` |
+| CredMan 不可用 + 未启用降级 | `ICP_CREDMAN_FORCE_UNAVAILABLE=true` | 启动成功、`/health` UP；WARN：`凭据存储：不可用（无法保存 API Key）；保存 API Key 将被拒绝…` |
+| CredMan 不可用 + 启用降级 | 同上 + `ICP_DPAPI_FALLBACK=true` | 启动成功、`/health` UP；WARN：`已降级为 DPAPI 用户级加密文件（仅本机当前用户可解密）（降级保存需用户逐次确认）` |
+
+**迁移实测（含 `cmdkey` 人工核对）**：
+
+```text
+degraded_backend=DPAPI_FILE
+bin_exists=true
+key_hint=7788
+migrated=true
+bin_exists_after=false
+backend_after=WINDOWS_CREDENTIAL_MANAGER
+load_matches=true
+
+cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
+  Target: InterviewCopilot:ai-provider:icp-migrate-4221e337
+  Type: Generic
+  User: interview-copilot
+  Local machine persistence
+```
+
+清理后 `cmdkey /list` 无 `icp-*` 残留（0 条）。
+
+## B13.5 安全证据
+
+| 检查 | 结果 |
+|---|---|
+| `.bin` 内容是否含明文 | 单测断言密文中不含明文片段 |
+| 跨用户解密 | DPAPI 用户级加密；解密失败 → `CONFIG_KEY_UNAVAILABLE`（提示重新填写），不透传底层错误 |
+| 日志 | 只记录后端类型/状态文案与 Win32 错误码，无 Key、无密文路径细节 |
+| 孤儿清理安全 | 仅处理本产品前缀；DB 读不到时放弃清理（防误删）；非本产品 target 从不触碰 |
+
+## B13.6 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| `credential_ref='dpapi' / 'wincred'` 写库 | TASK-017（本任务不碰 DB） |
+| 降级状态对外 API/UI 展示 | 任务卡明确禁止本任务扩展对外 API；由 TASK-049/050 接入 |
+| "跨 Windows 用户"实测（切换用户登录） | 需第二个系统账户；已用"篡改 blob + 文档说明"覆盖失败语义 |
+
+## B13.7 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-31 | `force-windows-unavailable` 为诊断开关（默认 false） | 生产不启用；已写入 application.yml 注释 |
+| R-32 | DPAPI 文件不含来源标记（无法区分"用户迁移过"） | 迁移逻辑以文件存在为准，属设计内行为 |

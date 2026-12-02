@@ -12,11 +12,11 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | **Sprint 1 进行中**（TASK-015 已完成；Sprint 0 全部 14 项已完成） |
+| 当前阶段 | **Sprint 1 进行中**（TASK-015、TASK-016 已完成；Sprint 0 全部 14 项已完成） |
 | 已完成阶段 | 技术文档设计 + 架构一致性审查；**Sprint 0 全部 14 个任务** |
 | 更新时间 | 2026-12-02 |
 | 代码状态 | 可安装的 Windows 桌面应用骨架：Electron + Vue 3 前端、Spring Boot 后端、SQLite/Flyway、进程托管、NSIS 安装包 |
-| 任务进度 | **DONE 15 / 64**（Sprint 0 全部 + TASK-015；Sprint 1 剩余 13 项） |
+| 任务进度 | **DONE 16 / 64**（Sprint 0 全部 + TASK-015/016；Sprint 1 剩余 12 项） |
 | 验收结论 | `npm run verify` 5/5 PASS；`npm run smoke` 10 PASS / 0 FAIL；安装→启动→卸载全链路通过 |
 
 ---
@@ -55,7 +55,7 @@
   - `WinCredApi`：JNA 直接声明 advapi32 `Cred*`（JNA 5.19.1 无内置 `WinCred`，已修正基线表述）
   - `MaskUtil`：target/keyHint(code 长度 ≥8 取末 4 位)/脱敏
   - 实测：106 后端用例全绿（含 5 个真机 CredMan 用例 + 结构断言 type=1/persist=2/userName）
-- [ ] **TASK-016** DPAPI 降级、启动自检与密钥掩码
+- [x] **TASK-016** DPAPI 降级、启动自检与密钥掩码 — DONE 2026-12-02（降级需用户确认、启动自检不阻塞、孤儿清理、可迁移回 CredMan）
 - [ ] TASK-017～TASK-028（供应商/模型 CRUD、AI 三协议适配器、提示词/设置/会话消息、SSE 服务端）
 - [ ] Sprint 2～4（TASK-029～TASK-064）
 
@@ -85,8 +85,8 @@
 
 **Sprint 1 剩余（按依赖）**：
 
-1. **TASK-016**：DPAPI 降级 + 启动自检 + 掩码（依赖 TASK-015 ✅）
-2. **TASK-017/018**：供应商 / 模型 CRUD 与同步（依赖 TASK-015/007 ✅）
+1. **TASK-017**：供应商 CRUD 服务与 REST 端点（依赖 TASK-015/007 ✅）
+2. **TASK-018**：模型 CRUD、同步与聚合端点
 3. **TASK-019～023**：AI 适配器接口与三协议实现
 4. **TASK-024～028**：提示词、设置、会话/消息、SSE 服务端与集成测试
 

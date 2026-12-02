@@ -11,6 +11,7 @@ import com.sun.jna.WString;
 import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinError;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.PointerByReference;
 
 /**
@@ -39,6 +40,15 @@ interface WinCredApi extends Library {
     boolean CredReadW(WString targetName, int type, int flags, PointerByReference credential);
 
     boolean CredDeleteW(WString targetName, int type, int flags);
+
+    /**
+     * 枚举凭据（TASK-016 启动清理用）。
+     *
+     * @param filter 形如 {@code InterviewCopilot:ai-provider:*} 的通配过滤
+     * @param count  输出条目数
+     * @param credentials 输出 {@code PCREDENTIALW*} 数组指针
+     */
+    boolean CredEnumerateW(WString filter, int flags, IntByReference count, PointerByReference credentials);
 
     void CredFree(Pointer buffer);
 

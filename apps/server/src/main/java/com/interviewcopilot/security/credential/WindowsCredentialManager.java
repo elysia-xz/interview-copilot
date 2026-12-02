@@ -6,7 +6,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import com.interviewcopilot.common.error.BusinessException;
 import com.interviewcopilot.common.error.ErrorCode;
@@ -23,8 +22,10 @@ import com.interviewcopilot.common.error.ErrorCode;
  *
  * <p>并发语义：同一 providerCode 的写/删操作串行执行（按 code 独立锁），
  * 避免"删除与写回交错导致凭据复活"；不同 code 之间不互相阻塞。
+ *
+ * <p>Bean 注册说明（TASK-016）：本类**不再**是 {@code CredentialService} 的 Spring Bean，
+ * 而是由 {@link FallbackCredentialService} 组合使用（它是唯一对外 Bean）。
  */
-@Service
 public class WindowsCredentialManager implements CredentialService {
 
     private static final Logger log = LoggerFactory.getLogger(WindowsCredentialManager.class);
@@ -37,6 +38,27 @@ public class WindowsCredentialManager implements CredentialService {
 
     public WindowsCredentialManager() {
         this(new WinCredSecretStore());
+    }
+
+    /** 供 {@link FallbackCredentialService} 判断 CredMan 是否可用。 */
+    boolean windowsStoreAvailable() {
+        return store.available();
+    }
+
+    /** 供启动清理任务枚举本产品 target。 */
+    java.util.List<String> listTargets() {
+        return store.listTargets();
+    }
+
+    /** 供启动清理任务直接删除孤儿凭据。 */
+    boolean deleteTargetQuietly(String target) {
+        try {
+            return store.delete(target);
+        } catch (RuntimeException error) {
+            log.warn("orphan credential delete failed (win32={})", 
+                    error instanceof CredentialStoreException storeError ? storeError.win32ErrorCode() : -1);
+            return false;
+        }
     }
 
     /** 测试用：注入自定义存储（不接触真实系统凭据）。 */

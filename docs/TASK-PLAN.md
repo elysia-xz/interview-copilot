@@ -1081,7 +1081,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-CRED-003` — DPAPI 加解密往返、格式版本头、篡改/损坏 blob 失败路径。
   - `IT-CRED-003` — 降级链路：CredMan 不可用探测 → 拒绝保存（默认）→ 确认后 DPAPI 保存 → 读取 → 迁移回 CredMan。
   - `IT-CRED-004` — 启动清理：孤儿凭据删除、非本产品 target 不受影响、失败仅 WARN。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 13」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成（TASK-001～TASK-014）+ Sprint 1 首项 TASK-015 完成；Sprint 1 剩余 TASK-016～TASK-028。
+> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015、TASK-016；剩余 TASK-017～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2779,7 +2779,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | ID | 任务名称 | 依赖 | 预估 | 需求 | 状态 |
 |---|---|---|---|---|---|
 | TASK-015 | 凭据服务与 Windows Credential Manager 接入（JNA） | TASK-007 | 1.5d | FR-010 | DONE |
-| TASK-016 | 凭据 DPAPI 降级、启动自检与掩码/脱敏 | TASK-015 | 1d | FR-010 | TODO |
+| TASK-016 | 凭据 DPAPI 降级、启动自检与掩码/脱敏 | TASK-015 | 1d | FR-010 | DONE |
 | TASK-017 | 供应商 CRUD 服务与 REST 端点（凭据联动） | TASK-015、TASK-008 | 1.5d | FR-009、FR-010 | TODO |
 | TASK-018 | 模型 CRUD、模型同步与聚合端点 | TASK-017 | 1.5d | FR-009 | TODO |
 | TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 49 | Sprint 1 剩余（TASK-016 起） |
+| `TODO` | 48 | Sprint 1 剩余（TASK-017 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 15 | Sprint 0 全部 + TASK-015 |
+| `DONE` | 16 | Sprint 0 全部 + TASK-015/016 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

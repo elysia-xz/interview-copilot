@@ -11,6 +11,9 @@ public enum CredentialBackend {
     /** Windows Credential Manager（首选，基线 §9.1）。 */
     WINDOWS_CREDENTIAL_MANAGER("wincred"),
 
+    /** DPAPI 用户级加密文件（降级方案，ADR-019；仅在用户明确确认后使用）。 */
+    DPAPI_FILE("dpapi"),
+
     /** 当前环境不可用（禁用保存并提示用户）。 */
     UNAVAILABLE("unavailable");
 

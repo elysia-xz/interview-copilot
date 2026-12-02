@@ -12,6 +12,14 @@ app:
     # 本地访问令牌：由 Electron 主进程每次启动生成并经 ICP_LOCAL_TOKEN 注入。
     # 未注入时为空 ⇒ LocalTokenService 拒绝启动（绝不进入"无鉴权可访问"状态）。
     local-token: ${ICP_LOCAL_TOKEN:}
+    credential:
+      # TASK-016 / ADR-019：CredMan 不可用时**默认禁止**保存；
+      # 只有本开关为 true 且用户在界面上明确确认后，才允许降级写 DPAPI 文件。
+      dpapi-fallback-enabled: ${ICP_DPAPI_FALLBACK:false}
+      # 诊断/验收开关：设为 true 时强制视 CredMan 为不可用（生产默认 false，不改变行为）
+      force-windows-unavailable: ${ICP_CREDMAN_FORCE_UNAVAILABLE:false}
+      # 降级密文目录（生产：%APPDATA%\InterviewCopilot\secrets）
+      secrets-dir: ${ICP_DATA_DIR:./.local-data}/secrets
   ai:
     # 基线 §8：连接 10s / 首包 30s / 空闲 60s / 总 300s
     connect-timeout-ms: 10000

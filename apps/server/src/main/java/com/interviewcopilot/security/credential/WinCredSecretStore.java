@@ -2,6 +2,9 @@ package com.interviewcopilot.security.credential;
 
 import java.nio.charset.StandardCharsets;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 import com.sun.jna.WString;
@@ -21,6 +24,8 @@ import com.sun.jna.ptr.PointerByReference;
  * </ul>
  */
 class WinCredSecretStore implements SecretStore {
+
+    private static final Logger log = LoggerFactory.getLogger(WinCredSecretStore.class);
 
     private final WinCredApi api;
     private final boolean available;
@@ -130,6 +135,46 @@ class WinCredSecretStore implements SecretStore {
         throw new CredentialStoreException(
                 CredentialStoreException.Operation.DELETE, error,
                 "删除系统凭据失败（Win32 error=" + error + "）", null);
+    }
+
+    @Override
+    public java.util.List<String> listTargets() {
+        if (!available) {
+            return java.util.List.of();
+        }
+        com.sun.jna.ptr.IntByReference count = new com.sun.jna.ptr.IntByReference();
+        PointerByReference credentials = new PointerByReference();
+        boolean success = api.CredEnumerateW(
+                new WString(MaskUtil.TARGET_PREFIX + "*"), 0, count, credentials);
+        if (!success) {
+            int error = WinCredApi.lastError();
+            if (WinCredApi.isNotFound(error)) {
+                return java.util.List.of();
+            }
+            log.debug("credential enumeration failed (win32={})", error);
+            return java.util.List.of();
+        }
+
+        Pointer array = credentials.getValue();
+        java.util.List<String> targets = new java.util.ArrayList<>();
+        try {
+            int size = count.getValue();
+            Pointer[] entries = array.getPointerArray(0, size);
+            for (Pointer entry : entries) {
+                WinCredApi.Credential credential = new WinCredApi.Credential(entry);
+                if (credential.targetName != null) {
+                    String target = credential.targetName.toString();
+                    if (target.startsWith(MaskUtil.TARGET_PREFIX)) {
+                        targets.add(target);
+                    }
+                }
+            }
+        } catch (RuntimeException error) {
+            log.debug("credential enumeration parse failed: {}", error.getClass().getSimpleName());
+        } finally {
+            api.CredFree(array);
+        }
+        return targets;
     }
 
     private void ensureAvailable(CredentialStoreException.Operation operation) {
