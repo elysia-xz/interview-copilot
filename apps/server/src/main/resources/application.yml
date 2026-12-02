@@ -1,12 +1,13 @@
 # Interview Copilot 本地后端服务配置
 # TASK-005：基础服务参数（端口/地址/前缀/虚拟线程）
 # TASK-006：统一响应、错误码、traceId、日志（日志配置见 logback-spring.xml）
-# TASK-007：将补充 SQLite / Flyway / MyBatis 数据源配置
+# TASK-007：SQLite 数据源 / Flyway 迁移 / MyBatis
 
 app:
   version: 0.1.0
-  # 数据库未接入（TASK-007 前），health.db 固定 DOWN；TASK-007 改为真实探测
-  db-status: DOWN
+  # 数据根目录：生产由 Electron 注入 ICP_DATA_DIR（%APPDATA%\InterviewCopilot）；
+  # 未注入时回落到仓库内 ./.local-data，便于单独运行 jar 调试（该目录已 gitignore）。
+  data-dir: ${ICP_DATA_DIR:./.local-data}
   ai:
     # 基线 §8：连接 10s / 首包 30s / 空闲 60s / 总 300s
     connect-timeout-ms: 10000
@@ -49,3 +50,40 @@ spring:
   web:
     resources:
       add-mappings: false
+
+  # ---- 数据源（TASK-007）----
+  datasource:
+    # SQLite 单文件；PRAGMA 通过 URL 参数下发，保证每条新连接都生效
+    url: jdbc:sqlite:${app.data-dir}/data/interview-copilot.db?journal_mode=WAL&busy_timeout=5000&synchronous=NORMAL&foreign_keys=on
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      # SQLite 单写者：池大小固定 1，避免 SQLITE_BUSY（ADR-009）
+      maximum-pool-size: 1
+      minimum-idle: 1
+      pool-name: icp-sqlite-pool
+      connection-timeout: 10000
+      idle-timeout: 0
+      max-lifetime: 0
+
+  # ---- Flyway 迁移（TASK-007，基线 §6.3）----
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+    out-of-order: false
+    # SQLite 迁移一律单行语句，禁止多语句脚本
+    fail-on-missing-locations: true
+
+# ---- MyBatis（TASK-007）----
+mybatis:
+  # 复杂查询的 XML 落在此目录（按模块分子目录）；最小 CRUD 用注解，见任务报告说明
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.interviewcopilot
+  configuration:
+    map-underscore-to-camel-case: true
+    # 实体使用 record：按构造参数名映射列（依赖编译期 -parameters，Boot parent 已开启）
+    arg-name-based-constructor-auto-mapping: true
+    default-fetch-size: 100
+    default-statement-timeout: 30

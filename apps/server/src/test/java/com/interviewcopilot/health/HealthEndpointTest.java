@@ -65,8 +65,8 @@ class HealthEndpointTest {
         assertThat(data).isNotNull();
         assertThat(data.get("status")).isEqualTo("UP");
         assertThat(data.get("version")).isEqualTo("0.1.0");
-        // TASK-007 前数据库未接入，允许 DOWN
-        assertThat(data.get("db")).isIn("DOWN", "UP");
+        // TASK-007 起数据源已接入，db 必须为 UP
+        assertThat(data.get("db")).isEqualTo("UP");
         assertThat((String) data.get("startedAt"))
                 .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$");
     }

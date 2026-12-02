@@ -24,6 +24,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- 版本由基线 §2.2 锁定，不随 Boot BOM 漂移 -->
     <jacoco.version>0.8.16</jacoco.version>
+    <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
   </properties>
 
   <dependencies>
@@ -34,6 +35,25 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- TASK-007：SQLite + Flyway + MyBatis（版本由基线 §2.2 / Boot BOM 托管，不覆盖） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.mybatis.spring.boot</groupId>
+      <artifactId>mybatis-spring-boot-starter</artifactId>
+      <version>${mybatis-spring-boot.version}</version>
     </dependency>
 
     <dependency>

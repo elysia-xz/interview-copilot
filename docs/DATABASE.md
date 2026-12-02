@@ -162,7 +162,13 @@ V0.1 只有两个迁移文件，均为 SQL 脚本，必须放在 `apps/server/sr
 --      （补充布尔列 CHECK (col IN (0,1)) 与时间列 DEFAULT strftime(...)）。
 -- =============================================================================
 
-PRAGMA foreign_keys = ON;
+-- 注意：此处不放 PRAGMA 语句。
+--   原因：Flyway 11 对 SQLite 会拒绝"同一迁移内混用事务性与非事务性语句"
+--   （PRAGMA 属非事务性，CREATE TABLE 属事务性），会报
+--   "Detected both transactional and non-transactional statements within the same migration"。
+--   外键/日志模式等连接级设置由数据源 URL 参数保证：
+--   jdbc:sqlite:...?journal_mode=WAL&busy_timeout=5000&synchronous=NORMAL&foreign_keys=on
+--   （已在 SqliteDatasourceTest 中逐项断言生效）。
 
 -- 1. 应用设置：业务设置键值对（ADR-012：业务设置唯一事实源在后端）
 CREATE TABLE app_setting (
@@ -412,6 +418,12 @@ INSERT INTO app_setting (setting_key, setting_value) VALUES
 3. 迁移脚本使用 UTF-8 无 BOM 编码；文件内注释用 `--`，禁止使用 `/* */` 嵌套注释（Flyway 解析器对 SQLite 简单注释支持稳定，避免边界情况）。
 4. 已应用脚本的 checksum 不可变更；任何修改都必须以新版本迁移（如 `V3__...`）表达，否则 `validate` 失败并阻止启动。
 5. V0.1 不创建 `V3__knowledge_base.sql`、`V4__mock_interview.sql` 文件；§10 中的 DDL 只是评审稿。
+
+> **迁移编写禁令（TASK-007 实测结论，硬性）**：迁移脚本内**禁止**出现 `PRAGMA`、`ATTACH`、`VACUUM` 等非事务性语句。
+> Flyway 11 的 SQLite 支持会拒绝"同一迁移内混用事务性与非事务性语句"，报
+> `Detected both transactional and non-transactional statements within the same migration`。
+> 连接级设置（`journal_mode=WAL`、`busy_timeout=5000`、`synchronous=NORMAL`、`foreign_keys=on`）
+> 一律通过数据源 URL 参数下发，见 §6；`MigrationScriptsTest` 会静态校验该禁令。
 
 ---
 

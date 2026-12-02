@@ -293,3 +293,81 @@ logs/server.log：
 | # | 问题 | 处置 |
 |---|---|---|
 | R-11 | Spring 自身 `PageNotFound` 警告日志先于统一 404 信封输出 | 正常（仅服务端日志），不泄漏给客户端 |
+---
+---
+
+# 批次 4：TASK-007（SQLite + Flyway + MyBatis）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 4） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-007 |
+| 结论 | **通过**（55 个测试全绿 + 真实运行验证建库/迁移/持久化） |
+
+## B4.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 依赖 | `spring-boot-starter-jdbc`、`sqlite-jdbc`（Boot 托管 3.49.1.0）、`flyway-core`（Boot 托管 11.7.2）、`mybatis-spring-boot-starter:3.0.5` |
+| 迁移 | `V1__init_schema.sql`（7 表 + 4 索引）、`V2__seed_providers_and_prompts.sql`（5 供应商 / 3 提示词 / 12 设置），取自 DATABASE.md 原文 |
+| 数据源 | `jdbc:sqlite:${app.data-dir}/data/interview-copilot.db?journal_mode=WAL&busy_timeout=5000&synchronous=NORMAL&foreign_keys=on`；Hikari max=1 |
+| 目录前置检查 | `DataDirectoryEnvironmentPostProcessor`（EnvironmentPostProcessor）：容器刷新前创建 `${app.data-dir}/data`，失败抛 `DB_MIGRATION_FAILED` 语义错误并拒绝启动 |
+| MyBatis | `@MapperScan("com.interviewcopilot")`、`map-underscore-to-camel-case`、7 张表实体 + 最小 Mapper（含插入回填主键、分页、级联验证） |
+| health | `db` 改为真实 `SELECT 1` 探测：成功 `UP`，异常 `DOWN` 且仍返回 HTTP 200 |
+
+## B4.2 关键缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-01 | 启动失败：`Detected both transactional and non-transactional statements within the same migration` | `V1` 中的 `PRAGMA foreign_keys = ON;` 被 Flyway 11 判定为非事务语句，与 `CREATE TABLE` 混用 | 从 V1 移除该 PRAGMA（它对应用连接本就无效，连接级设置由 URL 参数保证）；**同步修改 DATABASE.md §3.1/§3.3**，并新增 `MigrationScriptsTest` 静态禁令校验 |
+| D-02 | `MigrationScriptsTest.scriptsAreUtf8Readable` 失败 | 断言"每个迁移都含 CREATE TABLE"，但 V2 只有 INSERT | 改为按版本分别断言（V1 建表、V2 种子） |
+| D-03 | `ServerConfigurationTest` 失败 | TASK-007 移除了 `app.db-status` 配置，旧断言仍期望 `DOWN` | 改为断言该配置已不存在，并新增 `HealthControllerDownTest` 覆盖故障注入返回 `DOWN` |
+
+## B4.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 55, Failures: 0, Errors: 0, Skipped: 0**
+
+| 测试类 | 用例数 | 覆盖 |
+|---|---|---|
+| `MigrationScriptsTest` | 4 | Vn__ 命名/版本递增/去重、UTF-8 可读、V1 建表 V2 种子、**禁止 PRAGMA/ATTACH/VACUUM** |
+| `FlywayMigrationTest` | 4 | 空库迁移→7 表+4 索引+种子 5/3/12+history 2、种子内容逐条比对、二次启动跳过且数据保留、坏迁移失败且无成功版本 |
+| `SqliteDatasourceTest` | 6 | PRAGMA（wal/5000/1/1）、Hikari max=1、DB 文件与 WAL 伴生、7 个 Mapper 冒烟、Session/Message CRUD、外键级联删除 |
+| `HealthControllerDownTest` | 2 | `SELECT 1` 异常→`db=DOWN` 且 success=true；正常→`UP` |
+| `HealthEndpointTest` | 5 | 信封 + `db=UP` + traceId 头 + context-path + 虚拟线程 |
+| 其余（TASK-005/006 既有） | 34 | 无回归 |
+
+## B4.4 运行时验证（真实 jar）
+
+```text
+ICP_DATA_DIR=<temp> java -jar target/interview-copilot-server-0.1.0.jar
+
+# 首次启动
+{"success":true,"data":{"status":"UP","version":"0.1.0","db":"UP","startedAt":"..."},"traceId":"..."}
+data/ 目录：interview-copilot.db (4KB)、interview-copilot.db-shm、interview-copilot.db-wal
+
+# 二次启动（同一目录）
+... DbValidate - Successfully validated 2 migrations
+... DbMigrate  - Current version of schema "main": 2
+... DbMigrate  - Schema "main" is up to date. No migration necessary.
+
+# 直接查询数据库
+tables: ai_call_log, ai_model, ai_provider, app_setting, chat_message, chat_session, flyway_schema_history, prompt_template
+providers: 5 / prompts: 3 / settings: 12 / history: 2
+```
+
+日志同时证明脱敏生效：JDBC URL 中的用户名被替换为 `C:\Users\****\AppData\...`。
+
+## B4.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 业务 CRUD REST 端点 | TASK-017/018/026 范围 |
+| 令牌鉴权 | TASK-008 |
+
+## B4.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-12 | 最小 Mapper 使用注解而非 XML（约定的 XML 目录保留，用于后续复杂查询） | 已记录；TASK-017 起复杂 SQL 落 XML |
+| R-13 | `./.local-data` 作为未注入 `ICP_DATA_DIR` 时的回落目录 | 已加入 `.gitignore`；生产由 Electron 注入真实目录 |

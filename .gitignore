@@ -12,6 +12,9 @@ logs/
 npm-debug.log*
 yarn-error.log*
 
+# ---- 本地开发数据目录（未注入 ICP_DATA_DIR 时的回落位置）----
+.local-data/
+
 # ---- 本地数据库（SQLite，含 WAL/SHM 边车文件）----
 *.db
 *.db-wal

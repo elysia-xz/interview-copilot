@@ -52,8 +52,8 @@ class ServerConfigurationTest {
 
     @Test
     void healthDefaultsBeforeDatabaseIntegration() {
-        // TASK-007 前 health.db 允许 DOWN
-        assertThat(environment.getProperty("app.db-status")).isEqualTo("DOWN");
+        // TASK-007 起 health.db 由真实探测决定（SELECT 1），不再依赖 app.db-status 配置
+        assertThat(environment.getProperty("app.db-status")).isNull();
         assertThat(environment.getProperty("app.version")).isEqualTo("0.1.0");
     }
 }
