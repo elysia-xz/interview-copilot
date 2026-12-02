@@ -712,3 +712,84 @@ OPTIONS /api/v1/health  Origin=https://evil.example → 403 Invalid CORS request
 |---|---|---|
 | R-20 | 安装包 192.8 MB（Electron 运行时 + 48.9 MB JRE + 38.8 MB jar） | 体积优化属后续项；如需可再裁剪 JRE 模块 |
 | R-21 | `build/`、`dist/` 为 gitignored 产物，不纳入版本库 | 符合基线；发布时以产物 + SHA256 交付 |
+---
+---
+
+# 批次 9：TASK-010（前端基础：Element Plus + Tailwind + 路由 + 布局 + 主题）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 9） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-010 |
+| 结论 | **通过**（38 前端用例全绿 + 真实启动验证六个路由/主题/布局） |
+
+## B9.1 交付内容
+
+| 能力 | 实现 |
+|---|---|
+| 入口 | `src/main.ts`：Pinia + router + 样式（主题变量 → Tailwind） |
+| 根组件 | `src/App.vue`：按 `route.meta.layout` 动态选择 `MainLayout`/`FloatingLayout`；同步后端状态事件；应用主题并监听系统主题变化 |
+| 路由 | `src/router/index.ts`：`createWebHashHistory`，`/`、`/history`、`/providers`、`/settings`、`/about`、`/floating`，未知路径重定向 `/` |
+| 布局 | `MainLayout.vue`（标题栏 + 侧栏导航 + 内容区）、`FloatingLayout.vue`（紧凑、可拖拽、无主导航） |
+| 标题栏 | `components/common/TitleBar.vue`：产品名 + "AI 辅助"标识常显（红线）+ 后端状态点 + 窗口按钮（`-webkit-app-region`） |
+| 空态 | `components/common/EmptyState.vue`：统一空态容器（标题/说明/操作槽） |
+| 页面 | `ChatView`、`HistoryView`、`ProvidersView`、`SettingsView`、`AboutView`、`FloatingView`（占位 + 空态） |
+| Store | `stores/{ui,settings,provider,session}.ts`：`ui`（后端状态/主题/侧栏）、`settings`（基线 §6.2 默认键）、`provider`/`session`（骨架） |
+| Tailwind | `tailwind.config.ts`（`preflight:false`、主题色映射 CSS 变量）+ `postcss.config.cjs` + `styles/tailwind.css`（自写 reset + 拖拽区工具类） |
+| 主题 | `styles/element-theme.css`：`:root`/`[data-theme='light']` 两套 tokens，并覆盖 Element Plus CSS 变量 |
+| EP 按需导入 | `unplugin-vue-components` + `unplugin-auto-import` + `ElementPlusResolver`（自动注入组件与样式） |
+
+## B9.2 缺陷与修复（实际发生）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| D-20 | 构建失败 `Could not resolve '../stores/ui'` | `TitleBar.vue` 位于 `components/common/`，相对层级算错 | 改为 `../../stores/ui` |
+| D-21 | Vitest 报 `Install @vitejs/plugin-vue to handle .vue files` | 路由懒加载 `.vue`，但测试配置未注册 Vue 插件 | `vitest.config.mts` 加入 `plugins: [vue()]` 并切到 jsdom |
+| D-22 | `npm run format` 被 unplugin 生成的 `auto-imports.d.ts`/`components.d.ts` 卡住 | 生成文件不应参与格式检查/入库 | 加入 `.prettierignore` 与 `.gitignore`（作为构建产物） |
+
+## B9.3 自动化测试
+
+`npm run test -w desktop` → **38 passed**（新增 `ui.test.ts` 5 例：六路由存在、hash 模式、floating 布局标记、未知路径重定向、设置默认值与基线一致）。
+
+其余门禁：`lint` 0、`format` 通过、`typecheck` 0、`build` 三端成功。
+
+## B9.4 真实启动验证
+
+```json
+{
+  "titlebar": { "brand": "Interview Copilot", "badge": "AI 辅助", "status": "READY" },
+  "initialHash": "#/",
+  "navItems": ["问答", "历史", "供应商", "设置", "关于"],
+  "navigation": [
+    { "label": "历史", "actual": "#/history", "ok": true },
+    { "label": "供应商", "actual": "#/providers", "ok": true },
+    { "label": "设置", "actual": "#/settings", "ok": true },
+    { "label": "关于", "actual": "#/about", "ok": true },
+    { "label": "问答", "actual": "#/", "ok": true }
+  ],
+  "elementPlus": { "selectCount": 1, "hasElButton": true },
+  "themeBefore": "light",
+  "themeAfterLight": "light",
+  "bgAfterLight": "rgb(247, 248, 250)",
+  "floatingLayout": { "hasFloatingLayout": 1, "hasMainSidebar": 0 },
+  "unknownRouteHash": "#/"
+}
+```
+
+验证点：标题栏产品名与"AI 辅助"标识常显；五个导航项全部正确切换 hash；Element Plus 组件真实渲染（样式随组件按需注入）；切换到浅色后 `data-theme=light` 且背景为 `#f7f8fa`；`/floating` 使用悬浮窗布局（无主侧栏）；未知路由回落 `#/`。
+
+## B9.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 悬浮窗真实窗口 | TASK-043 |
+| 会话/供应商/设置的真实数据读写 | TASK-017/018/026/037 |
+| 深色/浅色全量视觉回归 | TASK-048/052 |
+
+## B9.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-22 | 设置页 EP 组件使 `SettingsView` chunk 约 300 kB | TASK-054 前端性能优化时按需拆分 |
+| R-23 | 主题仅内存态，未持久化到 `app_setting` | TASK-048 接入持久化 |

@@ -12,6 +12,9 @@ coverage/
 test-results/
 playwright-report/
 
+# 自动生成的类型声明（unplugin）
+apps/desktop/src/types/*.d.ts
+
 # 文档（人工排版）
 docs/
 *.md

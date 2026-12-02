@@ -1,4 +1,6 @@
 # ---- 依赖与构建产物 ----
+auto-imports.d.ts
+components.d.ts
 node_modules/
 dist/
 build/

@@ -2,6 +2,9 @@ import { resolve } from 'node:path'
 
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import type { Plugin } from 'vite'
 
 import { CSP_PRODUCTION } from './electron/main/security/csp-policy'
@@ -10,21 +13,16 @@ import { CSP_PRODUCTION } from './electron/main/security/csp-policy'
  * `packages/shared` 的解析别名。
  *
  * 设计决策（TASK-009）：shared 是**纯源码 TS 包**，由 electron-vite 直接打包进
- * main/preload/renderer，不做独立构建产物。因此：
- *  - 不能把 `@interview-copilot/shared` 声明为 desktop 的 runtime 依赖
- *    （externalizeDepsPlugin 会把它外部化，运行时解析到 .ts 源码而失败）；
- *  - 统一通过本别名指向 `packages/shared/src/index.ts`。
- * 若后续 shared 体积增长或需被 Node 直接 require，再改为构建 dist 产物。
+ * main/preload/renderer，不做独立构建产物；因此不声明为 desktop 的 runtime 依赖
+ * （否则 externalizeDepsPlugin 会把它外部化，运行时解析到 .ts 源码而失败）。
  */
 const sharedAlias = {
   '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
 }
 
 /**
- * 生产构建时把 CSP 写入 index.html 的 <meta>。
- *
- * 与运行时 `onHeadersReceived` 形成双保险：file:// 场景下 webRequest 不一定触发，
- * 但 <meta> CSP 一定生效。开发模式不注入，避免阻断 Vite HMR 的 ws 连接。
+ * 生产构建时把 CSP 写入 index.html 的 <meta>（与运行时 onHeadersReceived 双保险）。
+ * 开发模式不注入，避免阻断 Vite HMR。
  */
 function injectProductionCsp(): Plugin {
   return {
@@ -32,7 +30,6 @@ function injectProductionCsp(): Plugin {
     apply: 'build',
     transformIndexHtml(html) {
       const meta = `<meta http-equiv="Content-Security-Policy" content="${CSP_PRODUCTION}" />`
-      // 必须放在 <head> 起始位置：meta CSP 只对之后的资源生效
       return html.replace('<head>', `<head>\n    ${meta}`)
     },
   }
@@ -66,7 +63,24 @@ export default defineConfig({
         '@shared': resolve(__dirname, '../../packages/shared/src'),
       },
     },
-    plugins: [vue(), injectProductionCsp()],
+    css: {
+      // renderer root 为 src/，显式指向 workspace 根下的 PostCSS 配置
+      postcss: resolve(__dirname, 'postcss.config.cjs'),
+    },
+    plugins: [
+      vue(),
+      AutoImport({
+        imports: ['vue', 'vue-router', 'pinia'],
+        resolvers: [ElementPlusResolver()],
+        dts: resolve(__dirname, 'src/types/auto-imports.d.ts'),
+      }),
+      Components({
+        resolvers: [ElementPlusResolver()],
+        dirs: [resolve(__dirname, 'src/components')],
+        dts: resolve(__dirname, 'src/types/components.d.ts'),
+      }),
+      injectProductionCsp(),
+    ],
     build: {
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/index.html') },
