@@ -1198,7 +1198,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-AI-001` — 适配器接口/事件 sealed 类型/`ProviderRuntimeConfig` 脱敏与 key 解析失败。
   - `UT-AI-002` — 超时策略默认值/覆盖校验；重试策略边界的时序断言（含 429 Retry-After 上限）。
   - `IT-AI-001` — `CancellationToken` 取消后上游读取停止、注册表并发安全。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-02；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 16」）
 
 ### TASK-020 OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义）
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～018；剩余 TASK-019～TASK-028。
+> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～019；剩余 TASK-020～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2782,7 +2782,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-016 | 凭据 DPAPI 降级、启动自检与掩码/脱敏 | TASK-015 | 1d | FR-010 | DONE |
 | TASK-017 | 供应商 CRUD 服务与 REST 端点（凭据联动） | TASK-015、TASK-008 | 1.5d | FR-009、FR-010 | DONE |
 | TASK-018 | 模型 CRUD、模型同步与聚合端点 | TASK-017 | 1.5d | FR-009 | DONE |
-| TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | TODO |
+| TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | DONE |
 | TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | TODO |
 | TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
 | TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 46 | Sprint 1 剩余（TASK-019 起） |
+| `TODO` | 45 | Sprint 1 剩余（TASK-020 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 18 | Sprint 0 全部 + TASK-015～018 |
+| `DONE` | 19 | Sprint 0 全部 + TASK-015～019 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

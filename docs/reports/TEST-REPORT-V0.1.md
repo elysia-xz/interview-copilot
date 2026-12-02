@@ -1271,3 +1271,62 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 |---|---|---|
 | R-35 | `UnavailableModelDiscovery` 为临时兜底 | TASK-020–022 提供实现后自动让位（`@ConditionalOnMissingBean`） |
 | R-36 | 同步只更新 displayName | 与 API.md §5.3.7 设计补充一致（保留用户设置，避免覆盖） |
+---
+---
+
+# 批次 16：TASK-019（AI 适配器接口与运行时装配）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 16） |
+| 执行日期 | 2026-12-02 |
+| 覆盖任务 | TASK-019 |
+| 结论 | **通过**（198 后端用例全绿；SPI/策略/取消链路均有断言） |
+
+## B16.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `AiProtocolAdapter` | SPI 四方法：`protocol()` / `streamChat(cfg, req, sink, ct)` / `testConnection(cfg)` / `listModels(cfg)` |
+| `ProviderProtocol` | 枚举 `OPENAI_COMPATIBLE/ANTHROPIC/GEMINI`，`fromCode` 大小写不敏感 |
+| `ai.adapter.model` | `ProviderRuntimeConfig`（toString 脱敏）、`AiChatRequest`（+`ChatMessage`）、`AiStreamEvent`（**sealed**：TextDelta/ReasoningDelta/Usage/Completed）、`ProbeResult`、`RemoteModel`、`CancellationToken`、`AiProviderException` |
+| `TimeoutPolicy` | 10/30/60/300 s，来自 `AppProperties.Ai`；启动期单调性校验 |
+| `RetryPolicy` | 仅"未产生 delta 且 retryable"重试 ≤2 次；基准退避 500/1000/2000 ms + ≤20% 抖动；429 用 `Retry-After` 且上限 10 s |
+| `TokenEstimator` | `ceil(chars/4)`，配合 `Usage.estimated` 标记 |
+| `CancellationTokenRegistry` | `requestId → token`，注册幂等、取消幂等、完成后注销、并发安全 |
+| `AiAdapterFactory` | 按协议选适配器；装配 DB + 解密 Key 的 `ProviderRuntimeConfig`；**不缓存明文** |
+| `AiStreamService` | 编排骨架：装配 → 适配器 → 重试策略 → 异常归一化 → 注销令牌（SSE/持久化留 TASK-027） |
+
+## B16.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-37** | 编译失败：`AiProviderException 无法转换为 Throwable` | 最初用 `record` 定义异常，record 不能继承 `RuntimeException`，无法 `throw/catch` | 改为 `final class extends RuntimeException`，保留 `errorCode()/retryable()/upstreamStatus()/retryAfterMs()` 访问器与三参构造（与基线签名一致） |
+
+## B16.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 198, Failures: 0, Errors: 0, Skipped: 0**（新增 28 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `AiAdapterContractTest` | 13 | 接口方法签名、**sealed 四个实现**、Usage/Completed 语义、`ProviderRuntimeConfig.toString` 不含 Key（含 `apiKey=****`/`none`）、异常错误码与脱敏、协议解析、请求归一化、RemoteModel、ProbeResult、`TokenEstimator` 1/4/5/100 字符边界 |
+| `AiPolicyTest` | 7 | 超时默认 10/30/60/300 s、可覆盖、**四类非法配置 fail-fast**；重试仅未产生 delta、最多 2 次、退避序列 500/1000/2000 + 抖动上界、429 采用 Retry-After 且 30 s → 截断 10 s、负值按 0` |
+| `CancellationTokenRegistryTest` | 8 | 同 id 返回同令牌、未注册取消 false、重复取消 false、complete 后取消 false、监听器与迟到注册立即执行、**适配器读取循环在取消后停止**、16 线程并发注册/取消/注销后 activeCount=0、空 id 拒绝 |
+
+门禁：`npm run verify` → 5/5 PASS。
+
+## B16.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实协议适配器 | TASK-020（OpenAI 兼容）、TASK-021（Anthropic）、TASK-022（Gemini） |
+| 连通性探测与模型列表真实调用 | TASK-023 |
+| SSE 输出与消息落库 | TASK-027 |
+
+## B16.5 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-37 | `provider.spi.RemoteModelInfo` 与 `ai.adapter.model.RemoteModel` 并存 | TASK-023 桥接（适配器返回 `RemoteModel`，provider 层映射）；届时可统一 |
+| R-38 | `AiStreamService` 暂未持久化任何内容 | TASK-027 接入 SSE + `chat_message` + `ai_call_log` |
+| R-39 | 未缓存 Key（每次装配重新解密） | 保守选择：本地 CredMan 读取开销小，避免明文常驻内存超过 5 分钟 |
