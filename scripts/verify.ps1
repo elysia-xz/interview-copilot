@@ -27,6 +27,7 @@
 param(
     [string]$RepoRoot = '',
     [switch]$SkipTests,
+    [switch]$IncludeE2E,
     [string]$Only = ''
 )
 
@@ -46,9 +47,15 @@ $steps = @(
     @{ Name = 'test:server'; Command = 'npm.cmd run test:server' },
     @{ Name = 'test:desktop'; Command = 'npm.cmd run test:desktop' },
     @{ Name = 'coverage'; Command = 'npm.cmd run test:coverage' },
+    @{ Name = 'test:e2e'; Command = 'npm.cmd run test:e2e' },
     @{ Name = 'build:server'; Command = 'npm.cmd run build:server' },
     @{ Name = 'build'; Command = 'npm.cmd run build' }
 )
+
+# E2E 属“发布前可选”步骤：默认不执行，保持日常 verify 快速；发布前用 -IncludeE2E
+if (-not $IncludeE2E) {
+    $steps = @($steps | Where-Object { $_.Name -ne 'test:e2e' })
+}
 
 $results = New-Object System.Collections.ArrayList
 $failed = $false
@@ -65,6 +72,11 @@ foreach ($step in $steps) {
     }
     if ($SkipTests -and ($name -eq 'test:server' -or $name -eq 'test:desktop')) {
         Write-Host ("[SKIP] {0}" -f $name) -ForegroundColor DarkGray
+    # E2E 属“发布前可选”步骤：默认跳过，仅 -IncludeE2E 时执行（TEST-PLAN 约定）
+    if ($name -eq 'test:e2e' -and -not $IncludeE2E) {
+        Write-Host ("[SKIP] {0}（发布前用 -IncludeE2E 执行）" -f $name) -ForegroundColor DarkGray
+        continue
+    }
         continue
     }
 

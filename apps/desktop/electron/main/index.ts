@@ -21,7 +21,13 @@ const isDev = !app.isPackaged
  */
 
 // 1) 数据目录
-const userDataDir = join(app.getPath('appData'), isDev ? APP_DATA_DIR_NAME_DEV : APP_DATA_DIR_NAME)
+// 默认放在 %APPDATA%；若显式提供 ICP_DATA_DIR 则使用它 ——
+// 供 E2E 用临时目录隔离测试数据，也便于将来做"便携模式"。未设置时行为完全不变。
+const dataDirOverride = process.env.ICP_DATA_DIR?.trim()
+const userDataDir =
+  dataDirOverride && dataDirOverride.length > 0
+    ? dataDirOverride
+    : join(app.getPath('appData'), isDev ? APP_DATA_DIR_NAME_DEV : APP_DATA_DIR_NAME)
 app.setPath('userData', userDataDir)
 
 // 2) 主进程日志

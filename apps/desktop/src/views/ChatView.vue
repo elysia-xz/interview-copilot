@@ -9,7 +9,7 @@ import ErrorNotice from '../components/common/ErrorNotice.vue'
 import ModelSelector from '../components/chat/ModelSelector.vue'
 import { present, type PresentedError } from '../composables/useErrorHandler'
 import { FLUSH_CHARS, FLUSH_INTERVAL_MS } from '../composables/useSseChat'
-import { useSseChat } from '../composables/useSseChat'
+import { fromPersisted, useSseChat } from '../composables/useSseChat'
 import { ElMessage } from 'element-plus'
 import { useSessionStore } from '../stores/session'
 import { useProviderStore } from '../stores/provider'
@@ -64,15 +64,64 @@ const noProvider = computed(() => !providerStore.hasAvailableModel)
 const selection = ref<{ providerId: number; modelKey: string } | null>(null)
 
 onMounted(async () => {
-  if (providerStore.providers.length === 0) {
+  await ensureProvidersLoaded()
+  pickDefaultSelection()
+  await syncSessionMessages(sessionStore.currentSessionId)
+})
+
+/**
+ * 把当前会话的历史消息加载并映射到视图（TASK-042 修复）。
+ *
+ * 之前只调用 `sessionStore.loadMessages`，消息停留在 store 里没有渲染，
+ * 表现为"从历史打开会话后内容为空"。
+ */
+async function syncSessionMessages(id: number | null): Promise<void> {
+  if (id == null) {
+    return
+  }
+  try {
+    await sessionStore.loadMessages(id)
+    chat.setMessages(fromPersisted(sessionStore.messages))
+  } catch {
+    // 历史加载失败不阻塞新提问
+  }
+}
+
+// 切换会话（例如从历史页打开）时同步消息
+watch(
+  () => sessionStore.currentSessionId,
+  async (id, previous) => {
+    if (id != null && id !== previous) {
+      await syncSessionMessages(id)
+    }
+  },
+)
+
+/**
+ * 加载供应商与模型（带重试）。
+ *
+ * 为什么需要重试：应用刚启动时 preload 的 IPC 处理器可能尚未注册，
+ * 或后端仍在校验令牌，`getEndpoint()` 会抛 `COMMON_BACKEND_NOT_READY`。
+ * 若只 `catch` 一次，界面会错误地显示「无可用模型」并且再也不刷新。
+ */
+async function ensureProvidersLoaded(): Promise<void> {
+  if (providerStore.hasAvailableModel) {
+    return
+  }
+  const maxAttempts = 20
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       await providerStore.load({ withDefaults: true })
-    } catch {
-      // 后端未就绪时保持空态
+      if (providerStore.hasAvailableModel || providerStore.providers.length > 0) {
+        return
+      }
+    } catch (error) {
+      // 继续重试（后端/Preload 可能尚未就绪）
+      console.warn('[chat] provider load failed', (error as Error)?.message)
     }
+    await new Promise((resolve) => setTimeout(resolve, 250))
   }
-  pickDefaultSelection()
-})
+}
 
 /** 切换模型：仅更新本会话选择（历史消息的 provider/model 快照不受影响）。 */
 function onModelChange(next: { providerId: number; modelKey: string }): void {

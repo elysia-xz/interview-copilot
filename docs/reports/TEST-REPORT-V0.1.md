@@ -2743,3 +2743,76 @@ POST /chat/requests/unknown/cancel      → 404
 | R-100 | 组件测试依赖桩件，与真实 Element Plus 行为存在差异 | 桩仅替代样式/第三方交互；被测逻辑均为组件自身代码 |
 | R-101 | `ensureCodeBlocks` 通过 DOM API 注入按钮 | 已在 D-75 修正时序；`querySelector('.code-copy')` 幂等防重复注入 |
 | R-102 | `useRouter` 在测试中被 mock | 仅验证 `push('/providers')` 一类副作用，路由真实行为由 TASK-042 覆盖 |
+---
+---
+
+# 批次 39：TASK-042（Electron E2E 基础设施与关键链路）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 39） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-042 |
+| 结论 | **通过**（E2E 6/6；并修复 **3 个真实缺陷**，其中 2 个为 P0/P1） |
+
+## B39.1 交付内容
+
+| 文件 | 说明 |
+|---|---|
+| `playwright.config.ts` | 串行（workers=1）、`retries: 0`、90 s 超时、失败截图 + trace 到 `test-results/` |
+| `e2e/fixtures/app.ts` | 以**应用目录**启动 Electron、临时 `ICP_DATA_DIR` 隔离、等待 `/health` 就绪、带鉴权 REST 工具、`waitFor` 轮询 |
+| `e2e/fixtures/stub-ai.ts` | 本地 OpenAI 兼容桩（正常流 + 慢速流），不依赖外网/真实 Key |
+| `e2e/specs/app.spec.ts` | E2E-APP-001/002（启动、READY、仅本地 origin）、E2E-CHAT-001/002（流式回答、停止中断） |
+| `e2e/specs/history-settings.spec.ts` | E2E-HIST-001（问答→历史→打开可见消息）、E2E-SET-001（改主题→保存→重载保持） |
+| `package.json` | 根 `test:e2e`（先 `build:server` + `build` 再跑）、`test:e2e:run`；desktop `test:e2e` |
+| `scripts/verify.ps1` | 新增 `test:e2e` 步骤，**默认跳过**，`-IncludeE2E` 时执行（发布前必跑） |
+
+## B39.2 实测缺陷与修复（E2E 的核心价值）
+
+| # | 级别 | 现象 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-79** | **P0** | 真实应用里**所有 API 请求失败**，界面永远显示「无可用模型」 | `services/http.ts` 期望 `{baseUrl}`，而 preload 实际返回 shared `BackendEndpoint` 的 `{apiBase}`；单测注入的是 `baseUrl` 所以一直没暴露 | `http.ts` 增加 `normalizeEndpoint()` 兼容 `apiBase`/`baseUrl`；补回归单测 |
+| **D-80** | **P1** | 从历史页打开会话后**消息为空** | TASK-035 只把消息加载到 `sessionStore.messages`，问答页渲染的是 `useSseChat.messages`，两者从未桥接 | 新增 `fromPersisted()` 映射 + ChatView 在会话切换时 `syncSessionMessages()`；补 4 条单测 |
+| **D-81** | P2 | dev 模式启动时 jar 路径错误（`apps/desktop/apps/server/...`），后端起不来 | `resolveJavaPaths` 用 `appPath/../..` 推导仓库根，用 `electron out/main/index.js` 启动时 `appPath` 是 `out/main` | 新增 `resolveRepoRoot()`：向上查找含 `apps/server` 的层级；E2E 改为传应用目录启动 |
+| **D-82** | P2 | E2E 无法隔离数据目录（总用 `%APPDATA%/InterviewCopilot-dev`） | 数据目录硬编码取自 `app.getPath('appData')` | 主进程支持 `ICP_DATA_DIR` 覆盖（未设置时行为不变）；顺带为将来"便携模式"留口 |
+| **D-83** | P3 | 首次 `npx playwright test` 报 `Electron failed to install correctly` | 环境未下载 Electron 二进制（本仓库已知问题：无 postinstall） | `node node_modules/electron/install.js`（配 `ELECTRON_MIRROR`），并在报告中记录前置条件 |
+
+## B39.3 E2E 用例结果
+
+`npm run test:e2e` → **6 passed（33 s）**
+
+| 用例 | 断言要点 |
+|---|---|
+| E2E-APP-001 | 主窗口 `#app` 可见、标题匹配、`apiBase` 形如 `http://127.0.0.1:<port>/api/v1`、token ≥32 位、`/health` 返回成功 |
+| E2E-APP-002 | 页面 URL 为 `file://`（不加载远程页面） |
+| E2E-CHAT-001 | 通过 REST 创建供应商+模型 → 刷新 → 输入问题 → `.markdown-body` 出现「JVM 内存模型」→ 按钮回到「发送」 |
+| E2E-CHAT-002 | 慢速流下「发送」变「停止」→ 点击停止 → 回到「发送」 |
+| E2E-HIST-001 | 问答后历史页出现会话（标题=问题前 30 字）→ 点击打开 → 消息含「JVM 内存模型」「虚拟机栈」 |
+| E2E-SET-001 | 设置页初始「保存」禁用 → 选深色 → 保存 → 出现「设置已保存」→ 重载后深色仍选中 |
+
+## B39.4 门禁结果
+
+| 命令 | 结果 |
+|---|---|
+| `npm run verify`（默认） | **6/6 PASS**（lint / server / desktop / coverage / build:server / build），E2E 默认跳过以保持日常速度 |
+| `npm run verify -IncludeE2E` | **7/7 PASS**（含 E2E 6 例，45.7 s） |
+| 前端单测 | **280 passed**（新增 5 例：`fromPersisted` 4 + `http apiBase` 1） |
+| 覆盖率 | 83.11 / 71.73 / 72.93 / 83.24（门禁 70/60） |
+| 后端 | 459 用例 + JaCoCo 门禁通过 |
+
+## B39.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 剪贴板内容真实读取断言 | Electron 剪贴板读取需在主进程 `evaluate` 中做，且与 OS 剪贴板共享状态；当前用例只验证复制按钮交互，**未断言剪贴板内容** |
+| 残留进程断言 | 用例 afterEach 会关闭应用；未做 `java.exe`/`electron.exe` 计数的强断言（跨用例并行时会误判） |
+| 真实供应商联调 | 全程本地桩，**不代表真实 API 验证** |
+| Windows 10 兼容性 | 仅在当前 Windows 11 环境执行 |
+
+## B39.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-103 | E2E 依赖已构建产物与 Electron 二进制 | `test:e2e` 会先 `build:server`+`build`；Electron 二进制缺失时给出明确提示（D-83 已记录） |
+| R-104 | 组件级测试用 `baseUrl` 而真实用 `apiBase`，曾导致漏测 | 已补回归用例；后续新增契约字段应同时改类型与测试 |
+| R-105 | E2E 串行执行约 33 s，随用例增长会变慢 | 保持 workers=1（Electron 全局资源冲突）；必要时按 spec 分组并行 |

@@ -1988,7 +1988,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `E2E-APP-002` — 启动→健康→问答→历史→退出全链路。
   - `E2E-APP-003` — 退出无残留进程、日志落盘、数据目录生成。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 39」）
 
 ## 8. Sprint 3 任务详表（TASK-043–TASK-056）
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～041；下一步 TASK-042（Sprint 2 收口）。
+> **当前进度（2026-12-03）**：Sprint 0、1、2 全部完成（TASK-001～042）；下一步 Sprint 3 TASK-043 起。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2810,7 +2810,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-039 | 会话自动标题与会话创建流程 | TASK-030、TASK-026 | 0.5d | FR-011、FR-015 | DONE |
 | TASK-040 | 前端单元测试与覆盖率门禁 | TASK-030、TASK-031、TASK-033、TASK-036 | 1d | FR-001、FR-011 | DONE |
 | TASK-041 | 前端关键组件测试（空态/错误态/交互） | TASK-030、TASK-031、TASK-033、TASK-038 | 1d | FR-003、FR-011 | DONE |
-| TASK-042 | Electron E2E 基础设施与关键链路用例（Playwright） | TASK-011、TASK-030、TASK-033 | 1.5d | FR-002、FR-007、FR-011 | TODO |
+| TASK-042 | Electron E2E 基础设施与关键链路用例（Playwright） | TASK-011、TASK-030、TASK-033 | 1.5d | FR-002、FR-007、FR-011 | DONE |
 
 ### 10.4 Sprint 3（TASK-043–TASK-056）
 
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 23 | Sprint 2（TASK-042 起） |
+| `TODO` | 22 | Sprint 3（TASK-043 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 41 | Sprint 0 + Sprint 1 + TASK-029～041 |
+| `DONE` | 42 | Sprint 0 + Sprint 1 + Sprint 2 全部完成 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

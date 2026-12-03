@@ -74,17 +74,40 @@ export function resetEndpointCache(): void {
 }
 
 /** 依赖注入点：测试可替换（默认读 preload）。 */
+/**
+ * preload 实际返回的是 shared `BackendEndpoint`：`{ apiBase, token, status }`。
+ * 这里做一次归一化，内部统一用 `baseUrl`。
+ *
+ * **历史缺陷**：早期版本直接把它当作 `{baseUrl}` 使用，导致真实应用里所有请求都抛
+ * 「后端连接信息不完整」（单测注入的是 baseUrl 所以没暴露）。E2E 发现并修复。
+ */
+interface PreloadBackendEndpoint {
+  apiBase?: string
+  baseUrl?: string
+  token?: string
+  status?: string
+}
+
+function normalizeEndpoint(raw: PreloadBackendEndpoint | null | undefined): Endpoint {
+  const baseUrl = raw?.baseUrl ?? raw?.apiBase ?? ''
+  return { baseUrl, token: raw?.token ?? '' }
+}
+
 let endpointProvider: () => Promise<Endpoint> = async () => {
-  const api = (globalThis as unknown as { icp?: { backend?: { getEndpoint?: () => Promise<Endpoint> } } }).icp
+  const api = (globalThis as unknown as {
+    icp?: { backend?: { getEndpoint?: () => Promise<PreloadBackendEndpoint> } }
+  }).icp
   if (!api?.backend?.getEndpoint) {
     throw new ApiError(LOCAL_ERROR_CODES.notReady, '后端连接不可用（preload 未就绪）')
   }
-  return api.backend.getEndpoint()
+  return normalizeEndpoint(await api.backend.getEndpoint())
 }
 
 /** 测试用：替换 endpoint 提供者。 */
-export function setEndpointProvider(provider: () => Promise<Endpoint>): void {
-  endpointProvider = provider
+export function setEndpointProvider(
+  provider: () => Promise<Endpoint | PreloadBackendEndpoint>,
+): void {
+  endpointProvider = async () => normalizeEndpoint(await provider())
   resetEndpointCache()
 }
 

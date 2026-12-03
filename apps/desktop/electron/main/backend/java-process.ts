@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createWriteStream, mkdirSync, type WriteStream } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { TOKEN_HEADER } from '@interview-copilot/shared'
@@ -40,8 +41,11 @@ export function resolveJavaPaths(params: {
     }
   }
 
-  // 开发模式：apps/desktop → 仓库根
-  const repoRoot = join(params.appPath, '..', '..')
+  // 开发模式：apps/desktop → 仓库根。
+  // 注意：用 `electron <file>` 启动时 appPath 可能是 `apps/desktop/out/main`，
+  // 直接 `../..` 会得到 `apps/desktop`（而非仓库根），导致 jar 路径错误。
+  // 这里从 appPath 向上找到含 `apps` 目录的层级，兼容两种启动方式。
+  const repoRoot = resolveRepoRoot(params.appPath)
   const javaBin =
     env.ICP_JAVA_BIN ?? (env.JAVA_HOME ? join(env.JAVA_HOME, 'bin', 'java.exe') : 'java')
   return {
@@ -147,4 +151,21 @@ export function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boo
     }
     child.once('exit', onExit)
   })
+}
+
+/** 从 appPath 向上定位仓库根（含 `apps` 目录的那一层）。 */
+function resolveRepoRoot(appPath: string): string {
+  let current = appPath
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (existsSync(join(current, 'apps', 'server'))) {
+      return current
+    }
+    const parent = join(current, '..')
+    if (parent === current) {
+      break
+    }
+    current = parent
+  }
+  // 兜底：保持旧行为（appPath/../..）
+  return join(appPath, '..', '..')
 }

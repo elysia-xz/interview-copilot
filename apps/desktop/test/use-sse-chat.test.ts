@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import { resetEndpointCache, setEndpointProvider } from '../src/services/http'
-import { FLUSH_CHARS, useSseChat, type UseSseChatResult } from '../src/composables/useSseChat'
+import {
+  FLUSH_CHARS,
+  fromPersisted,
+  useSseChat,
+  type UseSseChatResult,
+} from '../src/composables/useSseChat'
 
 const ENDPOINT = { baseUrl: 'http://127.0.0.1:18765/api/v1', token: 'test-token' }
 
@@ -269,5 +274,60 @@ describe('UT-CHAT-001 useSseChat 状态机', () => {
     expect(chat.sessionId.value).toBeNull()
     expect(chat.error.value).toBeNull()
     expect(chat.isStreaming.value).toBe(false)
+  })
+})
+describe('UT-CHAT-002 历史消息映射（fromPersisted）', () => {
+  it('按 seq 排序并生成稳定 key', () => {
+    const messages = fromPersisted([
+      { id: 2, seq: 2, role: 'assistant', content: '答案', status: 'COMPLETED' },
+      { id: 1, seq: 1, role: 'user', content: '问题', status: 'COMPLETED' },
+    ])
+
+    expect(messages.map((m) => m.seq ?? m.id)).toEqual([1, 2])
+    expect(messages[0].key).toBe('db-1')
+    expect(messages[0].role).toBe('user')
+    expect(messages[1].content).toBe('答案')
+  })
+
+  it('过滤 system 角色', () => {
+    const messages = fromPersisted([
+      { id: 1, seq: 1, role: 'system', content: '系统提示', status: 'COMPLETED' },
+      { id: 2, seq: 2, role: 'user', content: 'q', status: 'COMPLETED' },
+    ])
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0].role).toBe('user')
+  })
+
+  it('保留推理、错误与用量', () => {
+    const [message] = fromPersisted([
+      {
+        id: 3,
+        seq: 1,
+        role: 'assistant',
+        content: '部分内容',
+        reasoningContent: '思考',
+        status: 'FAILED',
+        promptTokens: 10,
+        completionTokens: 4,
+        latencyMs: 900,
+        errorCode: 'AI_PROVIDER_TIMEOUT',
+        errorMessage: '超时',
+      },
+    ])
+
+    expect(message.reasoning).toBe('思考')
+    expect(message.status).toBe('FAILED')
+    expect(message.errorCode).toBe('AI_PROVIDER_TIMEOUT')
+    expect(message.usage).toEqual({ promptTokens: 10, completionTokens: 4, totalTokens: 14 })
+    expect(message.latencyMs).toBe(900)
+  })
+
+  it('缺失 token 时不构造 usage', () => {
+    const [message] = fromPersisted([
+      { id: 4, seq: 1, role: 'assistant', content: 'x', status: 'COMPLETED' },
+    ])
+    expect(message.usage).toBeUndefined()
+    expect(message.reasoning).toBe('')
   })
 })

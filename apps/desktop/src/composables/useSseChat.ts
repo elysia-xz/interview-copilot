@@ -393,3 +393,50 @@ export function useSseChat(): UseSseChatResult {
     flushCount,
   }
 }
+
+/** 后端持久化消息（chat_message）的最小形状。 */
+export interface PersistedMessage {
+  id: number
+  seq: number
+  role: 'system' | 'user' | 'assistant'
+  content: string
+  reasoningContent?: string | null
+  status: ChatStatus
+  promptTokens?: number | null
+  completionTokens?: number | null
+  latencyMs?: number | null
+  errorCode?: string | null
+  errorMessage?: string | null
+}
+
+/**
+ * 把历史消息映射为问答页视图模型（TASK-042 修复）。
+ *
+ * 背景：TASK-035 只把历史消息加载到 `sessionStore.messages`，
+ * 但问答页渲染的是 `useSseChat` 的 `messages`，导致**打开历史会话后界面是空的**。
+ * 该函数负责桥接两者；`system` 角色不展示。
+ */
+export function fromPersisted(messages: PersistedMessage[]): ChatMessage[] {
+  return messages
+    .filter((message) => message.role !== 'system')
+    .sort((a, b) => a.seq - b.seq)
+    .map((message) => ({
+      key: `db-${message.id}`,
+      id: message.id,
+      role: message.role as 'user' | 'assistant',
+      content: message.content ?? '',
+      reasoning: message.reasoningContent ?? '',
+      status: message.status,
+      errorCode: message.errorCode ?? undefined,
+      errorMessage: message.errorMessage ?? undefined,
+      usage:
+        message.promptTokens != null && message.completionTokens != null
+          ? {
+              promptTokens: message.promptTokens,
+              completionTokens: message.completionTokens,
+              totalTokens: message.promptTokens + message.completionTokens,
+            }
+          : undefined,
+      latencyMs: message.latencyMs ?? undefined,
+    }))
+}

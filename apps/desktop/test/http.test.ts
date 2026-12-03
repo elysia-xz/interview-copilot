@@ -152,6 +152,18 @@ describe('UT-HTTP-001 响应信封与 ApiError', () => {
     expect(init.body).toBeUndefined()
   })
 
+  it('接受 preload 的 apiBase 形态（回归：曾因字段名不匹配导致全部请求失败）', async () => {
+    setEndpointProvider(async () => ({ apiBase: ENDPOINT.baseUrl, token: ENDPOINT.token }) as never)
+    const fetchMock = vi.fn(async () => jsonResponse({ success: true, data: { ok: true } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await request('/ping')
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`${ENDPOINT.baseUrl}/ping`)
+    expect((init.headers as Record<string, string>)['X-ICP-Token']).toBe(ENDPOINT.token)
+  })
+
   it('endpoint 未就绪时给出明确错误', async () => {
     setEndpointProvider(async () => {
       throw new ApiError(LOCAL_ERROR_CODES.notReady, '未就绪')
