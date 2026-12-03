@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppTitleBar from '../components/common/AppTitleBar.vue'
 import BackendStatusBar from '../components/common/BackendStatusBar.vue'
+import OfflineBanner from '../components/common/OfflineBanner.vue'
 
 /** 主窗口布局：自绘标题栏 + 左侧导航 + 内容区。 */
 const route = useRoute()
@@ -34,6 +35,7 @@ function go(path: string): void {
   <div class="main-layout">
     <AppTitleBar />
     <BackendStatusBar />
+    <OfflineBanner />
     <div class="body">
       <nav class="sidebar">
         <button

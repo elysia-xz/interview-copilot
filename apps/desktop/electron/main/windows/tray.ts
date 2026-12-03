@@ -134,3 +134,19 @@ export function installTrayProbe(): void {
     labels: TRAY_MENU_ITEMS.map((item) => item.label),
   })
 }
+
+/**
+ * E2E 诊断钩子：广播一次后端状态事件（仅 `ICP_E2E=1`）。
+ *
+ * 用途：E2E 无法真的让 JVM 崩溃（会影响其它用例），但需要验证
+ * "状态事件 → 全局横幅"这条真实链路，因此提供受限的模拟入口。
+ */
+export function installBackendStatusProbe(send: (status: string, message?: string) => void): void {
+  if (process.env.ICP_E2E !== '1') {
+    return
+  }
+  const globalAny = globalThis as unknown as {
+    __icpEmitBackendStatus?: (status: string, message?: string) => void
+  }
+  globalAny.__icpEmitBackendStatus = send
+}

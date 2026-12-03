@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import SessionList from '../components/history/SessionList.vue'
 import EmptyState from '../components/common/EmptyState.vue'
+import LoadingState from '../components/common/LoadingState.vue'
 import { useSessionStore } from '../stores/session'
 import { ApiError } from '../services/http'
 import { SEARCH_DEBOUNCE_MS, createDebouncer } from '../services/debounce'
@@ -146,7 +147,7 @@ watch(archivedFilter, () => {
 
     <!-- 加载态 -->
     <div v-if="sessionStore.loadingSessions" class="history-page__state">
-      <el-skeleton :rows="4" animated />
+      <LoadingState label="正在加载历史会话…" :rows="4" />
     </div>
 
     <!-- 错误态 -->
@@ -167,6 +168,7 @@ watch(archivedFilter, () => {
     <!-- 空态 -->
     <EmptyState
       v-else-if="isEmpty"
+      :variant="keyword ? 'empty' : 'guide'"
       :title="keyword ? '没有匹配的会话' : '暂无历史会话'"
       :description="
         keyword

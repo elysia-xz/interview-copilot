@@ -6,8 +6,11 @@ import { APP_DATA_DIR_NAME, APP_DATA_DIR_NAME_DEV } from '@interview-copilot/sha
 
 import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
+import { IPC } from '@interview-copilot/shared'
+import { BrowserWindow } from 'electron'
+
 import { destroyFloatingWindow } from './windows/floating-window'
-import { createTray, destroyTray, installTrayProbe } from './windows/tray'
+import { createTray, destroyTray, installBackendStatusProbe, installTrayProbe } from './windows/tray'
 import { applyFloatingPreferences } from './windows/floating-window'
 import { closeSplash, showSplash } from './windows/splash-window'
 import { floatingPreferenceDefaults } from './windows/floating-prefs'
@@ -103,6 +106,13 @@ if (!gotLock) {
       // 已合并到 applyStartupSettings（TASK-051）
       void applyStartupSettings(backend)
       installTrayProbe()
+      installBackendStatusProbe((status, message) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (!window.isDestroyed()) {
+            window.webContents.send(IPC.backendStatusEvent, { status, message })
+          }
+        }
+      })
       // 快捷键需要 app ready 且设置已可从后端读取；失败不阻塞启动（TASK-045）
       void registerShortcutsFromSettings(backend)
     }

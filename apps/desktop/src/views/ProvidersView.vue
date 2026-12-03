@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import EmptyState from '../components/common/EmptyState.vue'
+import LoadingState from '../components/common/LoadingState.vue'
 import ErrorNotice from '../components/common/ErrorNotice.vue'
 import ProviderList from '../components/provider/ProviderList.vue'
 import ProviderForm from '../components/provider/ProviderForm.vue'
@@ -325,11 +326,27 @@ async function onDeleteModel(model: ModelDto): Promise<void> {
           />
         </template>
 
+        <LoadingState v-else-if="store.loading" label="正在加载供应商…" :rows="3" />
+
         <EmptyState
           v-else
-          title="尚未选择供应商"
-          description="从左侧选择供应商查看详情，或点击「新增」创建自定义供应商。"
-        />
+          :variant="store.providers.length === 0 ? 'guide' : 'empty'"
+          :title="store.providers.length === 0 ? '尚未配置供应商' : '尚未选择供应商'"
+          :description="
+            store.providers.length === 0
+              ? '添加供应商并填入 API Key，然后同步模型即可开始提问。'
+              : '从左侧选择供应商查看详情。'
+          "
+        >
+          <el-button
+            v-if="store.providers.length === 0"
+            size="small"
+            type="primary"
+            @click="openCreateProvider"
+          >
+            新增供应商
+          </el-button>
+        </EmptyState>
       </div>
     </div>
   </section>

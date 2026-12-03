@@ -2442,7 +2442,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-UI-003` — 空态/加载态/离线横幅组件与页面分支渲染。
   - `E2E-UI-002` — 无供应商/无历史/后端不可用三种场景的引导（TASK-042 前手工，其后随 E2E 套件自动化）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 52」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～054；真实供应商联调已通过（TEST-REPORT 批次 50）。
+> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～055；真实供应商联调已通过（TEST-REPORT 批次 50）。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2828,7 +2828,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-052 | 主窗口自绘标题栏、启动画面与状态提示打磨 | TASK-009、TASK-011 | 1d | FR-002 | DONE |
 | TASK-053 | 流式渲染与交互体验优化（批量 flush/节流/回到底部） | TASK-030、TASK-031、TASK-035 | 1d | FR-012 | DONE |
 | TASK-054 | 前端资源与启动性能优化 | TASK-010、TASK-030、TASK-042 | 1d | FR-003 | DONE |
-| TASK-055 | 空态、引导态与离线可用性完善 | TASK-037、TASK-049、TASK-050 | 1d | FR-003 | TODO |
+| TASK-055 | 空态、引导态与离线可用性完善 | TASK-037、TASK-049、TASK-050 | 1d | FR-003 | DONE |
 | TASK-056 | Sprint 3 集成自测与缺陷修复 | TASK-042、TASK-043–TASK-055 | 1.5d | FR-013、FR-014 | TODO |
 
 ### 10.5 Sprint 4（TASK-057–TASK-064）
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 10 | Sprint 3（TASK-055 起） |
+| `TODO` | 9 | Sprint 3（TASK-056 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 54 | Sprint 0/1/2 + TASK-043～054 |
+| `DONE` | 55 | Sprint 0/1/2 + TASK-043～055 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
