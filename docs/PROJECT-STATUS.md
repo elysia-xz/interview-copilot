@@ -12,11 +12,11 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | **Sprint 1 进行中**（TASK-015～025 已完成；Sprint 0 全部 14 项已完成） |
+| 当前阶段 | **Sprint 1 进行中**（TASK-015～026 已完成；Sprint 0 全部 14 项已完成） |
 | 已完成阶段 | 技术文档设计 + 架构一致性审查；**Sprint 0 全部 14 个任务** |
 | 更新时间 | 2026-12-02 |
 | 代码状态 | 可安装的 Windows 桌面应用骨架：Electron + Vue 3 前端、Spring Boot 后端、SQLite/Flyway、进程托管、NSIS 安装包 |
-| 任务进度 | **DONE 25 / 64**（Sprint 0 全部 + TASK-015～025；Sprint 1 剩余 3 项） |
+| 任务进度 | **DONE 26 / 64**（Sprint 0 全部 + TASK-015～026；Sprint 1 剩余 2 项） |
 | 验收结论 | `npm run verify` 5/5 PASS；`npm run smoke` 10 PASS / 0 FAIL；安装→启动→卸载全链路通过 |
 
 ---
@@ -85,8 +85,8 @@
 
 **Sprint 1 剩余（按依赖）**：
 
-1. **TASK-026**：会话/消息服务与 REST 端点（依赖 TASK-007 ✅）
-2. **TASK-027～028**：SSE 服务端与集成测试
+1. **TASK-027**：SSE 服务端与流式问答链路（依赖 TASK-019～026 ✅）
+2. **TASK-028**：AI/SSE 集成测试收口
 3. **TASK-019～023**：AI 适配器接口与三协议实现
 4. **TASK-024～028**：提示词、设置、会话/消息、SSE 服务端与集成测试
 

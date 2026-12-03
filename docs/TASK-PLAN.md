@@ -1437,7 +1437,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-SESS-002` — 分页参数归一化、keyword 转义（`%`/`_`）与排序规则。
   - `IT-SESS-001` — 会话 CRUD 全链路 + 分页搜索 + 归档过滤。
   - `IT-SESS-002` — 消息追加/afterSeq 增量/清空 + `message_count`/`last_message_at` 一致性。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 23」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～025；剩余 TASK-026～TASK-028。
+> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～026；剩余 TASK-027～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2789,7 +2789,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | DONE |
 | TASK-024 | 提示词模板、上下文装配与 Token 估算 | TASK-007、TASK-019 | 1.5d | FR-011 | DONE |
 | TASK-025 | 设置服务与默认设置项校验 | TASK-007 | 1d | FR-009 | DONE |
-| TASK-026 | 会话/消息服务与 REST 端点 | TASK-007、TASK-025 | 1.5d | FR-011、FR-015 | TODO |
+| TASK-026 | 会话/消息服务与 REST 端点 | TASK-007、TASK-025 | 1.5d | FR-011、FR-015 | DONE |
 | TASK-027 | SSE 流式问答服务端（事件协议/心跳/取消/用量） | TASK-019、TASK-020、TASK-021、TASK-022、TASK-024、TASK-026 | 2d | FR-011、FR-012 | TODO |
 | TASK-028 | AI 适配器与 SSE 服务端集成测试（HttpServer 桩） | TASK-023、TASK-027 | 1d | FR-008、FR-012 | TODO |
 
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 39 | Sprint 1 剩余（TASK-026 起） |
+| `TODO` | 38 | Sprint 1 剩余（TASK-027 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 25 | Sprint 0 全部 + TASK-015～025 |
+| `DONE` | 26 | Sprint 0 全部 + TASK-015～026 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

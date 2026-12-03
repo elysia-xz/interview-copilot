@@ -1754,3 +1754,77 @@ PUT  {"app.bogus":"x"}               → 400
 | R-52 | 包名 `setting`（单数）与 `settings`（复数）并存 | 既有 `setting.*` 承载实体/Mapper；新 `settings.*` 承载 Service/Controller。已在代码注释说明，暂不重命名以避免无谓改动 |
 | R-53 | 快捷键只做形态校验，不校验系统占用 | TASK-045 用 Electron `globalShortcut` 真实注册时校验并回退 |
 | R-54 | 默认供应商/模型允许指向禁用项（按契约） | 已 WARN；前端选择器需过滤禁用项（Sprint 2） |
+---
+---
+
+# 批次 23：TASK-026（会话/消息服务与 REST 端点）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 23） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-026 |
+| 结论 | **通过**（380 后端用例全绿；运行时全链路验证会话 CRUD/搜索/置顶/删除） |
+
+## B23.1 交付内容
+
+| 端点 | 说明 |
+|---|---|
+| `POST /chat/sessions` | 创建会话；title 省略→"新会话"、scene 省略→`QA`、promptCode 省略→`QA_DEFAULT`；providerId/modelKey 省略时回退设置项 |
+| `GET /chat/sessions` | 分页 `{items,total,page,size}`；`keyword` 标题模糊搜索；`archived` 过滤；排序 `pinned DESC → 最近活动 DESC → id DESC` |
+| `GET /chat/sessions/{id}` | 详情；不存在 404 |
+| `PATCH /chat/sessions/{id}` | 部分更新 title/pinned/archived/systemPrompt（支持显式清空）；空对象 400 |
+| `DELETE /chat/sessions/{id}` | 删除并级联消息（FK CASCADE） |
+| `GET /chat/sessions/{id}/messages` | 按 seq 升序；`afterSeq` 增量；负数 400 |
+| `DELETE /chat/sessions/{id}/messages` | 清空并归零 `message_count`、清空 `last_message_at`，返回 `deletedCount` |
+
+**seq 语义**：事务内 `SELECT COALESCE(MAX(seq),0)+1`，SQLite 单写者 + 连接池 max=1 保证串行；表上 `UNIQUE(session_id, seq)` 兜底。清空后从 1 重新开始（旧消息已删，不冲突，与 API.md §5.7.2 设计补充一致）。
+
+## B23.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-48** | `keyword` 搜索报 `SQLITE_ERROR: ESCAPE expression must be a single character` | Java 文本块中 `ESCAPE '\'` 的 `\'` 被当作转义序列，编译后 SQL 变成 `ESCAPE ''` | 文本块内写成 `ESCAPE '\\'`，并加注释说明该坑 |
+| **D-49** | 编译失败：`countByArchived(int)` / `page(int,int,int)` 符号找不到 | 我用 `search`/`countSearch` 替换了 TASK-007 时期的旧方法，但既有 `SqliteDatasourceTest` 仍在调用 | 保留旧方法并标 `@Deprecated` 指向新方法，避免破坏既有测试（不降低断言） |
+| **D-50** | `ChatSessionMapper`/`ChatMessageMapper` 中文注释乱码 | 历史文件编码问题 + 我用 UTF-8 读写放大了乱码 | 重写两个 Mapper，注释统一为正常 UTF-8 中文 |
+
+## B23.3 测试结果
+
+`mvnw.cmd -B clean test` → **Tests run: 380, Failures: 0, Errors: 0, Skipped: 0**（新增 31 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `SessionQueryRulesTest`（UT-SESS-002） | 6 | page≥1、size 1–100、空 keyword→null、通配符包裹、`%`/`_` 转义、**反斜杠必须先转义** |
+| `ChatSessionEndpointTest`（UT-SESS-001 / IT-SESS-001） | 25 | 创建默认值/显式字段/非法 scene/超长 title、列表形状与置顶优先、keyword 子串命中、**`%` 不当通配符**、archived 两类过滤、分页不重叠且 total 一致、详情与 404、PATCH 三字段、**改名不改 lastMessageAt**、systemPrompt 写入与清空、空 PATCH 400、**删除级联消息**、重复删除 404、**seq 从 1 递增且按会话隔离**、afterSeq 增量、负数 afterSeq 400、**message_count 随增删变化**、清空后 seq 重置为 1、清空端点返回 deletedCount、需令牌 |
+
+门禁：`npm run verify` → 5/5 PASS（lint / 后端 380 / 前端 47 / jar / 前端构建）。
+
+## B23.4 运行时验证（真实 jar）
+
+```text
+POST /chat/sessions {"title":"JVM 内存模型"} → id=1, scene=QA, messageCount=0
+GET  /chat/sessions                          → total=2, page=1, size=20, items=2
+GET  /chat/sessions?keyword=JVM              → total=1（命中）
+PATCH /chat/sessions/1 {"pinned":true,...}   → pinned=true
+GET  /chat/sessions                          → 首项即置顶会话
+GET  /chat/sessions/1/messages               → 0 条
+DELETE /chat/sessions/1                      → deleted=true
+GET  /chat/sessions/999999                   → 404
+GET  /chat/sessions?size=101                 → 400
+```
+
+## B23.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 自动标题（首问前 30 字） | 依赖首个回答完成回调，TASK-039 完善；本任务仅支持显式传入/默认标题 |
+| 并发写 seq 压测 | SQLite 单写者 + 连接池 max=1 已由架构保证；TASK-028 收口评估 |
+| SSE 写入消息 | TASK-027 |
+
+## B23.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-55 | 旧方法 `page`/`countByArchived` 标 `@Deprecated` 保留 | 仅为兼容既有测试；新代码统一用 `search`，后续清理可一并移除 |
+| R-56 | `message_count` 通过重算子查询刷新（每次写消息一次） | 单会话消息量有限，成本可接受；如成瓶颈可改为增量 +1 |
+| R-57 | 清空消息后 seq 重置为 1 | 与 API.md §5.7.2 设计补充一致；若未来需要"删除后可追溯"，改保留单调递增 |
