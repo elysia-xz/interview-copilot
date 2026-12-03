@@ -163,3 +163,70 @@
 
 - Sprint 2（TASK-029～042）依赖：`GET /settings`、`GET /prompts`、`/chat/sessions`、`POST /chat/completions`（SSE）、`POST /chat/requests/{id}/cancel` 均已就绪。
 - 前端需新增：SSE 客户端封装（EventSource/fetch 流读取）、问答页、会话侧边栏、设置页。
+
+---
+
+## Sprint 2 阶段验收（2026-12-03）
+
+### 任务完成情况
+
+| 任务 | 名称 | 状态 |
+|---|---|---|
+| TASK-029 | 前端 HTTP 客户端与 SSE 解析器 | DONE |
+| TASK-030 | 流式问答状态机与问答页主界面 | DONE |
+| TASK-031 | Markdown 渲染、代码高亮与 XSS 清洗 | DONE |
+| TASK-032 | 答案复制（主/降级通道）与操作反馈 | DONE |
+| TASK-033 | 历史会话列表与搜索 | DONE |
+| TASK-034 | 会话置顶/归档/改名/删除/清空 | DONE |
+| TASK-035 | 消息增量加载与自动滚动 | DONE |
+| TASK-036 | 统一错误处理与中文文案映射 | DONE |
+| TASK-037 | 设置页与设置读写 UI | DONE |
+| TASK-038 | 模型选择器与默认模型联动 | DONE |
+| TASK-039 | 会话自动标题与新建对话 | DONE |
+| TASK-040 | 前端单测与覆盖率门禁 | DONE |
+| TASK-041 | 前端关键组件测试 | DONE |
+| TASK-042 | Electron E2E 基础设施与关键链路 | DONE |
+
+### 质量门禁
+
+| 项 | 结果 |
+|---|---|
+| 前端单测 | **280 通过 / 0 失败**，Vue warn = 0 |
+| 前端覆盖率 | 行 83.11% / 分支 71.73% / 函数 72.93% / 语句 83.24%（门槛 70/60） |
+| 后端单测 | **459 通过**，行 86.61% / 分支 70.44%（JaCoCo 门禁通过） |
+| E2E（Playwright） | **6/6 通过（33 s）** |
+| `npm run verify` | 默认 **6/6**；`-IncludeE2E` **7/7** |
+
+### 主要架构变化
+
+- 新增前端服务层：`http.ts`（信封/鉴权/错误归一化）、`sse-parser.ts`（fetch+ReadableStream）、`clipboard.ts`、`debounce.ts`、`session-title.ts`。
+- 新增 composables：`useSseChat`（流式状态机 + 批量 flush）、`useMarkdown`（渲染/清洗/节流）、`useAutoScroll`、`useErrorHandler`。
+- 主进程新增 `ICP_DATA_DIR` 覆盖（E2E 隔离/便携模式）与更稳健的仓库根推导。
+
+### 关键缺陷（E2E 发现）
+
+| 编号 | 级别 | 问题 | 状态 |
+|---|---|---|---|
+| D-79 | **P0** | `http.ts` 期望 `baseUrl`，preload 返回 `apiBase` → 真实应用所有 API 失败 | 已修复 + 回归单测 |
+| D-80 | **P1** | 历史会话消息未桥接到问答页视图 → 打开历史会话为空 | 已修复 + 4 条单测 |
+| D-71 | P1 | `ErrorNotice` 的 `showRetry` Boolean prop 缺省为 false → 重试按钮永不显示 | 已修复 |
+| D-75 | P2 | 代码块复制按钮因 `watch(immediate)` 时序问题永不注入 | 已修复 |
+
+### 遗留问题与技术债
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-97 | 组件测试用 Element Plus 轻量桩 | 逻辑为组件自身代码，覆盖有效 |
+| R-103 | E2E 依赖已构建产物 + Electron 二进制 | `test:e2e` 自动构建；二进制缺失需手动 `install.js` |
+| R-104 | 前端/后端契约字段（apiBase vs baseUrl）易漂移 | 已补回归用例 |
+| — | 剪贴板内容、残留进程未做强断言 | 记入 TASK-063 最终验收清单 |
+
+### 安全结论
+
+- API Key 不入库/不入日志；E2E 用占位 Key。
+- Markdown 三层防护（`html:false` + 规则收口 + DOMPurify），XSS 载荷 DOM 断言通过。
+- 服务仅绑定 `127.0.0.1`，E2E 断言页面仅加载 `file://`。
+
+### 下一阶段依赖
+
+Sprint 3（TASK-043～056）：悬浮窗多窗口管理、全局快捷键、窗口生命周期。前端 `useSseChat`/`http`/`sse-parser` 可直接复用到悬浮窗。
