@@ -1597,7 +1597,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-CHAT-001` — `useSseChat` 状态机：事件分发、状态迁移、取消、错误保留内容。
   - `UT-CHAT-002` — 批量 flush 规则（50 ms/24 字符）与输入区禁用逻辑。
   - `E2E-CHAT-001` — 提问→流式回答显示→停止（TASK-042 前手工，其后自动化）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 27」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已启动（TASK-029）；下一步 TASK-030。
+> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029/030；下一步 TASK-031。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2798,7 +2798,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | ID | 任务名称 | 依赖 | 预估 | 需求 | 状态 |
 |---|---|---|---|---|---|
 | TASK-029 | 前端 HTTP 客户端与 SSE 解析器 | TASK-010、TASK-027 | 1d | FR-012 | DONE |
-| TASK-030 | 流式问答状态机与问答页主界面（useSseChat/ChatView） | TASK-029 | 1.5d | FR-011、FR-012 | TODO |
+| TASK-030 | 流式问答状态机与问答页主界面（useSseChat/ChatView） | TASK-029 | 1.5d | FR-011、FR-012 | DONE |
 | TASK-031 | Markdown 渲染、代码高亮与 XSS 清洗 | TASK-030 | 1d | FR-016 | TODO |
 | TASK-032 | 答案复制（主/降级通道）与操作反馈 | TASK-030 | 0.5d | FR-017 | TODO |
 | TASK-033 | 历史会话列表与搜索 | TASK-026、TASK-030 | 1d | FR-015 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 35 | Sprint 2（TASK-030 起） |
+| `TODO` | 34 | Sprint 2（TASK-031 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 29 | Sprint 0 + Sprint 1 + TASK-029 |
+| `DONE` | 30 | Sprint 0 + Sprint 1 + TASK-029/030 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

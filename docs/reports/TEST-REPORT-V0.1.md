@@ -2026,3 +2026,66 @@ POST /chat/requests/unknown/cancel      → 404
 | R-64 | `ApiError` 依赖后端错误码字符串 | 已与 `packages/shared/src/api.ts` 的 `ERROR_CODES` 对齐；后端新增码需同步 |
 | R-65 | fetch 流读取依赖 Chromium 实现 | Electron 45 内置 Chromium 已支持 `ReadableStream`；无需 polyfill |
 | R-66 | 超时与外部取消都表现为 `AbortError` | 用 `signal.aborted` 区分（已测），UI 提示文案不同 |
+---
+---
+
+# 批次 27：TASK-030（流式问答状态机与问答页主界面）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 27） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-030 |
+| 结论 | **通过**（91 前端用例全绿，新增 9 例；typecheck 0 error；verify 5/5） |
+
+## B27.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `composables/useSseChat.ts` | 状态机：`messages/isStreaming/currentRequestId/error/sessionId`；`send/cancel/retry/reset/setMessages`；**批量 flush**（≥24 字符或 50 ms）；取消先调 `/cancel` 再 abort；错误保留已生成内容 |
+| `components/chat/MessageItem.vue` | 气泡：正文、思考过程（折叠区）、错误码+文案、状态标签、用量/时延 |
+| `components/chat/MessageList.vue` | 列表 + 自动滚动 |
+| `components/chat/ChatInput.vue` | Enter 发送、Shift+Enter 换行、IME 组合不误发、空消息禁用、流式中切换为「停止」 |
+| `views/ChatView.vue` | 主界面：授权提示条（会话内一次性、可关闭）→ 消息区/空态 → 输入区；错误条含「重试」 |
+| `stores/session.ts` | 接入 7 个端点（列表/创建/详情消息/增量/改名/删除/清空） |
+| `stores/provider.ts` | 由骨架改为真实 `GET /providers` + `GET /models`，新增 `enabledModels`/`modelsOf` |
+
+## B27.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-61** | 重试后消息变成 3 条（user, user, assistant） | `retry()` 调用 `send()`，又追加了一条 user 气泡 | 抽出 `run(question, options, appendUserMessage)`：重试传 `false`，复用原提问气泡 |
+| **D-62** | 「流式期间重复发送被拒绝」用例超时 | 测试桩对所有 URL 都返回无限流，`cancel()` 的 `post('/cancel')` 在 `response.text()` 处挂住 | 桩按 URL 分支：`/cancel` 返回普通 JSON |
+
+## B27.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 10 passed / Tests 91 passed**（新增 9 例）；`typecheck:web` → 0 error。
+
+| 用例 | 覆盖 |
+|---|---|
+| 正常流 | `start→delta→usage→done`，内容 `JVM 内存模型`，状态 `COMPLETED`，`id/usage/sessionId` 正确 |
+| 推理分离 | `reasoning` 单独存，正文不含思考内容 |
+| **批量 flush** | 100 个单字符 delta → 内容长度 100，`flushCount ≤ 12`（远小于 100） |
+| 取消 | `/cancel` 只调 1 次，消息 `CANCELLED`，内容 `部分内容` 保留 |
+| 流内错误 | 内容保留、`FAILED`、`errorCode=AI_STREAM_INTERRUPTED`、`retryable=true` |
+| 重试 | 新 requestId ≠ 旧；消息仍为 2 条且最终 `COMPLETED` |
+| 边界 | 空问题不发请求；流式中重复发送被拒；`reset()` 清空全部 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 91）。
+
+## B27.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实后端 + Electron 渲染联调 | 需启动完整桌面应用；留 TASK-042 端到端验收 |
+| 首字 3 s 内的实测 | 依赖真实供应商或本地桩 + 实际窗口，本任务只做状态机单测 |
+| Markdown 渲染 | TASK-031 |
+| 会话侧边栏切换 | TASK-032 |
+
+## B27.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-67 | `useSseChat` 的 flush 定时器依赖组件作用域（`onScopeDispose`） | 在 `effectScope` 外使用不会自动清理；已提供 `reset()` 兜底 |
+| R-68 | 供应商/模型选择目前取"首个启用供应商的默认模型" | 完整选择器在 TASK-032/055；当前够用且可预期 |
+| R-69 | 授权提示条为会话内状态，刷新后重新出现 | 符合任务卡"不新增持久化键"的约束 |

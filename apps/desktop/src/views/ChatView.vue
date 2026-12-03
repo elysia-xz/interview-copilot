@@ -1,43 +1,220 @@
 <script setup lang="ts">
+import { computed, onMounted, ref, nextTick, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import MessageList from '../components/chat/MessageList.vue'
+import ChatInput from '../components/chat/ChatInput.vue'
 import EmptyState from '../components/common/EmptyState.vue'
+import { FLUSH_CHARS, FLUSH_INTERVAL_MS } from '../composables/useSseChat'
+import { useSseChat } from '../composables/useSseChat'
+import { ElMessage } from 'element-plus'
+import { useSessionStore } from '../stores/session'
+import { useProviderStore } from '../stores/provider'
 import { useUiStore } from '../stores/ui'
 
-/** 问答页（TASK-010 占位；会话与流式问答在 TASK-026/030 实现）。 */
+/**
+ * 问答主界面（TASK-030）。
+ *
+ * 结构：授权提示条 → 消息区 → 输入区。
+ * 流式逻辑全部在 `useSseChat`，本组件只做编排与渲染。
+ */
 const ui = useUiStore()
+const providerStore = useProviderStore()
+const sessionStore = useSessionStore()
+const { streaming: _streaming } = storeToRefs(sessionStore)
+
+const chat = useSseChat()
+const listRef = ref<InstanceType<typeof MessageList> | null>(null)
+
+/** 授权提示条：仅会话内 UI 状态，不新增持久化键（切页回来不再提示）。 */
+const authNoticeDismissed = ref(false)
+const authNoticeVisible = computed(() => !authNoticeDismissed.value)
+
+const noProvider = computed(() => providerStore.providers.length === 0)
+const enabledModels = computed(() => providerStore.providers.filter((provider) => provider.enabled))
+
+/** 当前选中的供应商/模型（简化：取第一个启用供应商的第一个模型）。 */
+const selection = ref<{ providerId: number; modelKey: string } | null>(null)
+
+onMounted(async () => {
+  if (providerStore.providers.length === 0) {
+    try {
+      await providerStore.load()
+    } catch {
+      // 后端未就绪时保持空态
+    }
+  }
+  pickDefaultSelection()
+})
+
+function pickDefaultSelection(): void {
+  const provider = enabledModels.value[0]
+  if (!provider) {
+    selection.value = null
+    return
+  }
+  // 优先用该供应商的默认模型，其次第一个启用模型
+  const candidates = providerStore.modelsOf(provider.id)
+  const pick = candidates.find((model) => model.isDefault) ?? candidates[0]
+  selection.value = pick ? { providerId: provider.id, modelKey: pick.modelKey } : null
+}
+
+watch(
+  () => chat.messages.value.length,
+  async () => {
+    await nextTick()
+    listRef.value?.scrollToBottom()
+  },
+)
+
+async function onSend(question: string): Promise<void> {
+  if (!selection.value) {
+    ElMessage.warning('请先在「供应商」页配置并启用一个 AI 供应商与模型')
+    return
+  }
+  sessionStore.setStreaming(true)
+  try {
+    await chat.send(question, {
+      sessionId: sessionStore.currentSessionId,
+      providerId: selection.value.providerId,
+      modelKey: selection.value.modelKey,
+    })
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  } finally {
+    sessionStore.setStreaming(false)
+  }
+}
+
+async function onStop(): Promise<void> {
+  await chat.cancel()
+}
+
+async function onRetry(): Promise<void> {
+  sessionStore.setStreaming(true)
+  try {
+    await chat.retry()
+  } finally {
+    sessionStore.setStreaming(false)
+  }
+}
 </script>
 
 <template>
-  <section class="page">
-    <header class="page-header">
+  <section class="chat-page">
+    <header class="chat-page__header">
       <h2>问答</h2>
-      <span class="hint">面试问答与实时辅助入口</span>
+      <span class="chat-page__hint">流式回答 · 批量渲染（{{ FLUSH_CHARS }} 字符 / {{ FLUSH_INTERVAL_MS }} ms）</span>
+      <el-tag v-if="sessionStore.currentSessionId" size="small" type="info">
+        会话 #{{ sessionStore.currentSessionId }}
+      </el-tag>
     </header>
 
-    <EmptyState
-      title="尚未开始对话"
-      description="配置 AI 供应商与模型后，即可在此发起提问。多轮对话与流式回答将在后续任务接入。"
+    <el-alert
+      v-if="authNoticeVisible"
+      class="chat-page__notice"
+      type="warning"
+      show-icon
+      :closable="true"
+      title="使用前请确认已获得授权"
+      @close="authNoticeDismissed = true"
     >
-      <el-button type="primary" :disabled="!ui.isBackendReady">
-        {{ ui.isBackendReady ? '新建会话（待接入）' : '本地服务未就绪' }}
-      </el-button>
-    </EmptyState>
+      <p>
+        本工具仅用于<strong>已获得面试方/考试方明确授权</strong>的场景。请勿用于隐瞒、规避监考或
+        违反面试/考试规则的行为；不得伪造经历、学历或技能。是否使用、何时使用由你自行判断并承担相应责任。
+      </p>
+    </el-alert>
+
+    <el-alert
+      v-if="chat.error.value"
+      class="chat-page__notice"
+      type="error"
+      show-icon
+      :closable="false"
+      :title="`回答失败：${chat.error.value.code}`"
+    >
+      <div class="chat-page__error">
+        <span>{{ chat.error.value.message }}</span>
+        <el-button size="small" type="primary" plain @click="onRetry">重试</el-button>
+      </div>
+    </el-alert>
+
+    <div class="chat-page__body">
+      <MessageList
+        v-if="chat.messages.value.length > 0"
+        ref="listRef"
+        :messages="chat.messages.value"
+        :loading="sessionStore.loadingMessages"
+      />
+      <EmptyState
+        v-else
+        :title="noProvider ? '尚未配置 AI 供应商' : '开始你的第一个提问'"
+        :description="
+          noProvider
+            ? '请先在「供应商」页添加供应商、填入 API Key 并同步模型，然后回到这里提问。'
+            : '输入问题后按 Enter 发送，回答会以流式方式实时显示。'
+        "
+      >
+        <el-tag v-if="selection" type="success" size="small">
+          {{ selection.modelKey }}
+        </el-tag>
+      </EmptyState>
+    </div>
+
+    <ChatInput
+      :streaming="chat.isStreaming.value"
+      :disabled="!ui.isBackendReady"
+      @send="onSend"
+      @stop="onStop"
+    />
   </section>
 </template>
 
 <style scoped>
-.page-header {
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-page__header {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 16px;
+  padding: 12px 20px 8px;
 }
 
-h2 {
+.chat-page__header h2 {
   font-size: 16px;
 }
 
-.hint {
+.chat-page__hint {
   font-size: 12px;
   color: var(--icp-text-muted);
+}
+
+.chat-page__notice {
+  margin: 0 20px 10px;
+}
+
+.chat-page__notice :deep(p) {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chat-page__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.chat-page__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 </style>
