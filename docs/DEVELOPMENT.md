@@ -462,14 +462,15 @@ Invoke-WebRequest http://127.0.0.1:18765/api/v1/health -UseBasicParsing
 $env:ICP_PORT=18766; java -jar target\interview-copilot-server-0.1.0.jar
 ```
 
-**当前已知的过渡状态**（后续任务收敛，勿当作缺陷）：
+**当前后端行为**（TASK-056 复核，与实现一致）：
 
-| 项 | 现状 | 收敛任务 |
-|---|---|---|
-| `health` 响应体 | 扁平 `{status,version,db,startedAt}` | TASK-006 包裹为 `{success,data,traceId}` |
-| `health.db` | 恒为 `DOWN` | TASK-007 接入数据源后改为 `UP` |
-| `@MapperScan` | 未声明（无 MyBatis 依赖） | TASK-007 |
-| 令牌鉴权 | 未启用（`/health` 本就公开） | TASK-008 |
+| 项 | 现状 |
+|---|---|
+| `health` 响应体 | 统一信封 `{success,data,traceId}`，`data = {status,version,db,startedAt}` |
+| `health.db` | 执行 `SELECT 1` 探测：可用为 `UP`，异常为 `DOWN` |
+| `@MapperScan` | 已声明且**限定 `annotationClass = Mapper.class`**（避免把 `CredentialService` 误当 Mapper 注册） |
+| 令牌鉴权 | 已启用：仅放行 `GET /health` 与预检 `OPTIONS`；其余请求必须携带 `X-ICP-Token`，否则 401 `SECURITY_UNAUTHORIZED` |
+| 端口 | 默认 18765，可由 `ICP_PORT` 覆盖；仅绑定 `127.0.0.1` |
 
 ### 5.1 分层规则
 

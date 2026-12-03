@@ -36,8 +36,12 @@ export function registerAppIpc(): void {
       : { ok: false, code: 'INVALID_URL', message: '仅允许打开 http/https 链接' }
   })
 
-  // TASK-052：打开日志目录（`<dataDir>/logs`），失败时回退到数据目录
+  // TASK-052：打开日志目录（`<dataDir>/logs`），失败时回退到数据目录。
+  // E2E 下**不真的调用 shell.openPath**，否则每个用例都会在用户桌面弹出资源管理器窗口。
   ipcMain.handle(IPC.appOpenLogDir, async (): Promise<OkResult> => {
+    if (process.env.ICP_E2E === '1') {
+      return { ok: true }
+    }
     const { shell } = await import('electron')
     const logDir = join(app.getPath('userData'), 'logs')
     const error = await shell.openPath(existsSync(logDir) ? logDir : app.getPath('userData'))
@@ -45,6 +49,9 @@ export function registerAppIpc(): void {
   })
 
   ipcMain.handle(IPC.appOpenDataDir, async (event): Promise<OkResult> => {
+    if (process.env.ICP_E2E === '1') {
+      return { ok: true }
+    }
     const { shell } = await import('electron')
     const window = BrowserWindow.fromWebContents(event.sender)
     void shell.openPath(app.getPath('userData'))

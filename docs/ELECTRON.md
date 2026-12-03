@@ -381,13 +381,21 @@ if (!gotLock) {
 
 ### 4.3 启动画面
 
-- 启动画面在 **spawn Java 之后、健康检查轮询期间**创建并显示，解决"后端冷启动数秒无窗口"的观感问题；
-- 内容：产品名 "Interview Copilot"、加载指示、"正在启动本地服务…"（不展示远程内容、不发起网络请求）；失败时由主进程直接关闭并弹出原生对话框，不在启动画面内做复杂交互；
-- 加载方式：`splashWindow.loadFile('out/main/splash.html')`（file://），`frame:false`、`resizable:false`、`alwaysOnTop:false`、`skipTaskbar:false`、`webPreferences` 与 §12.1 相同的安全参数；
-- 主窗口 `ready-to-show` 后关闭启动画面，避免白屏闪烁；
-- 启动画面窗口**不注册 IPC**，其 `webContents` 不参与 §7 的 sender 白名单。
+- 启动画面在 **创建主窗口之前**显示，覆盖"后端冷启动数秒无窗口"的观感缺口（TASK-052 实现）；
+- 内容：产品名 "Interview Copilot"、`AI 辅助` 徽标、进度条动画、"正在启动本地服务…"；
+- 加载方式：`splashWindow.loadFile(join(__dirname, 'splash.html'))`（file://，随 `out/main` 一起构建），
+  `frame:false`、`resizable:false`、`movable:true`、`minimizable/maximizable/fullscreenable:false`、
+  `skipTaskbar:true`、`center:true`、`show:false` + `ready-to-show` 后 `show()`；
+  `webPreferences`：`contextIsolation:true`、`nodeIntegration:false`、`sandbox:true`、**无 preload**；
+- **CSP 默认拒绝**：`splash.html` 内联 `<meta http-equiv="Content-Security-Policy">` 为
+  `default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'`，
+  即只允许内联样式，**不允许任何脚本或远程资源**；
+- 关闭时机：**后端进入 READY 或 FAILED 之后**由主进程 `closeSplash()`（`destroy()`，幂等），随后显示主窗口；
+  失败分支走 §4.4 的原生对话框，不在启动画面内做交互；
+- 启动画面窗口**不注册 IPC**、无 preload，其 `webContents` 不参与 §7 的 sender 白名单。
 
-> 设计补充：启动画面尺寸取 360×200、居中于主显示器 `workArea`；若启动时间 <300 ms 可跳过显示，避免闪烁（以首帧计时为准）。
+> 实现取值：窗口 420×220、居中；`skipTaskbar:true`（不在任务栏留临时项）。
+> 未实现"<300 ms 跳过显示"（需要首帧计时，收益有限）；启动画面出现时刻未单独插桩记录（见 TEST-REPORT 批次 51）。
 
 ### 4.4 启动失败提示分支
 
