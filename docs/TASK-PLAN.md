@@ -2650,7 +2650,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [ ] 未把计划能力（模拟面试流程/RAG/云同步等）写成已交付。
 - **测试用例**：
   - `IT-DOC-003` — CHANGELOG 结构/版本/条目与交付清单一致性检查。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；产物见仓库根 CHANGELOG.md）
 
 ---
 
@@ -2839,7 +2839,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-058 | 安装/卸载/升级回滚验证与 SmartScreen 说明落地 | TASK-057 | 1.5d | FR-018 | DONE |
 | TASK-059 | 测试收口（覆盖率、测试报告、缺陷登记） | TASK-028、TASK-042、TASK-056 | 1.5d | FR-001、FR-018 | DONE |
 | TASK-060 | 文档终稿与跨文档一致性检查 | TASK-059 | 1.5d | FR-001 | DONE |
-| TASK-061 | CHANGELOG 与版本发布说明 | TASK-058、TASK-059 | 0.5d | FR-001 | TODO |
+| TASK-061 | CHANGELOG 与版本发布说明 | TASK-058、TASK-059 | 0.5d | FR-001 | DONE |
 | TASK-062 | 用户使用说明与安装包内说明 | TASK-058、TASK-060 | 1d | FR-018 | TODO |
 | TASK-063 | V0.1 端到端验收（基线 §11 冒烟清单） | TASK-058、TASK-059、TASK-060、TASK-061、TASK-062 | 1d | 全部 | TODO |
 | TASK-064 | 发布检查单、交付归档与已知问题清单 | TASK-063 | 0.5d | FR-018 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 4 | Sprint 4（TASK-061 起） |
+| `TODO` | 3 | Sprint 4（TASK-062 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 60 | Sprint 0-3 + TASK-057～060 |
+| `DONE` | 61 | Sprint 0-3 + TASK-057～061 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
