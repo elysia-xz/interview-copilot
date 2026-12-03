@@ -2713,7 +2713,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `E2E-ACCEPT-003` — 基线 §11 冒烟清单全链路（V0.1 验收）。
   - `E2E-ACCEPT-004` — 产品红线与授权声明运行时核验（常显标识/无 contentProtection/无截屏能力）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；验收记录见 docs/reports/ACCEPTANCE-0.1.0.md，结论 PASS）
 
 ---
 
@@ -2841,17 +2841,17 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-060 | 文档终稿与跨文档一致性检查 | TASK-059 | 1.5d | FR-001 | DONE |
 | TASK-061 | CHANGELOG 与版本发布说明 | TASK-058、TASK-059 | 0.5d | FR-001 | DONE |
 | TASK-062 | 用户使用说明与安装包内说明 | TASK-058、TASK-060 | 1d | FR-018 | DONE |
-| TASK-063 | V0.1 端到端验收（基线 §11 冒烟清单） | TASK-058、TASK-059、TASK-060、TASK-061、TASK-062 | 1d | 全部 | TODO |
+| TASK-063 | V0.1 端到端验收（基线 §11 冒烟清单） | TASK-058、TASK-059、TASK-060、TASK-061、TASK-062 | 1d | 全部 | DONE |
 | TASK-064 | 发布检查单、交付归档与已知问题清单 | TASK-063 | 0.5d | FR-018 | TODO |
 
 ### 10.6 状态汇总
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 2 | Sprint 4（TASK-063 起） |
+| `TODO` | 1 | Sprint 4（TASK-064） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 62 | Sprint 0-3 + TASK-057～062 |
+| `DONE` | 63 | Sprint 0-3 + TASK-057～063 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

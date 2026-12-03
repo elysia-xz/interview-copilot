@@ -12,11 +12,11 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | **Sprint 4 进行中**（TASK-057～062 已完成：安装包 + 实测 + 收口 + 一致性 + CHANGELOG + 用户说明） |
+| 当前阶段 | **Sprint 4 进行中**（TASK-057～063 已完成：安装包 + 实测 + 收口 + 一致性 + CHANGELOG + 用户说明 + 端到端验收） |
 | 已完成阶段 | 技术文档设计 + 架构一致性审查；**Sprint 0～Sprint 3 全部 56 个任务** + Sprint 4 的 TASK-057～061 |
 | 更新时间 | 2026-12-03 |
 | 代码状态 | 可安装、可使用的 Windows 桌面应用：Electron + Vue 3 前端、Spring Boot 后端、SQLite/Flyway、进程托管、悬浮窗/快捷键/托盘/主题、NSIS 安装包（186 MB） |
-| 任务进度 | **DONE 62 / 64**（Sprint 0-3 全部 + TASK-057～062；剩余 2 项：TASK-063～064） |
+| 任务进度 | **DONE 63 / 64**（Sprint 0-3 全部 + TASK-057～063；剩余 1 项：TASK-064 最终验收报告） |
 | 验收结论 | `npm run verify` **8/8 PASS**；`smoke -Installed` 16 PASS / 0 FAIL；后端 459 / 前端 448 / E2E 31（+1 可选）；安装→启动→卸载→数据保留全链路通过 |
 
 ---
