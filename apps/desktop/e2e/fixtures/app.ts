@@ -61,27 +61,53 @@ export async function launchApp(
     env,
   })
 
-  const page = await app.firstWindow()
+  /**
+   * 等待**主窗口**（不是启动画面）。
+   *
+   * TASK-058 修复 splash 资源后，`firstWindow()` 会先返回 `splash.html` 窗口，
+   * 而该窗口在后端 READY 时被 `destroy()`，此时对它 `evaluate` 会抛
+   * "Target page, context or browser has been closed"（曾导致全量 E2E 大量失败）。
+   * 因此这里显式挑出 URL 不含 `splash.html` 的窗口，并对"窗口已关闭"做重试。
+   */
+  const page = await waitFor(
+    async () => {
+      const windows = app.windows().filter((candidate) => !candidate.isClosed())
+      for (const candidate of windows) {
+        const url = candidate.url()
+        if (url && !url.includes('splash.html')) {
+          return candidate
+        }
+      }
+      return null
+    },
+    { timeoutMs: 60_000, intervalMs: 200 },
+  )
   await page.waitForLoadState('domcontentloaded')
 
   // 通过 preload 暴露的 IPC 读取端点，并**显式逐字段拷贝**：
   // contextBridge 返回的是代理对象，直接整体序列化可能丢失字段。
   const endpoint = await waitFor(
     async () => {
-      const value = await page.evaluate(async () => {
-        const api = (globalThis as unknown as {
-          icp?: { backend?: { getEndpoint?: () => Promise<unknown> } }
-        }).icp
-        if (!api?.backend?.getEndpoint) {
-          return null
-        }
-        const raw = (await api.backend.getEndpoint()) as {
-          apiBase?: string
-          token?: string
-          status?: string
-        }
-        return { apiBase: raw?.apiBase ?? '', token: raw?.token ?? '', status: raw?.status ?? '' }
-      })
+      let value: { apiBase?: string; token?: string; status?: string } | null = null
+      try {
+        value = await page.evaluate(async () => {
+          const api = (globalThis as unknown as {
+            icp?: { backend?: { getEndpoint?: () => Promise<unknown> } }
+          }).icp
+          if (!api?.backend?.getEndpoint) {
+            return null
+          }
+          const raw = (await api.backend.getEndpoint()) as {
+            apiBase?: string
+            token?: string
+            status?: string
+          }
+          return { apiBase: raw?.apiBase ?? '', token: raw?.token ?? '', status: raw?.status ?? '' }
+        })
+      } catch {
+        // 页面在评估瞬间被关闭（例如窗口重建）：继续重试
+        return null
+      }
       // 后端未就绪时 apiBase 为空串，继续等
       return value && value.apiBase && value.token ? (value as Endpoint) : null
     },
@@ -89,10 +115,27 @@ export async function launchApp(
   )
 
   const close = async (): Promise<void> => {
+    /**
+     * 关闭并**等到进程真正退出**。
+     *
+     * 为什么必须等：同一个 `dataDir` 上的第二次启动会因 `requestSingleInstanceLock()`
+     * 失败而直接 `app.quit()`（表现为页面立刻关闭、等待窗口超时）。
+     * `app.close()` 返回并不代表子进程已退出（before-quit 还要优雅关闭后端约 3–5 s）。
+     */
+    const child = app.process()
     try {
       await app.close()
     } catch {
       // 已关闭
+    }
+    if (child && child.exitCode === null && !child.killed) {
+      await new Promise<void>((resolvePromise) => {
+        const timer = setTimeout(() => resolvePromise(), 20_000)
+        child.once('exit', () => {
+          clearTimeout(timer)
+          resolvePromise()
+        })
+      })
     }
     // keepDataDir：模拟"重启应用"时保留数据目录（几何持久化用例需要）
     if (!options.keepDataDir) {
@@ -117,6 +160,16 @@ export async function launchApp(
       }
     },
     { timeoutMs: 90_000, intervalMs: 300 },
+  )
+
+  // 启动画面在后端 READY 时被销毁，但销毁是异步的：等它彻底消失，
+  // 让"主窗口只有一个"成为后续用例可依赖的稳定前提（否则会出现 2 个窗口的暂时态）。
+  await waitFor(
+    async () => {
+      const alive = app.windows().filter((candidate) => !candidate.isClosed())
+      return alive.length === 1 ? true : null
+    },
+    { timeoutMs: 15_000, intervalMs: 100 },
   )
 
   return { app, page, endpoint, dataDir, close }
