@@ -1,7 +1,7 @@
 import { BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
 
-import { MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '@interview-copilot/shared'
+import { IPC, MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH } from '@interview-copilot/shared'
 
 import {
   createWindowStateSaver,
@@ -78,6 +78,17 @@ export function createMainWindow(): BrowserWindow {
   mainWindow.on('maximize', persist)
   mainWindow.on('unmaximize', persist)
   mainWindow.on('close', persist)
+  // TASK-052：最大化/还原状态变化时通知渲染层，保证标题栏图标同步
+  const notifyMaximized = (): void => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return
+    }
+    mainWindow.webContents.send(IPC.windowMaximizedEvent, {
+      maximized: mainWindow.isMaximized(),
+    })
+  }
+  mainWindow.on('maximize', notifyMaximized)
+  mainWindow.on('unmaximize', notifyMaximized)
   mainWindow.on('closed', () => {
     mainWindow = null
   })

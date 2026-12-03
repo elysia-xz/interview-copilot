@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 
-import TitleBar from '../components/common/TitleBar.vue'
+import AppTitleBar from '../components/common/AppTitleBar.vue'
+import BackendStatusBar from '../components/common/BackendStatusBar.vue'
 
 /** 主窗口布局：自绘标题栏 + 左侧导航 + 内容区。 */
 const route = useRoute()
@@ -31,7 +32,8 @@ function go(path: string): void {
 
 <template>
   <div class="main-layout">
-    <TitleBar />
+    <AppTitleBar />
+    <BackendStatusBar />
     <div class="body">
       <nav class="sidebar">
         <button

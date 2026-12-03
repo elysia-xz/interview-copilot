@@ -3398,3 +3398,74 @@ E2E 新增 2 例：
 | R-131 | 设置页拖滑块会连续触发 IPC | 调用廉价；如需可加 50–100 ms 节流（已记 R-128） |
 | R-132 | 启动设置读取失败时悬浮窗用默认 0.92/置顶开 | 保守默认，用户可再改 |
 | R-133 | `applied` 为瞬时状态，设置页未展示 | 仅用于 E2E 与调试；用户视角以"悬浮窗是否已打开"判断 |
+---
+---
+
+# 批次 49：TASK-052（标题栏、启动画面、状态提示与图标定稿）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 49） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-052 |
+| 结论 | **通过**（前端 423 用例；E2E 26/26；verify 7/7） |
+
+## B49.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `components/common/AppTitleBar.vue` | 拖拽区 + 三按钮（最小化/最大化还原/关闭）、**最大化状态由主进程事件驱动**、双击标题栏切换最大化、产品名 + 「AI 辅助」常显 |
+| `components/common/BackendStatusBar.vue` | STARTING 提示；FAILED 显示原因 + 「重试」+「打开日志目录」；READY 完全隐藏 |
+| `main/windows/splash.html` | 本地启动画面，CSP **禁一切远程资源**（`default-src 'none'`，仅 `style-src 'unsafe-inline'`） |
+| `main/windows/splash-window.ts` | 420×220 无边框置顶、`ready-to-show` 后显示、`closeSplash` 幂等 |
+| `main/index.ts` | 启动顺序改为：显示 splash → 创建主窗口（`show:false`）→ 后端就绪/失败 → 关闭 splash → 显示主窗口 |
+| `main/windows/main-window.ts` | `maximize`/`unmaximize` 广播 `icp:event:window-maximized` |
+| `shared/ipc.ts` | 新增 `appOpenLogDir` 通道、`windowMaximizedEvent` 事件、`WindowMaximizedPayload` |
+| `resources/{icon.png,icon.ico,tray.png}` | 由 `scripts/generate-app-icons.mjs` **纯代码生成**（ICO 含 16/32/48/64/128/256 六种尺寸） |
+
+## B49.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **状态由事件驱动，不轮询** | 最大化按钮图标依赖 `window-maximized` 事件 + 挂载时一次性读取，避免"点了按钮但图标没变" |
+| **启动画面零远程依赖** | CSP `default-src 'none'`，连字体与图片都禁止；E2E 断言页面 URL 均为 `file://` 且无外部请求 |
+| **不出现空白窗口** | splash 在前、主窗口 `show:false`，后端就绪后才显示主窗口 |
+| **图标同源生成** | 图标/托盘/ICO 由同一脚本生成同一设计，保证安装包、窗口、托盘一致 |
+
+## B49.3 实测问题与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-104** | `ipc-contract.test.ts` 失败（通道数 16→17，事件 2→3） | 新增 `open-log-dir` 与 `window-maximized` 属契约变更 | 同步 `EVENT_CHANNELS` 与断言；注释标注任务来源 |
+| **D-105** | E2E 图标用例报 `require is not defined` | `app.evaluate` 运行在受限上下文，无 CommonJS `require` | 改为测试进程读文件、只把路径传给主进程 `nativeImage.createFromPath` |
+| **D-106** | 全量 E2E 时 `E2E-THEME-001` 偶发失败（重启后主题变 light） | 主题初始化等待设置加载只有 5 s，满载时后端更慢，超时后永久退回 system | 重试上限提升到 **30 s**（120×250 ms）；单跑与全量复跑均通过 |
+
+## B49.4 测试结果
+
+`npm run test:desktop` → **423 passed**（新增 12 例）。覆盖率 **81.56 / 72.71 / 70.62 / 82.47**。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| AppTitleBar | 7 | 常显产品名与「AI 辅助」、三按钮分别调用 IPC、挂载读取初始最大化、**事件驱动状态切换**、双击切换、卸载取消订阅、`icp-drag`/`icp-no-drag` 正确 |
+| BackendStatusBar | 5 | READY 不渲染、STARTING 无按钮、FAILED 显示原因与两个入口、打开日志目录调用 IPC、重试刷新状态 |
+
+E2E 新增 4 例（E2E-CHROME-001～004）：标题栏常显与三按钮可达、最大化状态事件同步（maximize→「还原」→unmaximize→「最大化」）、页面全部 `file://` 且无外部请求、图标文件存在且可加载（非空、≥16px）。
+
+**稳定性**：全量 E2E 连续两次运行分别 24→25 通过（首轮少 1 例为已知 skip 分支已移除）；修复 D-106 后 `verify -IncludeE2E` 26/26 通过。
+
+## B49.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 真人拖拽标题栏移动窗口 | Playwright 无法验证 `-webkit-app-region: drag` 的鼠标行为，需手工验收（TASK-063） |
+| 启动画面**视觉**效果 | 仅验证存在性、本地性与 CSP；动画观感属人工 |
+| 后端失败时状态条与原生对话框的联动 | 失败路径需真实制造后端启动失败（如占用端口），列入 TASK-063 手工验收 |
+| 安装包图标（electron-builder 使用 `icon.ico`） | 打包在 TASK-057 验证 |
+
+## B49.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-134 | 启动画面存在时间取决于后端启动速度（约 3–5 s） | 无进度百分比（后端未提供阶段事件），仅有动画与文案 |
+| R-135 | 状态条「重试」只刷新界面状态，实际重启由主进程负责 | 后端失败时主进程会弹原生对话框；渲染层重试为"重新读取状态"，不重复拉起进程 |
+| R-136 | 图标为几何占位设计（蓝底白条） | 无品牌设计稿；已保证与产品名一致、不伪装其他应用 |

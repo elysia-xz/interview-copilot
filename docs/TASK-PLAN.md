@@ -2342,7 +2342,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-WIN-003` — 标题栏事件与最大化状态映射、状态条状态机。
   - `E2E-WIN-001` — 标题栏按钮/拖拽/最大化（TASK-042 后自动化）。
   - `E2E-WIN-002` — 启动画面本地加载、无远程请求（Network 断言）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 49」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～051；下一步 TASK-052。
+> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～052；下一步 TASK-053。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2825,7 +2825,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-049 | 供应商与模型管理 UI（CRUD/测试/同步/Key 掩码） | TASK-017、TASK-018、TASK-023、TASK-037 | 2d | FR-009、FR-010 | DONE |
 | TASK-050 | 设置页完善与关于页（透明度/置顶/隐私/数据目录/日志/版本） | TASK-037、TASK-047、TASK-048 | 1.5d | FR-003、FR-013 | DONE |
 | TASK-051 | 悬浮窗透明度与置顶 IPC 落地 | TASK-043、TASK-011 | 0.5d | FR-013 | DONE |
-| TASK-052 | 主窗口自绘标题栏、启动画面与状态提示打磨 | TASK-009、TASK-011 | 1d | FR-002 | TODO |
+| TASK-052 | 主窗口自绘标题栏、启动画面与状态提示打磨 | TASK-009、TASK-011 | 1d | FR-002 | DONE |
 | TASK-053 | 流式渲染与交互体验优化（批量 flush/节流/回到底部） | TASK-030、TASK-031、TASK-035 | 1d | FR-012 | TODO |
 | TASK-054 | 前端资源与启动性能优化 | TASK-010、TASK-030、TASK-042 | 1d | FR-003 | TODO |
 | TASK-055 | 空态、引导态与离线可用性完善 | TASK-037、TASK-049、TASK-050 | 1d | FR-003 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 13 | Sprint 3（TASK-052 起） |
+| `TODO` | 12 | Sprint 3（TASK-053 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 51 | Sprint 0/1/2 + TASK-043～051 |
+| `DONE` | 52 | Sprint 0/1/2 + TASK-043～052 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

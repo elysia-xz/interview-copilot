@@ -59,8 +59,8 @@ export function createThemeController(): ThemeController {
   async function init(): Promise<void> {
     if (!settings.loaded) {
       // 启动早期后端/Preload 可能尚未就绪：**必须重试**，
-      // 否则持久化的主题会丢失（界面退回 system 且再也不刷新）。
-      for (let attempt = 0; attempt < 20 && !settings.loaded; attempt += 1) {
+      // 最多重试 30 s（整机繁忙时后端就绪会明显变慢，窗口太短会导致持久化主题丢失）。
+      for (let attempt = 0; attempt < 120 && !settings.loaded; attempt += 1) {
         try {
           await settings.load()
         } catch {

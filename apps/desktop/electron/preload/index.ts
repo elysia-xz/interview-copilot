@@ -14,6 +14,7 @@ import {
   type SetAlwaysOnTopPayload,
   type SetOpacityPayload,
   type SetNativeThemePayload,
+  type WindowMaximizedPayload,
   type ShortcutListResult,
   type ShortcutTriggeredPayload,
   type ShortcutUpdatePayload,
@@ -39,6 +40,7 @@ const api: IcpApi = {
     openExternal: (payload: OpenExternalPayload): Promise<OkResult> =>
       ipcRenderer.invoke(IPC.appOpenExternal, payload),
     openDataDir: (): Promise<OkResult> => ipcRenderer.invoke(IPC.appOpenDataDir),
+    openLogDir: (): Promise<OkResult> => ipcRenderer.invoke(IPC.appOpenLogDir),
   },
   backend: {
     getEndpoint: (): Promise<BackendEndpoint> =>
@@ -58,6 +60,8 @@ const api: IcpApi = {
       ipcRenderer.invoke(IPC.windowSetAlwaysOnTop, payload),
     setOpacity: (payload: SetOpacityPayload): Promise<OpacityResult> =>
       ipcRenderer.invoke(IPC.windowSetOpacity, payload),
+    onWindowMaximized: (listener: (payload: WindowMaximizedPayload) => void): (() => void) =>
+      subscribe<WindowMaximizedPayload>(IPC.windowMaximizedEvent, listener),
     setNativeTheme: (payload: SetNativeThemePayload): Promise<OkResult> =>
       ipcRenderer.invoke(IPC.windowSetNativeTheme, payload),
   },

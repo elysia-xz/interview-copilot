@@ -45,9 +45,9 @@ function extractSubscribedKeys(source: string): string[] {
 }
 
 describe('ipc channel contract', () => {
-  it('defines 16 invoke channels and 2 event channels', () => {
-    expect(INVOKE_CHANNELS).toHaveLength(16)
-    expect(EVENT_CHANNELS).toHaveLength(2)
+  it('defines 17 invoke channels and 3 event channels', () => {
+    expect(INVOKE_CHANNELS).toHaveLength(17)
+    expect(EVENT_CHANNELS).toHaveLength(3)
   })
 
   it('every invoke channel follows the icp:<domain>:<action> naming rule', () => {

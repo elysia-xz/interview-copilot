@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { IPC, NOT_IMPLEMENTED, type AppInfo, type OkResult } from '@interview-copilot/shared'
@@ -33,6 +34,14 @@ export function registerAppIpc(): void {
     return opened
       ? { ok: true }
       : { ok: false, code: 'INVALID_URL', message: '仅允许打开 http/https 链接' }
+  })
+
+  // TASK-052：打开日志目录（`<dataDir>/logs`），失败时回退到数据目录
+  ipcMain.handle(IPC.appOpenLogDir, async (): Promise<OkResult> => {
+    const { shell } = await import('electron')
+    const logDir = join(app.getPath('userData'), 'logs')
+    const error = await shell.openPath(existsSync(logDir) ? logDir : app.getPath('userData'))
+    return error ? { ok: false, code: 'OPEN_FAILED', message: error } : { ok: true }
   })
 
   ipcMain.handle(IPC.appOpenDataDir, async (event): Promise<OkResult> => {

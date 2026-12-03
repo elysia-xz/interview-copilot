@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      启动画面（TASK-052）。
+      CSP 明确只允许内联样式，**禁止任何远程资源**（脚本、字体、图片、连接）。
+      本文件完全本地，不发起网络请求。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Interview Copilot</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0f1115;
+        color: #e6e8ee;
+        font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+
+      .splash {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        height: 100%;
+      }
+
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .name {
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+      }
+
+      .badge {
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: #2b3a55;
+        color: #9fc0ff;
+      }
+
+      .status {
+        font-size: 12px;
+        color: #8b93a7;
+      }
+
+      .bar {
+        width: 160px;
+        height: 3px;
+        border-radius: 2px;
+        background: #232936;
+        overflow: hidden;
+      }
+
+      .bar::after {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 2px;
+        background: #3b82f6;
+        animation: slide 1.2s ease-in-out infinite;
+      }
+
+      @keyframes slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(300%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="splash">
+      <div class="brand">
+        <span class="name">Interview Copilot</span>
+        <span class="badge">AI 辅助</span>
+      </div>
+      <div class="bar"></div>
+      <div class="status">正在启动本地服务…</div>
+    </div>
+  </body>
+</html>

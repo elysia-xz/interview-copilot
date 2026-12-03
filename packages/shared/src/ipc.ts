@@ -9,6 +9,8 @@ export const IPC = {
   appGetInfo: 'icp:app:get-info',
   appOpenExternal: 'icp:app:open-external',
   appOpenDataDir: 'icp:app:open-data-dir',
+  // TASK-052：打开日志目录（后端启动失败时引导用户查看日志）
+  appOpenLogDir: 'icp:app:open-log-dir',
 
   backendGetEndpoint: 'icp:backend:get-endpoint',
   backendStatusEvent: 'icp:event:backend-status',
@@ -27,6 +29,8 @@ export const IPC = {
   shortcutList: 'icp:shortcut:list',
   shortcutUpdate: 'icp:shortcut:update',
   shortcutTriggeredEvent: 'icp:event:shortcut-triggered',
+  // TASK-052：窗口最大化状态变化（标题栏图标同步）
+  windowMaximizedEvent: 'icp:event:window-maximized',
 
   clipboardWriteText: 'icp:clipboard:write-text',
 } as const
@@ -36,6 +40,7 @@ export const INVOKE_CHANNELS = [
   IPC.appGetInfo,
   IPC.appOpenExternal,
   IPC.appOpenDataDir,
+  IPC.appOpenLogDir,
   IPC.backendGetEndpoint,
   IPC.windowMinimize,
   IPC.windowMaximize,
@@ -52,7 +57,11 @@ export const INVOKE_CHANNELS = [
 ] as const
 
 /** 主进程 → 渲染进程的事件通道。 */
-export const EVENT_CHANNELS = [IPC.backendStatusEvent, IPC.shortcutTriggeredEvent] as const
+export const EVENT_CHANNELS = [
+  IPC.backendStatusEvent,
+  IPC.shortcutTriggeredEvent,
+  IPC.windowMaximizedEvent,
+] as const
 
 export type BackendStatus = 'STARTING' | 'READY' | 'FAILED' | 'STOPPED'
 
@@ -84,6 +93,10 @@ export interface BackendStatusPayload {
 }
 
 export type ShortcutAction = 'toggle_floating' | 'quick_send'
+
+export interface WindowMaximizedPayload {
+  maximized: boolean
+}
 
 export interface ShortcutTriggeredPayload {
   action: ShortcutAction
@@ -160,6 +173,8 @@ export interface IcpApi {
     getInfo(): Promise<AppInfo>
     openExternal(payload: OpenExternalPayload): Promise<OkResult>
     openDataDir(): Promise<OkResult>
+    /** TASK-052：打开日志目录（<dataDir>/logs）。 */
+    openLogDir(): Promise<OkResult>
   }
   backend: {
     getEndpoint(): Promise<BackendEndpoint>
@@ -174,6 +189,8 @@ export interface IcpApi {
     openMain(): Promise<OkResult>
     setAlwaysOnTop(payload: SetAlwaysOnTopPayload): Promise<AlwaysOnTopResult>
     setOpacity(payload: SetOpacityPayload): Promise<OpacityResult>
+    /** TASK-052：订阅最大化状态变化（返回取消订阅函数）。 */
+    onWindowMaximized(listener: (payload: WindowMaximizedPayload) => void): () => void
     /** TASK-048：同步主进程原生主题（system/light/dark）。 */
     setNativeTheme(payload: SetNativeThemePayload): Promise<OkResult>
   }

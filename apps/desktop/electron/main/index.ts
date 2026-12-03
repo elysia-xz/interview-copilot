@@ -9,6 +9,7 @@ import { resolveJavaPaths } from './backend/java-process'
 import { destroyFloatingWindow } from './windows/floating-window'
 import { createTray, destroyTray, installTrayProbe } from './windows/tray'
 import { applyFloatingPreferences } from './windows/floating-window'
+import { closeSplash, showSplash } from './windows/splash-window'
 import { floatingPreferenceDefaults } from './windows/floating-prefs'
 import { applyNativeTheme } from './windows/native-theme'
 import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
@@ -63,12 +64,19 @@ if (!gotLock) {
     applyContentSecurityPolicy(session.defaultSession, isDev)
     registerIpcHandlers(backend)
     registerShortcutIpc()
-    createMainWindow()
-
+    // TASK-052：先显示本地启动画面，避免后端启动期间出现空白窗口
+    showSplash()
+    const mainWindow = createMainWindow()
     log.info(`javaBin=${paths.javaBin}`)
     log.info(`jarPath=${paths.jarPath}`)
 
     await backend.start()
+
+    // 后端就绪或失败后关闭启动画面并显示主窗口
+    closeSplash()
+    if (!mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      mainWindow.show()
+    }
 
     if (backend.getStatus() === 'FAILED') {
       const message = backend.getEndpoint().message ?? '本地服务启动失败'
