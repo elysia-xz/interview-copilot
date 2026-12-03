@@ -17,18 +17,20 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.interviewcopilot.provider.dto.ProviderCreateRequest;
 import com.interviewcopilot.provider.dto.ProviderResponse;
 import com.interviewcopilot.security.credential.CredentialService;
+import com.interviewcopilot.support.StubCredentialService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -36,19 +38,23 @@ import com.sun.net.httpserver.HttpServer;
  * IT-AI-003：{@code POST /providers/{id}/models/sync} 通过真实适配器接口完成 upsert。
  *
  * <p>覆盖：首次导入、重复同步（imported=0）、远端改名只更新展示名、上游失败整批回滚。
+ * 凭据用 Mock 提供（理由同 {@code ProviderProbeEndpointTest}：避免与孤儿清理跨类干扰，
+ * 凭据真实读写由 TASK-015/016 专项测试覆盖）。
  */
 @SpringBootTest(properties = {
         "app.ai.connect-timeout-ms=800",
         "app.ai.first-byte-timeout-ms=1200",
         "app.ai.idle-timeout-ms=1200",
-        "app.ai.total-timeout-ms=2000"
+        "app.ai.total-timeout-ms=2000",
+        "spring.main.allow-bean-definition-overriding=true"
 })
 @AutoConfigureMockMvc
-@Transactional
+@Import(StubCredentialService.Config.class)
 @EnabledOnOs(OS.WINDOWS)
 class ModelSyncAdapterTest {
 
     private static final String TOKEN = "test-local-token-0123456789abcdef";
+    private static final String API_KEY = "sk-sync-adapter-1234";
 
     private static HttpServer stub;
     private static String baseUrl;
@@ -66,7 +72,7 @@ class ModelSyncAdapterTest {
     private ModelService modelService;
 
     @Autowired
-    private CredentialService credentialService;
+    private StubCredentialService credentialService;
 
     private final List<ProviderResponse> created = new ArrayList<>();
 
@@ -84,6 +90,11 @@ class ModelSyncAdapterTest {
         if (stub != null) {
             stub.stop(0);
         }
+    }
+
+    @BeforeEach
+    void resetCredentials() {
+        credentialService.reset();
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
@@ -111,9 +122,9 @@ class ModelSyncAdapterTest {
         openaiStatus = 200;
         for (ProviderResponse provider : created) {
             try {
-                credentialService.delete(provider.code());
+                providerService.delete(provider.id());
             } catch (RuntimeException ignored) {
-                // 清理失败不影响结论
+                // 已删除或不存在
             }
         }
         created.clear();
@@ -123,7 +134,7 @@ class ModelSyncAdapterTest {
         String code = "sync-ad-" + UUID.randomUUID().toString().substring(0, 8);
         ProviderResponse provider = providerService.create(new ProviderCreateRequest(
                 code, "同步联动", "OPENAI_COMPATIBLE", baseUrl + "/sync",
-                "sk-sync-adapter-1234", null, true, 950));
+                API_KEY, null, true, 950));
         created.add(provider);
         return provider.id();
     }
@@ -211,6 +222,9 @@ class ModelSyncAdapterTest {
         String code = "sync-nokey-" + UUID.randomUUID().toString().substring(0, 6);
         ProviderResponse provider = providerService.create(new ProviderCreateRequest(
                 code, "无 Key", "OPENAI_COMPATIBLE", baseUrl + "/sync", null, null, true, 0));
+        created.add(provider);
+        // 模拟"凭据已被删除/未配置"
+        credentialService.block(code);
 
         mockMvc.perform(post("/providers/" + provider.id() + "/models/sync")
                         .header("X-ICP-Token", TOKEN))

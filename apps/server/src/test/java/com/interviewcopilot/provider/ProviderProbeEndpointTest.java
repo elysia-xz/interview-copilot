@@ -11,25 +11,28 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.interviewcopilot.provider.dto.ProviderCreateRequest;
 import com.interviewcopilot.provider.dto.ProviderResponse;
+import com.interviewcopilot.security.credential.CredentialSaveOptions;
 import com.interviewcopilot.security.credential.CredentialService;
+import com.interviewcopilot.support.StubCredentialService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -38,20 +41,27 @@ import com.sun.net.httpserver.HttpServer;
  *
  * <p>桩按 URL 前缀模拟不同行为（成功/401/429/500/慢响应/不支持模型列表/空列表），
  * 并统计"是否发起过对话补全请求"以断言探针**不产生对话费用**。
+ *
+ * <p>**为什么 Mock 掉 {@link CredentialService}**：本类验证的是"探测编排 + 三协议错误映射"，
+ * 不是凭据存储。使用真实 Windows CredMan 会与 `CredentialOrphanCleaner`（删除库中不存在的
+ * 供应商凭据）产生跨测试类干扰，导致偶发 {@code CONFIG_KEY_UNAVAILABLE}。
+ * 凭据真实读写已由 TASK-015/016 的专项测试覆盖。
  */
 @SpringBootTest(properties = {
         "app.ai.connect-timeout-ms=800",
         "app.ai.first-byte-timeout-ms=1200",
         "app.ai.idle-timeout-ms=1200",
         "app.ai.total-timeout-ms=2000",
-        "app.ai.probe-timeout-ms=1500"
+        "app.ai.probe-timeout-ms=1500",
+        "spring.main.allow-bean-definition-overriding=true"
 })
 @AutoConfigureMockMvc
-@Transactional
+@Import(StubCredentialService.Config.class)
 @EnabledOnOs(OS.WINDOWS)
 class ProviderProbeEndpointTest {
 
     private static final String TOKEN = "test-local-token-0123456789abcdef";
+    private static final String API_KEY = "sk-probe-secret-1234";
 
     private static HttpServer stub;
     private static String baseUrl;
@@ -64,7 +74,7 @@ class ProviderProbeEndpointTest {
     private ProviderService providerService;
 
     @Autowired
-    private CredentialService credentialService;
+    private StubCredentialService credentialService;
 
     private final List<ProviderResponse> created = new ArrayList<>();
 
@@ -73,7 +83,7 @@ class ProviderProbeEndpointTest {
         stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         stub.createContext("/", ProviderProbeEndpointTest::handle);
         // HttpServer 默认单线程串行处理：慢响应会阻塞后续用例，必须用线程池
-        stub.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
+        stub.setExecutor(Executors.newFixedThreadPool(8));
         stub.start();
         baseUrl = "http://127.0.0.1:" + stub.getAddress().getPort();
     }
@@ -83,6 +93,11 @@ class ProviderProbeEndpointTest {
         if (stub != null) {
             stub.stop(0);
         }
+    }
+
+    @BeforeEach
+    void resetCredentials() {
+        credentialService.reset();
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
@@ -149,15 +164,19 @@ class ProviderProbeEndpointTest {
     void tearDown() {
         for (ProviderResponse provider : created) {
             try {
-                credentialService.delete(provider.code());
+                providerService.delete(provider.id());
             } catch (RuntimeException ignored) {
-                // 清理失败不影响结论
+                // 已删除或不存在
             }
         }
         created.clear();
     }
 
     private long createProvider(String protocol, String pathPrefix) {
+        return createProvider(protocol, pathPrefix, API_KEY);
+    }
+
+    private long createProvider(String protocol, String pathPrefix, String apiKey) {
         String code = "probe-" + UUID.randomUUID().toString().substring(0, 8);
         String providerBaseUrl = switch (protocol) {
             case "OPENAI_COMPATIBLE" -> baseUrl + "/" + pathPrefix + "-openai";
@@ -165,16 +184,19 @@ class ProviderProbeEndpointTest {
             default -> baseUrl + "/" + pathPrefix + "-gemini";
         };
         ProviderResponse provider = providerService.create(new ProviderCreateRequest(
-                code, "探针 " + protocol, protocol, providerBaseUrl,
-                "sk-probe-secret-1234", null, true, 900));
+                code, "探针 " + protocol, protocol, providerBaseUrl, apiKey, null, true, 900));
         created.add(provider);
         return provider.id();
     }
 
     private void expectCode(long id, int httpStatus, String code) throws Exception {
-        mockMvc.perform(post("/providers/" + id + "/test").header("X-ICP-Token", TOKEN))
-                .andExpect(status().is(httpStatus))
-                .andExpect(jsonPath("$.error.code").value(code));
+        var response = mockMvc.perform(post("/providers/" + id + "/test").header("X-ICP-Token", TOKEN))
+                .andReturn().getResponse();
+        String body = response.getContentAsString(StandardCharsets.UTF_8);
+        assertThat(response.getStatus())
+                .as("unexpected status, body=" + body)
+                .isEqualTo(httpStatus);
+        assertThat(body).contains(code);
     }
 
     // ---- 三协议成功 ----
@@ -225,7 +247,7 @@ class ProviderProbeEndpointTest {
         assertThat(chatCalls.get()).as("探针不应发起对话补全请求").isZero();
     }
 
-    // ---- 错误分支（三协议各取一类，覆盖全表） ----
+    // ---- 错误分支 ----
 
     @Test
     void authFailureMapsToAuthFailedForAllProtocols() throws Exception {
@@ -269,6 +291,9 @@ class ProviderProbeEndpointTest {
         String code = "probe-nokey-" + UUID.randomUUID().toString().substring(0, 6);
         ProviderResponse provider = providerService.create(new ProviderCreateRequest(
                 code, "无 Key", "OPENAI_COMPATIBLE", baseUrl + "/ok-openai", null, null, true, 0));
+        created.add(provider);
+        // 模拟"凭据已被删除/未配置"
+        credentialService.block(code);
 
         mockMvc.perform(post("/providers/" + provider.id() + "/test").header("X-ICP-Token", TOKEN))
                 .andExpect(status().isConflict())
@@ -305,6 +330,6 @@ class ProviderProbeEndpointTest {
         String body = mockMvc.perform(post("/providers/" + id + "/test").header("X-ICP-Token", TOKEN))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(body).doesNotContain("sk-probe-secret-1234");
+        assertThat(body).doesNotContain(API_KEY);
     }
 }

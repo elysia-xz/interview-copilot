@@ -26,6 +26,21 @@ public interface ChatMessageMapper {
     @Select("SELECT COUNT(*) FROM chat_message WHERE session_id = #{sessionId}")
     int countBySessionId(@Param("sessionId") long sessionId);
 
+    /**
+     * 取会话最近 N 条 {@code COMPLETED} 消息（按 seq 升序返回，供上下文装配）。
+     *
+     * <p>用子查询取"最后 N 条"再升序，避免 SQLite 不支持窗口函数的场景。
+     */
+    @Select("""
+            SELECT * FROM (
+                SELECT * FROM chat_message
+                 WHERE session_id = #{sessionId} AND status = 'COMPLETED'
+                 ORDER BY seq DESC
+                 LIMIT #{limit}
+            ) ORDER BY seq ASC
+            """)
+    List<ChatMessage> listRecentCompleted(@Param("sessionId") long sessionId, @Param("limit") int limit);
+
     @Insert("""
             INSERT INTO chat_message
                 (session_id, seq, role, content, reasoning_content, status,

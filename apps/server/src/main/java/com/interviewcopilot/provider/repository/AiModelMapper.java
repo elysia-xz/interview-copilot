@@ -35,6 +35,12 @@ public interface AiModelMapper {
     AiModel findByProviderAndKey(
             @Param("providerId") long providerId, @Param("modelKey") String modelKey);
 
+    /**
+     * 按 model_key 取第一个匹配模型（用于上下文预算估算；V0.1 模型 key 通常唯一）。
+     */
+    @Select("SELECT * FROM ai_model WHERE model_key = #{modelKey} ORDER BY id LIMIT 1")
+    AiModel findFirstByModelKey(@Param("modelKey") String modelKey);
+
     /** 新增（XML，回填主键）。 */
     int insert(AiModel model);
 

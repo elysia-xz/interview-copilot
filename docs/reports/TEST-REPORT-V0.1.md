@@ -1619,3 +1619,69 @@ POST /api/v1/providers/1/test（无令牌） → 401
 | R-46 | 探针超时用"有界 Future + interrupt"，若适配器不响应中断，后台线程可能短暂存活 | 线程为 daemon，`shutdownNow` 后随请求结束回收；对话路径不受影响 |
 | R-47 | 删除 `UnavailableModelDiscovery` 后，若未来某协议未实现适配器，同步会抛 `AI_PROVIDER_BAD_RESPONSE` | 当前三协议均已实现；新增协议时必须同时提供适配器（已在 `AiAdapterFactory` 注释说明） |
 | R-48 | TASK-020 卡片已按实测修正（去掉对话降级） | 已同步文档，避免后续实现回退到旧行为 |
+---
+---
+
+# 批次 21：TASK-024（提示词模板、上下文装配与 Token 估算）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 21） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-024 |
+| 结论 | **通过**（322 后端用例全绿，连跑 3 次稳定；运行时抽检 /prompts） |
+
+## B21.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `GET /api/v1/prompts` | 返回 3 条内置模板（`QA_DEFAULT`/`MOCK_INTERVIEWER`/`WRITTEN_TEST_TUTOR`），字段对齐 API.md §5.5；`variables` 由 TEXT 解析为数组，脏数据降级为空数组并 WARN |
+| `PromptService` | 只读服务（V0.1 不提供模板增删改）；`findByCode` / `defaultTemplate` |
+| `PromptAssembler` | ① 模板优先级：会话覆盖 > promptCode > 默认；② 变量替换 `{{question}}/{{context}}/{{scene}}`，未知变量**保留原文**并 WARN；③ 上下文：最近 N 条（`chat.contextMessageLimit`，默认 20）+ 当前问题；④ 预算 `context_window*3` 字符，超预算从最旧丢弃并记录 `TRUNCATED`（不含内容） |
+| `AssembledPrompt` | 装配结果（systemPrompt / messages / question / estimatedTokens / truncated / droppedMessages / templateCode），供 TASK-027 使用 |
+| `ChatMessageMapper#listRecentCompleted` | 取会话最近 N 条 `COMPLETED` 消息（子查询取尾部再升序），供 TASK-026/027 调用 |
+
+## B21.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-42** | 全量测试偶发 `ProviderProbeEndpointTest` 期望 502 实得 409 | 端点测试用真实 CredMan，而 `CredentialOrphanCleaner` 会删除"数据库中不存在的供应商"的凭据；`@Transactional` 测试的供应商行从未提交，被当作孤儿清理 | 端点测试改为**内存版 `StubCredentialService`**（同名 Bean 覆盖 + `@Primary`），凭据读写专项测试仍覆盖真实 CredMan |
+| **D-43** | 覆盖 Bean 后启动自检 NPE（`CredentialBackendState` 为 null） | `@MockBean` 使 `state()` 返回 null，而 `CredentialStartupCheck` 在 `@BeforeEach` 之前执行 | 改为实现接口的内存桩（继承接口默认 `state()`），不再用 Mockito 打桩 |
+| **D-44** | 两个 `@Primary` Bean 冲突 | 生产 `FallbackCredentialService` 已是 `@Primary`，新增桩再加 `@Primary` 冲突 | 用**同名 Bean 覆盖**（`spring.main.allow-bean-definition-overriding=true`）+ 桩保留 `@Primary` |
+| **D-45** | 截断用例误判（预算算不出足够差额） | 测试用 `context_window=10`（36 字符）小于模板自身长度 | 调整为 30（116 字符），并补充"历史清空仍超预算"的 best-effort WARN，避免静默 |
+
+## B21.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 322, Failures: 0, Errors: 0, Skipped: 0**（新增 19 例；连续 3 次运行结果一致）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `PromptAssemblerTest`（UT-PROMPT-001/002/003） | 14 | 会话覆盖优先、promptCode 模板、code 不存在回退默认、三变量替换、**未知变量保留**、空历史占位、最近 N 条升序、`contextMessageLimit` 变更生效、空内容跳过、**超预算丢最旧**、未知 context_window 用保守默认、未超预算不截断、**估算 token = ceil(chars/4)** 一致性、`withQuestion` 追加语义 |
+| `PromptEndpointTest`（IT-PROMPT-001） | 5 | 3 条内置模板与 scene、`variables` 为数组、content 含 `{{question}}/{{context}}`、`createdAt` 与 traceId、无令牌 401 |
+
+门禁：`npm run verify` → 5/5 PASS（lint / 后端 322 / 前端 47 / jar / 前端构建）。
+
+## B21.4 运行时抽检（真实 jar）
+
+```text
+GET /api/v1/prompts → 3 条
+  QA_DEFAULT          scene=QA             builtin=true vars=question,context,scene chars=749
+  MOCK_INTERVIEWER    scene=MOCK_INTERVIEW builtin=true vars=question,context,scene chars=715
+  WRITTEN_TEST_TUTOR  scene=WRITTEN_TEST   builtin=true vars=question,context,scene chars=710
+```
+
+## B21.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 自定义模板增删改 | 不在 V0.1 范围（只读） |
+| 装配结果写入 SSE/DB | TASK-027 |
+| 真实 tokenizer 精度对比 | V0.1 明确用 `ceil(chars/4)` 估算并标记 `usage_estimated` |
+
+## B21.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-49 | 预算查询按 `model_key` 全局取第一条（拿不到 providerId） | V0.1 模型 key 通常唯一；若未来重名，预算只影响截断宽松度，不影响正确性 |
+| R-50 | 历史已清空但模板+问题仍超预算时只能 best-effort | 已记录 WARN 提示调大 `context_window` 或精简模板 |
+| R-51 | 端点测试改用内存凭据桩 | 真实 CredMan 读写仍由 TASK-015/016 专项测试覆盖，未降低存储层覆盖率 |
