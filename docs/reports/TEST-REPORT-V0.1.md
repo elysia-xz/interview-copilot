@@ -3339,3 +3339,62 @@ E2E 新增 3 例：
 | R-128 | 滑块拖动会频繁触发 IPC（每个 step 一次） | 主进程 `setOpacity` 为廉价调用；如后续卡顿可加 50 ms 节流 |
 | R-129 | 日志目录无直接打开入口 | 记入 TASK-063 手工验收与后续版本（需 ADR） |
 | R-130 | 关于页许可信息为概述 | TASK-057 打包时生成真实 `licenses.txt` 并在 TASK-063 核对 |
+---
+---
+
+# 批次 48：TASK-051（悬浮窗透明度与置顶 IPC 落地）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 48） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-051 |
+| 结论 | **通过**（前端 411 用例；E2E 22/22；verify 7/7） |
+
+## B48.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `main/windows/floating-prefs.ts` | 纯函数：`clampOpacity`（0.6–1.0，NaN→默认，±∞→边界）、`floatingPreferenceDefaults`（设置字符串→偏好） |
+| `main/windows/floating-window.ts` | 新增 `applyFloatingPreferences()`：窗口未创建时**只记录**、已创建时**立即套用**；`setFloatingOpacity` 改用统一 clamp |
+| `main/ipc/window.ts` | `set-opacity` / `set-always-on-top` 返回 `{ok, opacity|enabled, applied, target:'floating'}`，未创建窗口时 `applied:false` 而非抛错 |
+| `main/index.ts` | 启动时**只读一次** `GET /settings`，统一应用到托盘、原生主题、悬浮窗偏好（原先 3 次重复请求） |
+| `shared/ipc.ts` | 无需新增通道（复用既有 `set-opacity`/`set-always-on-top`） |
+
+## B48.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **启动恢复与运行时修改共用一条路径** | `applyFloatingPreferences` 既用于启动，也用于"窗口未创建时先记住偏好"，避免两套逻辑分别 clamp |
+| **未创建窗口不报错** | 返回 `applied:false` —— 设置页在主窗口调 IPC 时悬浮窗可能从未打开，此时**不应失败**，只记录待应用 |
+| **作用域显式** | 返回 `target:'floating'`，E2E 同时断言主窗口 `isAlwaysOnTop()===false` 未被波及 |
+| **启动请求合并** | 托盘/主题/悬浮窗偏好合并为一次 `/settings` 读取，减少启动期网络往返 |
+
+## B48.3 测试结果
+
+`npm run test:desktop` → **411 passed**（新增 8 例）。覆盖率 **80.56 / 70.91 / 68.58 / 81.52**。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 透明度 clamp | 4 | 区间内、低于下限→0.6、高于上限→1.0、`NaN`→0.92 / `Infinity`→1 |
+| 设置解析 | 4 | 缺省默认(0.92/置顶开)、合法值、非法值回退、越界 clamp |
+
+E2E 新增 2 例：
+- **E2E-FLOAT-003**：未创建时 `applied:false` 且不抛错 → 创建后 `opacity 0.8` 真实生效（主进程 `getOpacity()` 校验）→ `0.5→0.6`、`1.5→1.0` clamp → 置顶开/关只影响悬浮窗（主窗口 `isAlwaysOnTop()` 恒为 `false`）；
+- **E2E-FLOAT-004**：通过 `PUT /settings` 写入 `0.7/true` → 重启 → 悬浮窗恢复 `opacity 0.7` 且置顶为真。
+
+## B48.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 真人对透明度/置顶的**视觉**确认 | 只能断言 `getOpacity()/isAlwaysOnTop()` 数值；观感属手工验收（TASK-063） |
+| 置顶层级与第三方全屏应用的冲突 | OS 行为，需人工验证 |
+| 多显示器 DPI 下 opacity 表现 | 单屏环境 |
+
+## B48.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-131 | 设置页拖滑块会连续触发 IPC | 调用廉价；如需可加 50–100 ms 节流（已记 R-128） |
+| R-132 | 启动设置读取失败时悬浮窗用默认 0.92/置顶开 | 保守默认，用户可再改 |
+| R-133 | `applied` 为瞬时状态，设置页未展示 | 仅用于 E2E 与调试；用户视角以"悬浮窗是否已打开"判断 |

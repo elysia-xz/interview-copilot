@@ -3,6 +3,7 @@ import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { IPC } from '@interview-copilot/shared'
 
 import {
+  floatingWindowExists,
   setFloatingAlwaysOnTop,
   setFloatingOpacity,
   toggleFloatingWindow,
@@ -67,7 +68,8 @@ export function registerWindowIpc(): void {
       return { ok: false, code: 'INVALID_ARGUMENT' }
     }
     setFloatingAlwaysOnTop(enabled)
-    return { ok: true, enabled }
+    // `applied` 表明是否已作用到真实窗口（未创建时为 false，仅记录偏好）
+    return { ok: true, enabled, applied: floatingWindowExists(), target: 'floating' }
   })
 
   // TASK-048：主题同步（只影响原生控件与滚动条，不改变页面内容）
@@ -86,6 +88,12 @@ export function registerWindowIpc(): void {
       return { ok: false, code: 'INVALID_ARGUMENT' }
     }
     const applied = setFloatingOpacity(opacity)
-    return { ok: true, opacity: applied }
+    // 只作用于悬浮窗；主窗口外观不受影响（`target` 明确作用域）
+    return {
+      ok: true,
+      opacity: applied,
+      applied: floatingWindowExists(),
+      target: 'floating',
+    }
   })
 }

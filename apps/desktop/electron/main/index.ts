@@ -8,7 +8,9 @@ import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
 import { destroyFloatingWindow } from './windows/floating-window'
 import { createTray, destroyTray, installTrayProbe } from './windows/tray'
-import { applyNativeThemeFromSettings } from './windows/native-theme'
+import { applyFloatingPreferences } from './windows/floating-window'
+import { floatingPreferenceDefaults } from './windows/floating-prefs'
+import { applyNativeTheme } from './windows/native-theme'
 import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
 import { registerIpcHandlers } from './ipc'
 import { registerShortcutIpc } from './ipc/shortcut'
@@ -90,8 +92,8 @@ if (!gotLock) {
     } else {
       log.info(`backend ready on port ${backend.getEndpoint().apiBase}`)
       // 托盘依赖后端设置（tray.enabled），放在 READY 之后创建（TASK-047）
-      void applyNativeThemeFromSettings(backend)
-      void createTrayFromSettings(backend)
+      // 已合并到 applyStartupSettings（TASK-051）
+      void applyStartupSettings(backend)
       installTrayProbe()
       // 快捷键需要 app ready 且设置已可从后端读取；失败不阻塞启动（TASK-045）
       void registerShortcutsFromSettings(backend)
@@ -153,24 +155,38 @@ async function registerShortcutsFromSettings(backend: BackendManager): Promise<v
 }
 
 /**
- * 按设置创建托盘（TASK-047）。
+ * 读取一次设置并应用到托盘、原生主题与悬浮窗偏好（TASK-051 合并请求）。
  *
- * `tray.enabled=false` 时不创建；读取失败按"启用"处理（用户不该因读不到设置而失去入口）。
+ * 之前托盘/主题各自 `GET /settings`，启动时会有 2–3 次重复请求；
+ * 合并后只读一次，任何一项失败都不阻塞启动。
  */
-async function createTrayFromSettings(backend: BackendManager): Promise<void> {
-  let enabled: string | null = null
+async function applyStartupSettings(backend: BackendManager): Promise<void> {
+  let settings: Record<string, string> = {}
   try {
     const endpoint = backend.getEndpoint()
-    const response = await fetch(`${endpoint.apiBase}/settings`, {
-      headers: { 'X-ICP-Token': endpoint.token },
-    })
-    if (response.ok) {
-      const envelope = (await response.json()) as { data?: Record<string, string> }
-      enabled = envelope.data?.['tray.enabled'] ?? null
+    if (endpoint.apiBase) {
+      const response = await fetch(`${endpoint.apiBase}/settings`, {
+        headers: { 'X-ICP-Token': endpoint.token },
+      })
+      if (response.ok) {
+        const envelope = (await response.json()) as { data?: Record<string, string> }
+        settings = envelope.data ?? {}
+      }
     }
   } catch (error) {
-    log.warn(`tray settings unavailable: ${(error as Error).message}`)
+    log.warn(`settings unavailable at startup: ${(error as Error).message}`)
   }
-  const created = createTray(enabled)
-  log.info(`tray created=${created}`)
+
+  // 托盘（TASK-047）
+  const trayCreated = createTray(settings['tray.enabled'] ?? null)
+  log.info(`tray created=${trayCreated}`)
+
+  // 原生主题（TASK-048）
+  const themeSource = applyNativeTheme(settings['app.theme'])
+  log.info(`nativeTheme.themeSource=${themeSource}`)
+
+  // 悬浮窗偏好（TASK-051）：窗口尚未创建时只记录，首次显示即生效
+  // 悬浮窗偏好（TASK-051）：窗口尚未创建时只记录，首次显示即生效
+  const prefs = applyFloatingPreferences(floatingPreferenceDefaults(settings))
+  log.info(`floating prefs: opacity=${prefs.opacity} alwaysOnTop=${prefs.alwaysOnTop}`)
 }

@@ -14,6 +14,8 @@ import { join } from 'node:path'
 
 import {
   FLOATING_OPACITY_DEFAULT,
+  FLOATING_OPACITY_MAX,
+  FLOATING_OPACITY_MIN,
   FLOATING_WINDOW_MAX_HEIGHT,
   FLOATING_WINDOW_MAX_WIDTH,
   FLOATING_WINDOW_MIN_HEIGHT,
@@ -21,6 +23,7 @@ import {
 } from '@interview-copilot/shared'
 
 import { loadFloatingBounds, saveFloatingBounds } from '../store/window-state'
+import { clampOpacity } from './floating-prefs'
 import { defaultFloatingBounds, nextToggleAction, sanitizeFloating } from './floating-geometry'
 
 let floatingWindow: BrowserWindow | null = null
@@ -192,7 +195,7 @@ export function setFloatingAlwaysOnTop(value: boolean): void {
 
 /** 设置不透明度（0.6–1.0，越界夹取）。 */
 export function setFloatingOpacity(value: number): number {
-  const clamped = Math.min(1, Math.max(0.6, Number.isFinite(value) ? value : FLOATING_OPACITY_DEFAULT))
+  const clamped = clampOpacity(Number.isFinite(value) ? value : FLOATING_OPACITY_DEFAULT)
   opacity = clamped
   if (floatingWindowExists()) {
     floatingWindow!.setOpacity(clamped)
@@ -230,4 +233,36 @@ export function floatingWindowState(): {
   }
 }
 
+/** 悬浮窗偏好（来自设置项 `ui.floating.*`）。 */
+export interface FloatingPreferences {
+  opacity: number
+  alwaysOnTop: boolean
+}
 
+/**
+ * 应用悬浮窗偏好（TASK-051）。
+ *
+ * 窗口**未创建**时只记录到模块状态，等 `createFloatingWindow()` 时套用——
+ * 这样"启动时按设置恢复"与"运行中修改"共用同一路径。
+ */
+export function applyFloatingPreferences(prefs: Partial<FloatingPreferences>): {
+  opacity: number
+  alwaysOnTop: boolean
+  applied: boolean
+} {
+  if (typeof prefs.alwaysOnTop === 'boolean') {
+    alwaysOnTop = prefs.alwaysOnTop
+  }
+  if (typeof prefs.opacity === 'number') {
+    opacity = Math.min(
+      FLOATING_OPACITY_MAX,
+      Math.max(FLOATING_OPACITY_MIN, Number.isFinite(prefs.opacity) ? prefs.opacity : FLOATING_OPACITY_DEFAULT),
+    )
+  }
+  const exists = floatingWindowExists()
+  if (exists) {
+    floatingWindow!.setOpacity(opacity)
+    floatingWindow!.setAlwaysOnTop(alwaysOnTop, alwaysOnTop ? 'floating' : 'normal')
+  }
+  return { opacity, alwaysOnTop, applied: exists }
+}
