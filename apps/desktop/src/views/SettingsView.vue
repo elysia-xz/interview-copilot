@@ -26,10 +26,7 @@ const contextLimit = computed({
   set: (value: number) => settings.set('chat.contextMessageLimit', String(value)),
 })
 
-const opacity = computed({
-  get: () => settings.getNumber('ui.floating.opacity'),
-  set: (value: number) => settings.set('ui.floating.opacity', String(value)),
-})
+
 
 /** 主题切换：立即生效并持久化；失败回滚并提示（TASK-048）。 */
 async function onThemeChange(value: string | number | boolean | undefined): Promise<void> {
@@ -37,6 +34,18 @@ async function onThemeChange(value: string | number | boolean | undefined): Prom
   const ok = await theme.setTheme(next)
   if (!ok) {
     ElMessage.error('主题保存失败，已恢复为原主题')
+  }
+}
+
+/** 打开数据目录（`icp:app:open-data-dir`）。 */
+async function openDataDir(): Promise<void> {
+  try {
+    const result = await window.icp?.app?.openDataDir?.()
+    if (result && result.ok === false) {
+      ElMessage.error(result.message ?? '打开数据目录失败')
+    }
+  } catch {
+    ElMessage.error('打开数据目录失败')
   }
 }
 
@@ -149,44 +158,16 @@ function onRetry(): void {
         </div>
       </section>
 
-      <!-- 隐私 -->
+      <!-- 托盘与隐私 -->
       <section class="settings-group">
-        <h3>隐私</h3>
-        <div class="settings-row settings-row--stack">
-          <label class="settings-row__label">在日志中记录提示词内容</label>
-          <el-switch
-            :model-value="settings.getBoolean('privacy.logPromptContent')"
-            @update:model-value="(value: string | number | boolean | undefined) => settings.set('privacy.logPromptContent', String(value))"
-          />
-          <p class="settings-row__warning">
-            默认关闭。开启后，日志文件可能包含你的提问与上下文内容，**可能泄露面试题目或个人信息**；
-            仅在排查问题时临时开启，排查后请关闭。回答内容与 API Key 始终不会写入日志。
-          </p>
-        </div>
+        <h3>托盘与隐私</h3>
+        <TraySettings />
       </section>
 
       <!-- 悬浮窗 -->
       <section class="settings-group">
         <h3>悬浮窗</h3>
-        <div class="settings-row">
-          <label class="settings-row__label">不透明度</label>
-          <el-slider
-            v-model="opacity"
-            :min="SETTING_LIMITS.opacityMin"
-            :max="SETTING_LIMITS.opacityMax"
-            :step="0.02"
-            class="settings-row__slider"
-          />
-          <span class="settings-row__hint">{{ opacity.toFixed(2) }}</span>
-        </div>
-        <div class="settings-row">
-          <label class="settings-row__label">窗口置顶</label>
-          <el-switch
-            :model-value="settings.getBoolean('ui.floating.alwaysOnTop')"
-            @update:model-value="(value: string | number | boolean | undefined) => settings.set('ui.floating.alwaysOnTop', String(value))"
-          />
-          <span class="settings-row__hint">悬浮窗窗口能力在 Sprint 3 接入</span>
-        </div>
+        <FloatingSettings />
       </section>
 
       <!-- 快捷键 -->
@@ -207,8 +188,18 @@ function onRetry(): void {
           <span class="settings-row__value settings-row__value--path">
             {{ appInfo?.dataDir ?? '（主进程信息不可用）' }}
           </span>
+          <el-button size="small" @click="openDataDir">打开</el-button>
         </div>
-        <p class="settings-row__hint">打开目录与日志入口在 TASK-050 接入</p>
+        <div class="settings-row">
+          <label class="settings-row__label">日志目录</label>
+          <span class="settings-row__value settings-row__value--path">
+            {{ appInfo?.logDir ?? (appInfo?.dataDir ? `${appInfo.dataDir}\\logs` : '（不可用）') }}
+          </span>
+          <span class="settings-row__hint">包含 main.log / server.log</span>
+        </div>
+        <p class="settings-row__hint">
+          日志目录的「一键打开」需要新增 IPC 通道（须先登记 ADR），V0.1 仅展示路径，可通过上方数据目录进入。
+        </p>
       </section>
     </template>
   </section>

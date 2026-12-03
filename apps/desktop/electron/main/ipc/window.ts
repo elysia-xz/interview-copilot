@@ -59,12 +59,15 @@ export function registerWindowIpc(): void {
     return { ok: true, visible }
   })
 
-  ipcMain.handle(IPC.windowSetAlwaysOnTop, (_event, payload: { value?: boolean }) => {
-    if (typeof payload?.value !== 'boolean') {
+  // 载荷字段以 shared 的 SetAlwaysOnTopPayload { enabled } / SetOpacityPayload { opacity } 为准。
+  // （TASK-043 曾按 {value} 实现，因当时无人调用而未暴露；TASK-050 接入设置页时发现并修正。）
+  ipcMain.handle(IPC.windowSetAlwaysOnTop, (_event, payload: { enabled?: boolean; value?: boolean }) => {
+    const enabled = payload?.enabled ?? payload?.value
+    if (typeof enabled !== 'boolean') {
       return { ok: false, code: 'INVALID_ARGUMENT' }
     }
-    setFloatingAlwaysOnTop(payload.value)
-    return { ok: true }
+    setFloatingAlwaysOnTop(enabled)
+    return { ok: true, enabled }
   })
 
   // TASK-048：主题同步（只影响原生控件与滚动条，不改变页面内容）
@@ -77,11 +80,12 @@ export function registerWindowIpc(): void {
     return { ok: true }
   })
 
-  ipcMain.handle(IPC.windowSetOpacity, (_event, payload: { value?: number }) => {
-    if (typeof payload?.value !== 'number') {
+  ipcMain.handle(IPC.windowSetOpacity, (_event, payload: { opacity?: number; value?: number }) => {
+    const opacity = payload?.opacity ?? payload?.value
+    if (typeof opacity !== 'number') {
       return { ok: false, code: 'INVALID_ARGUMENT' }
     }
-    const applied = setFloatingOpacity(payload.value)
+    const applied = setFloatingOpacity(opacity)
     return { ok: true, opacity: applied }
   })
 }

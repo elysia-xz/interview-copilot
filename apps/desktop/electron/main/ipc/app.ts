@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { join } from 'node:path'
 
 import { IPC, NOT_IMPLEMENTED, type AppInfo, type OkResult } from '@interview-copilot/shared'
 
@@ -7,10 +8,18 @@ import { openExternalSafely } from '../security/navigation'
 /** `icp:app:*` 通道（TASK-009）。 */
 export function registerAppIpc(): void {
   ipcMain.handle(IPC.appGetInfo, (): AppInfo => {
+    const dataDir = app.getPath('userData')
     return {
       version: app.getVersion(),
       platform: 'win32',
-      dataDir: app.getPath('userData'),
+      dataDir,
+      // 日志目录与运行时版本用于「设置 / 关于」页展示（TASK-050）
+      logDir: join(dataDir, 'logs'),
+      versions: {
+        electron: process.versions.electron ?? 'unknown',
+        chrome: process.versions.chrome ?? 'unknown',
+        node: process.versions.node ?? 'unknown',
+      },
       isDev: !app.isPackaged,
     }
   })

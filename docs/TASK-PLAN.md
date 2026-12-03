@@ -2277,7 +2277,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-SET-004` — 透明度/置顶/托盘开关的边界与持久化、关于页信息组装。
   - `E2E-SET-002` — 设置项保存→悬浮窗行为变化→重启保持（TASK-042 后自动化）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 47」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～049；下一步 TASK-050。
+> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～050；下一步 TASK-051。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2823,7 +2823,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-047 | 系统托盘（菜单/显示主窗口/显示悬浮窗/退出） | TASK-011、TASK-043 | 0.5d | FR-002 | DONE |
 | TASK-048 | 主题切换（system/light/dark 与 tokens 持久化） | TASK-010、TASK-037 | 1d | FR-003 | DONE |
 | TASK-049 | 供应商与模型管理 UI（CRUD/测试/同步/Key 掩码） | TASK-017、TASK-018、TASK-023、TASK-037 | 2d | FR-009、FR-010 | DONE |
-| TASK-050 | 设置页完善与关于页（透明度/置顶/隐私/数据目录/日志/版本） | TASK-037、TASK-047、TASK-048 | 1.5d | FR-003、FR-013 | TODO |
+| TASK-050 | 设置页完善与关于页（透明度/置顶/隐私/数据目录/日志/版本） | TASK-037、TASK-047、TASK-048 | 1.5d | FR-003、FR-013 | DONE |
 | TASK-051 | 悬浮窗透明度与置顶 IPC 落地 | TASK-043、TASK-011 | 0.5d | FR-013 | TODO |
 | TASK-052 | 主窗口自绘标题栏、启动画面与状态提示打磨 | TASK-009、TASK-011 | 1d | FR-002 | TODO |
 | TASK-053 | 流式渲染与交互体验优化（批量 flush/节流/回到底部） | TASK-030、TASK-031、TASK-035 | 1d | FR-012 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 15 | Sprint 3（TASK-050 起） |
+| `TODO` | 14 | Sprint 3（TASK-051 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 49 | Sprint 0/1/2 + TASK-043～049 |
+| `DONE` | 50 | Sprint 0/1/2 + TASK-043～050 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

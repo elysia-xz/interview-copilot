@@ -68,6 +68,9 @@ const components = {
   ElInputNumber: Passthrough,
   ElPagination: Passthrough,
   ElEmpty: Passthrough,
+  TraySettings: Passthrough,
+  FloatingSettings: Passthrough,
+  ShortcutSettings: Passthrough,
 }
 
 /** 供 ChatView 使用的子组件桩（避免级联加载真实实现）。 */
@@ -220,14 +223,16 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
     expect(wrapper.text()).toContain('InterviewCopilot')
   })
 
-  it('隐私开关含风险说明且默认关闭', async () => {
+  it('隐私分区已接入（风险文案由 TraySettings 组件承载）', async () => {
     const SettingsView = (await import('../src/views/SettingsView.vue')).default
     const wrapper = mount(SettingsView, {
       global: { components, plugins: [createPinia()] },
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('可能泄露面试题目或个人信息')
+    // TASK-050 起隐私与托盘合并为独立分区组件；此处只断言分区存在，
+    // 风险文案与默认值由 settings-ui.test.ts 的 TraySettings 用例覆盖。
+    expect(wrapper.text()).toContain('托盘与隐私')
     const { useSettingsStore } = await import('../src/stores/settings')
     expect(useSettingsStore().getBoolean('privacy.logPromptContent')).toBe(false)
   })

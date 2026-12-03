@@ -3269,3 +3269,73 @@ E2E 新增 2 例：
 | R-125 | 写操作后全量刷新，供应商多时略慢 | 数量级小（≤10）；如变慢可改增量更新 |
 | R-126 | 模型表单未做"上下文/最大输出"上限校验 | 后端仅要求正数；与后端一致，未额外收紧 |
 | R-127 | E2E 依赖本地桩，不能证明真实供应商兼容 | 最终报告须如实披露（已在下文与 PROJECT-STATUS 记录） |
+---
+---
+
+# 批次 47：TASK-050（设置页完善与关于页）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 47） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-050 |
+| 结论 | **通过**（前端 403 用例；E2E 20/20；verify 7/7；修复 1 个契约不一致缺陷） |
+
+## B47.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `components/settings/FloatingSettings.vue` | 不透明度滑块（0.6–1.0，越界 clamp，调整即调 `icp:window:set-opacity`）、始终置顶开关（`set-always-on-top`） |
+| `components/settings/TraySettings.vue` | 托盘开关（提示「需重启应用生效」）+ 隐私开关（含泄露风险说明，默认关闭） |
+| `views/SettingsView.vue` | 悬浮窗/托盘隐私改为子组件；「关于」分区补日志目录展示 + 「打开数据目录」按钮 |
+| `views/AboutView.vue` | 重写：产品/版本/平台/Electron/Chromium/Node、数据与日志目录、数据库路径、卸载不删数据说明、**R-01–R-06 红线摘要**、开源许可 |
+| `packages/shared/src/ipc.ts` | `AppInfo` 增加可选 `logDir`、`versions{electron,chrome,node}` |
+| `main/ipc/app.ts` | `getInfo` 返回日志目录与运行时版本 |
+
+## B47.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **即时预览 + 显式保存** | 滑块/开关一改就作用到悬浮窗（反馈快），持久化仍走「保存」按钮（与设置页一致，可回滚） |
+| **日志目录只展示不打开** | 新增「打开日志目录」需新 IPC 通道 → 须先登记 ADR；V0.1 **按契约不私增**，界面展示路径并注明 |
+| **红线摘要固定文案** | `RED_LINES` 常量列出 R-01–R-06，单测校验 6 条都在且**不含**"隐藏/规避能力"表述 |
+
+## B47.3 实测缺陷与修复
+
+| # | 级别 | 现象 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-101** | **P1（契约不一致）** | 设置页调 `setOpacity({opacity})`，主进程读 `payload.value` → 参数校验失败，透明度/置顶**静默无效** | shared `SetOpacityPayload{opacity}`/`SetAlwaysOnTopPayload{enabled}` 与 TASK-043 主进程实现 `{value}` 不一致；此前无调用方，未暴露 | 主进程改为读 `payload.opacity/enabled`（并兼容旧 `value`），返回体回显实际值 |
+| **D-102** | P2 | `views.test.ts` 隐私断言失败 | 隐私开关迁入 `TraySettings`，该测试未注册子组件桩 | 断言改为「分区存在」，风险文案由 `settings-ui.test.ts` 覆盖；补子组件桩使 Vue warn 归零 |
+| **D-103** | P3 | E2E 找不到 `.el-slider__button` 可点击 | Element Plus 滑块句柄是 `role=slider` 的可聚焦容器 | 改用 `getByRole('slider')` + 方向键调整 |
+
+## B47.4 测试结果
+
+`npm run test:desktop` → **403 passed**（新增 10 例），覆盖率 **80.56 / 71.08 / 68.58 / 81.52**。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 悬浮窗设置 | 4 | 滑块立即调用 `setOpacity({opacity})`、**越界 clamp 到 0.6**、置顶立即调用 `setAlwaysOnTop({enabled})`、IPC 失败提示不抛错 |
+| 托盘与隐私 | 2 | 托盘开关写设置且提示需重启、隐私默认关闭且含泄露说明 |
+| 关于页 | 4 | 版本/Electron/Chromium/Node/平台、数据与日志目录与 db 路径、**R-01–R-06 全部存在且无规避类描述**、卸载不删数据说明 |
+
+E2E 新增 3 例：
+- **E2E-SET2-001**：打开悬浮窗 → 设置页拖动滑块 → 主进程 `getOpacity() < 1`（实时生效）→ 保存 → **重启后仍为调整值**；
+- **E2E-SET2-002**：关于页展示版本/win32/**真实数据目录**/R-01–R-06/「不实现隐蔽作弊」；
+- **E2E-SET2-003**：`icp:app:open-data-dir` 返回 `{ok:true}`。
+
+## B47.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 「打开日志目录」入口 | 需新增 IPC 通道（须先登记 ADR），V0.1 **未实现**，仅展示路径；已登记待办 |
+| 资源管理器是否真的弹出 | `shell.openPath` 在 E2E 中会真实弹窗，会影响后续用例；只断言返回 `ok:true`，真实弹窗属手工验收 |
+| 托盘开关"关掉后图标消失" | 需重启；TASK-047 已用真实设置验证过 `tray.enabled=false` 不创建 |
+| 关于页第三方许可清单全文 | 安装包 `licenses.txt` 产物在 TASK-057 生成；当前为说明文本 |
+
+## B47.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-128 | 滑块拖动会频繁触发 IPC（每个 step 一次） | 主进程 `setOpacity` 为廉价调用；如后续卡顿可加 50 ms 节流 |
+| R-129 | 日志目录无直接打开入口 | 记入 TASK-063 手工验收与后续版本（需 ADR） |
+| R-130 | 关于页许可信息为概述 | TASK-057 打包时生成真实 `licenses.txt` 并在 TASK-063 核对 |

@@ -60,6 +60,14 @@ export interface AppInfo {
   version: string
   platform: 'win32'
   dataDir: string
+  /** 日志目录（`<dataDir>/logs`），TASK-050 起提供。 */
+  logDir?: string
+  /** 运行时版本（关于页展示），TASK-050 起提供。 */
+  versions?: {
+    electron: string
+    chrome: string
+    node: string
+  }
   isDev: boolean
 }
 
