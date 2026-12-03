@@ -1514,7 +1514,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `IT-AI-004` — 三协议适配器集成矩阵（正常/错误/超时）。
   - `IT-AI-005` — SSE 服务端集成矩阵（全链路/取消/断开/非流式/探针）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 25」）
 
 ## 7. Sprint 2 任务详表（TASK-029–TASK-042）
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～027；剩余 TASK-028（Sprint 1 收口）。
+> **当前进度（2026-12-03）**：Sprint 0 与 Sprint 1 全部完成（TASK-001～028）；下一步 Sprint 2 TASK-029 起。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2791,7 +2791,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-025 | 设置服务与默认设置项校验 | TASK-007 | 1d | FR-009 | DONE |
 | TASK-026 | 会话/消息服务与 REST 端点 | TASK-007、TASK-025 | 1.5d | FR-011、FR-015 | DONE |
 | TASK-027 | SSE 流式问答服务端（事件协议/心跳/取消/用量） | TASK-019、TASK-020、TASK-021、TASK-022、TASK-024、TASK-026 | 2d | FR-011、FR-012 | DONE |
-| TASK-028 | AI 适配器与 SSE 服务端集成测试（HttpServer 桩） | TASK-023、TASK-027 | 1d | FR-008、FR-012 | TODO |
+| TASK-028 | AI 适配器与 SSE 服务端集成测试（HttpServer 桩） | TASK-023、TASK-027 | 1d | FR-008、FR-012 | DONE |
 
 ### 10.3 Sprint 2（TASK-029–TASK-042）
 
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 37 | Sprint 1 剩余（TASK-028 起） |
+| `TODO` | 36 | Sprint 2 起（TASK-029～） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 27 | Sprint 0 全部 + TASK-015～027 |
+| `DONE` | 28 | Sprint 0 + Sprint 1 全部完成 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

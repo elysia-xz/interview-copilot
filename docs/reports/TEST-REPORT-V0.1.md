@@ -1899,3 +1899,76 @@ POST /chat/requests/unknown/cancel      → 404
 | R-58 | 流式写为阻塞式（占用请求线程） | Java 21 虚拟线程已启用，单机场景可接受；如需更高并发可改异步 Servlet |
 | R-59 | 内容在结束时一次性落库，进程崩溃会丢失本次回答 | 与"逐 delta 写放大"权衡后的选择；SSE 已实时推给前端，且 `chat_message` 状态机可识别 STREAMING 残留 |
 | R-60 | 心跳线程为 daemon 且每请求新建调度器 | 请求结束即 `shutdownNow`；高频场景可改为共享调度器 |
+---
+---
+
+# 批次 25：TASK-028（AI 适配器与 SSE 服务端集成测试）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 25） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-028 |
+| 结论 | **通过**（459 后端用例；连跑 5 次全绿、无 flaky；单次约 47 s） |
+
+## B25.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `AiUpstreamStub` | 可复用 JDK `HttpServer` 桩：按路径自动识别三协议；11 种场景（NORMAL/REASONING/NO_USAGE/AUTH_401/RATE_429/SERVER_500/ERROR_EVENT/SLOW_FIRST_BYTE/SLOW_STREAM/MODELS_UNSUPPORTED/MODELS_EMPTY）；记录请求路径、query、method、header、body；随机端口 + 8 线程池 |
+| `AdapterIntegrationTest`（IT-AI-004） | 三协议 × {正常/推理/无 usage/401/429/500/错误体/首包超时/空闲超时/取消/模型列表/列表不支持} 参数化矩阵 + 探针不触发对话 + 看门狗线程不泄漏 |
+| `SseIntegrationTest`（IT-AI-005） | SSE 全链路、无 usage 估算、取消、401、首包超时、错误体、非流式、探针三态、心跳线程不泄漏 |
+| `application-test.yml` | 测试 profile 压缩超时（1.0/1.5/1.5/4.0 s，`max-retries=0`），超时类用例数秒内结束 |
+| `@Tag("integration")` | 两个集成类均可通过 `mvnw test -Dgroups=integration` 单独执行（实测 49 例） |
+
+## B25.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-56** | 桩编译失败（非法字符 `\u2192`、`需要 class/interface/enum`） | Javadoc 里写了 `{@code */chat/completions}`，其中的 `*/` **提前闭合了块注释** | 改为「路径以 `/chat/completions` 结尾」的描述式写法 |
+| **D-57** | Anthropic 场景多余一个 `}` 导致 switch 语法错误 | 手工拼接时括号不匹配 | 修正为 `default -> { } }` |
+| **D-58** | `NO_USAGE` 用例仍出现 `Usage`；正常流 `promptTokens` 断言失败 | ① Anthropic 的 `message_start` 恒定带 `input_tokens`；② 三协议 prompt token 口径不同（OpenAI/Gemini 20、Anthropic 25） | 桩在 `NO_USAGE` 下不发送 usage 字段；断言改为「为正数」并把 completionTokens 限定 8/9 |
+| **D-59** | Gemini `listModels` 返回 BAD_RESPONSE | 桩用 `path.contains("gemini")` 判定，但 Gemini 实际路径是 `/v1beta/models` | 增加 `v1beta` 判定 |
+
+## B25.3 测试结果
+
+| 项 | 结果 |
+|---|---|
+| `mvnw.cmd -B test` | **Tests run: 459, Failures: 0, Errors: 0, Skipped: 0**（新增 49 例） |
+| 稳定性 | **连跑 5 次全绿**，每次约 46–47 s，无 flaky |
+| 选择性执行 | `-Dgroups=integration` → **49 例通过** |
+| `npm run verify` | **5/5 PASS** |
+
+**矩阵覆盖**
+
+| 维度 | 覆盖 |
+|---|---|
+| 三协议正常流 | 文本拼接 `JVM 内存模型`、usage、Completed 一致 |
+| 推理片段 | OpenAI `reasoning_content`、Anthropic `thinking_delta` → ReasoningDelta |
+| 无 usage | 不伪造 Usage 事件；SSE 侧按字符估算并 `usage_estimated=1` |
+| 错误 | 401→AUTH_FAILED（不可重试、不含 Key）、429→RATE_LIMITED（Retry-After=1000）、500→CONNECT_FAILED、错误体→BAD_RESPONSE |
+| 超时 | 首包/空闲均映射 TIMEOUT 且 ≤4.5 s 返回 |
+| 取消 | 三协议均立即返回、不产生 Completed；SSE 侧 `done(cancelled)` + `CANCELLED` + 保留部分内容 |
+| 探针 | 可用→带 models 且不触发对话；不支持→BAD_RESPONSE；空列表→ok 且 models 为 null |
+| 线程 | 适配器看门狗、SSE 心跳结束后均无残留 |
+
+## B25.4 测试性质声明
+
+> 以上全部为**本地桩集成测试**（JDK `HttpServer`），验证协议解析、归一化、错误映射与编排逻辑。
+> **不代表真实供应商账号验证**；真实 Key 联调未执行（见 R-61）。
+
+## B25.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实供应商账号联调 | 需真实 Key 与外网，按约束不索取 |
+| 真实 TCP 断开（杀进程/拔网线） | 以桩的写失败与 `SLOW_STREAM` 模拟；真实断网留 Sprint 3/4 手工验收 |
+| 15 s 心跳的实时观测 | 单测验证格式；真实 15 s 间隔未在自动化中等待 |
+
+## B25.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-61 | 无真实供应商验证 | 已在 V0.1 验收标准第 17 条披露；交付时须明确"仅桩验证" |
+| R-62 | 集成用例为 Windows 限定（部分类 `@EnabledOnOs(WINDOWS)`） | 与本产品仅支持 Windows 一致；CI 需 Windows runner |
+| R-63 | 桩场景与真实上游仍可能有差异（如 `stream_options` 兼容性） | 已在 TASK-020 记录；真实联调时补充容错 |

@@ -1,0 +1,10 @@
+# 测试专用配置（TASK-028）：压缩超时，保证超时类用例在数秒内结束
+# 通过 @ActiveProfiles("test") 激活；不影响生产默认值（10/30/60/300 s）
+app:
+  ai:
+    connect-timeout-ms: 1000
+    first-byte-timeout-ms: 1500
+    idle-timeout-ms: 1500
+    total-timeout-ms: 4000
+    probe-timeout-ms: 2000
+    max-retries: 0
