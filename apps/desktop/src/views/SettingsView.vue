@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import ErrorNotice from '../components/common/ErrorNotice.vue'
+import ShortcutSettings from '../components/settings/ShortcutSettings.vue'
 import { present, type PresentedError } from '../composables/useErrorHandler'
 import { useSettingsStore, SETTING_LIMITS } from '../stores/settings'
 import type { AppInfo } from '@interview-copilot/shared'
@@ -177,18 +178,10 @@ function onRetry(): void {
         </div>
       </section>
 
-      <!-- 快捷键（占位） -->
+      <!-- 快捷键 -->
       <section class="settings-group">
         <h3>快捷键</h3>
-        <div class="settings-row">
-          <label class="settings-row__label">显示/隐藏悬浮窗</label>
-          <el-input :model-value="settings.get('ui.shortcut.toggleFloating')" disabled />
-        </div>
-        <div class="settings-row">
-          <label class="settings-row__label">快捷发送</label>
-          <el-input :model-value="settings.get('ui.shortcut.quickSend')" disabled />
-        </div>
-        <p class="settings-row__hint">快捷键录制与冲突检测在 TASK-046 接入</p>
+        <ShortcutSettings />
       </section>
 
       <!-- 关于 -->

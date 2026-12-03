@@ -2993,3 +2993,66 @@ POST /chat/requests/unknown/cancel      → 404
 | R-112 | 注册失败只 WARN 不阻塞启动 | 设置页（TASK-046）展示 `registered:false` 并提供修改入口 |
 | R-113 | 主进程直接读 `GET /settings`，与渲染层读设置存在两次请求 | 只读、低频（启动一次）；不违反 ADR-012（主进程不写业务设置） |
 | R-114 | 快捷键持久化依赖渲染层 `PUT /settings` | TASK-046 落地 UI 时一并实现 |
+---
+---
+
+# 批次 43：TASK-046（快捷键查看/修改与冲突处理 UI）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 43） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-046 |
+| 结论 | **通过**（前端 343 用例；覆盖率 84.12/73.09/75.14/84.31；E2E 10/10；verify 7/7） |
+
+## B43.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `packages/shared/src/accelerator.ts` | **单一事实来源**：`validateAccelerator`（白名单校验）、`normalizeAccelerator`、`formatAccelerator`、`SHORTCUT_DEFAULTS`、`isKnownShortcutAction` |
+| `main/shortcut-rules.ts` | 改为复用 shared，仅保留主进程特有逻辑（`outcomeFromRegister`、`effectOf`） |
+| `src/services/shortcut-recorder.ts` | `toAccelerator`（DOM 按键 → accelerator）、`isModifierOnly`、`RECORDING_HINT`、设置键名/中文名映射 |
+| `src/components/settings/ShortcutSettings.vue` | 列表展示（动作/当前键/未生效警告）、按键录制（Esc 取消）、校验失败提示、冲突回滚、恢复默认 |
+| `src/views/SettingsView.vue` | 快捷键分区由占位改为真实组件 |
+
+## B43.2 关键设计：校验规则只写一份
+原本主进程与渲染层要各写一套 accelerator 校验（TASK-045 在主进程、TASK-046 在渲染层）。改为把规则放进 `packages/shared`，两边 import 同一实现——避免"界面允许但注册失败"的割裂。**这是本任务最重要的重构。**
+
+## B43.3 数据流（保证不出现"设置了但没生效"）
+
+```
+录制按键 → toAccelerator → validateAccelerator（本地即时校验）
+        → icp:shortcut:update（主进程真实注册）
+        → 成功才 PUT /settings 持久化
+        → refresh() 重新读取实际状态
+```
+
+失败路径：`update` 返回 `{ok:false, conflict}` → 显示"被其他程序占用：Ctrl + Shift + K" → `refresh()` 回滚显示 → **不写设置**。
+
+## B43.4 测试结果
+
+`npm run test:desktop` → **343 passed**（新增 13 例）。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 录制转换 | 6 | Ctrl+Shift+Space/Enter、Alt+字母、**仅修饰键返回 null**、符号与功能键映射、展示格式 |
+| 组件行为 | 7 | 展示与「未生效」警告、进入录制态、**录制后保存并持久化**、**Esc 取消**、**单键被拒绝且不发 IPC**、**冲突提示并回滚**、恢复默认 |
+
+覆盖率：**84.12 / 73.09 / 75.14 / 84.31**（较上批提升，门禁 70/60）。
+E2E 10/10、`npm run verify -- -IncludeE2E` **7/7 PASS**。
+
+## B43.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 录制真实按键的可视化验收 | jsdom 无真实键盘焦点模型；用 `dispatchEvent` 模拟并断言副作用 |
+| "重启后保持"端到端 | 需要真实按键 + 重启；持久化路径（`PUT /settings`）已有单测，读取路径由 TASK-037 覆盖 |
+| 与其他软件真实冲突 | 无法在 CI 制造系统级占用；冲突分支由注入 `{ok:false,conflict}` 覆盖 |
+
+## B43.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-115 | 录制态监听 `window` 的 `keydown`（capture），会吞掉页面其他快捷键 | 仅录制期间生效，且 `preventDefault + stopPropagation`；退出录制即移除监听 |
+| R-116 | 录制时不区分左右 Ctrl/Shift | Electron accelerator 本身不支持区分；符合平台约定 |
+| R-117 | `Super`（Win 键）组合可能被系统保留 | 注册失败会走冲突提示并回滚 |
