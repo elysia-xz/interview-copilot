@@ -195,3 +195,24 @@ export function describeErrorCode(code: string | undefined | null): ErrorCodeMet
     retryable: false,
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * 流式渲染参数（TASK-053）
+ *
+ * 这些数值直接决定"看起来流不流畅"，因此集中在这里而不是散落在组件里：
+ * - `STREAM_FLUSH_CHARS` / `STREAM_FLUSH_INTERVAL_MS`：批量 flush 的阈值；
+ *   到达任一阈值才把累积的 delta 写入响应式状态，避免每个 token 触发一次渲染。
+ * - `MARKDOWN_RENDER_THROTTLE_MS`：Markdown 重渲染节流（解析 + 高亮 + 清洗较重）。
+ * - `AUTO_SCROLL_BOTTOM_THRESHOLD_PX`：距底部多少像素内视为"贴底"，超出则不再自动跟随。
+ * ------------------------------------------------------------------ */
+export const STREAM_FLUSH_CHARS = 24
+export const STREAM_FLUSH_INTERVAL_MS = 50
+export const MARKDOWN_RENDER_THROTTLE_MS = 80
+export const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 48
+
+/** 长回答阈值：超过该字符数时启用分段渲染优化（TASK-053）。 */
+export const LONG_ANSWER_CHARS = 10_000
+
+/** 生成中占位文案（首字前 / 首字后）。 */
+export const STREAM_PENDING_LABEL = '思考中…'
+export const STREAM_GENERATING_LABEL = '正在生成…'

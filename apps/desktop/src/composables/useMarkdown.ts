@@ -11,6 +11,7 @@
  */
 
 import MarkdownIt from 'markdown-it'
+import { MARKDOWN_RENDER_THROTTLE_MS } from '@interview-copilot/shared'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js/lib/core'
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -188,7 +189,8 @@ function stripTags(html: string): string {
  *
  * 流式内容每 80 ms 最多重渲染一次，避免每个 delta 都全量重排。
  */
-export const RENDER_THROTTLE_MS = 80
+// 常量集中在 shared（TASK-053）
+export const RENDER_THROTTLE_MS = MARKDOWN_RENDER_THROTTLE_MS
 
 export interface ThrottledRenderer {
   /** 提交新内容，返回是否立即触发；真实渲染通过 {@link onRender} 回调。 */

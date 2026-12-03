@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { STREAM_GENERATING_LABEL, STREAM_PENDING_LABEL } from '@interview-copilot/shared'
 import type { ChatMessage } from '../../composables/useSseChat'
 import MarkdownRenderer from './MarkdownRenderer.vue'
 import { createCopyFeedback } from '../../services/clipboard'
@@ -8,6 +9,10 @@ import { createCopyFeedback } from '../../services/clipboard'
 const props = defineProps<{
   message: ChatMessage
 }>()
+
+/** 推理区默认折叠（TASK-053）：不干扰正文阅读，避免长推理把回答挤走。 */
+const reasoningOpen = ref(false)
+const reasoningLength = computed(() => Array.from(props.message.reasoning ?? '').length)
 
 /** 复制反馈（TASK-032）：只复制正文，不含 reasoning 与 UI 标记。 */
 const copyState = ref<{ copied: boolean; error: string | null }>({ copied: false, error: null })
@@ -35,9 +40,20 @@ const statusText: Record<string, string> = {
     <div class="avatar">{{ props.message.role === 'user' ? '我' : 'AI' }}</div>
 
     <div class="bubble">
+      <!--
+        推理内容默认**折叠**（TASK-053）：不干扰正文阅读，也避免长推理把回答挤走。
+        折叠标题只显示字数，正文点击后才展开。
+      -->
       <div v-if="props.message.reasoning" class="reasoning">
-        <div class="reasoning__title">思考过程</div>
-        <div class="reasoning__body">{{ props.message.reasoning }}</div>
+        <button
+          type="button"
+          class="reasoning__toggle"
+          :aria-expanded="reasoningOpen ? 'true' : 'false'"
+          @click="reasoningOpen = !reasoningOpen"
+        >
+          {{ reasoningOpen ? '收起思考过程' : `展开思考过程（${reasoningLength} 字）` }}
+        </button>
+        <div v-if="reasoningOpen" class="reasoning__body">{{ props.message.reasoning }}</div>
       </div>
 
       <MarkdownRenderer
@@ -47,10 +63,10 @@ const statusText: Record<string, string> = {
         :streaming="props.message.status === 'STREAMING'"
       />
       <div v-else-if="props.message.status === 'STREAMING'" class="content content--placeholder">
-        正在生成…
+        {{ STREAM_GENERATING_LABEL }}
       </div>
       <div v-else-if="props.message.status === 'PENDING'" class="content content--placeholder">
-        思考中…
+        {{ STREAM_PENDING_LABEL }}
       </div>
 
       <div v-if="props.message.errorCode" class="error">
@@ -138,6 +154,21 @@ const statusText: Record<string, string> = {
   border-radius: 4px;
   font-size: 12px;
   color: var(--icp-text-muted);
+}
+
+.reasoning__toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--icp-text-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reasoning__toggle:hover {
+  color: var(--icp-text);
 }
 
 .reasoning__title {

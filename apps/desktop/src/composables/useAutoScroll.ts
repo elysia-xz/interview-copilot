@@ -11,7 +11,10 @@
  * 这样用户手动滚回底部时能自动恢复跟随（不需要再点按钮）。
  */
 
-export const SCROLL_BOTTOM_THRESHOLD_PX = 48
+import { AUTO_SCROLL_BOTTOM_THRESHOLD_PX } from '@interview-copilot/shared'
+
+// 常量集中在 shared（TASK-053）
+export const SCROLL_BOTTOM_THRESHOLD_PX = AUTO_SCROLL_BOTTOM_THRESHOLD_PX
 
 export interface ScrollMetrics {
   scrollTop: number

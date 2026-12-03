@@ -15,6 +15,7 @@ import { onScopeDispose, ref, type Ref } from 'vue'
 import type { ApiError } from '../services/http'
 import { post } from '../services/http'
 import { postSse, type SseEvent } from '../services/sse-parser'
+import { STREAM_FLUSH_CHARS, STREAM_FLUSH_INTERVAL_MS } from '@interview-copilot/shared'
 
 /** 消息状态（与后端 chat_message.status 对齐）。 */
 export type ChatStatus = 'PENDING' | 'STREAMING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
@@ -46,9 +47,9 @@ export interface SendOptions {
 }
 
 /** 批量 flush 阈值（基线 §10）。 */
-export const FLUSH_CHARS = 24
-export const FLUSH_INTERVAL_MS = 50
-
+// 常量集中在 shared（TASK-053），此处保留同名导出避免破坏既有引用
+export const FLUSH_CHARS = STREAM_FLUSH_CHARS
+export const FLUSH_INTERVAL_MS = STREAM_FLUSH_INTERVAL_MS
 let localSeq = 0
 function nextKey(): string {
   localSeq += 1
