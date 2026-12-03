@@ -9,7 +9,13 @@ import router from './router'
 import './styles/element-theme.css'
 import './styles/tailwind.css'
 
+import { createVueErrorHandler, installGlobalErrorHandlers } from './composables/useErrorHandler'
+
 const app = createApp(App)
+
+// TASK-036：全局兜底——未捕获异常与未处理 Promise rejection 统一提示，避免白屏
+app.config.errorHandler = createVueErrorHandler()
+installGlobalErrorHandlers()
 
 app.use(createPinia())
 app.use(router)

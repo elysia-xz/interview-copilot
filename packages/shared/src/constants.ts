@@ -4,6 +4,8 @@
  * 任何数值变更都必须先改基线，再改此处；契约测试会比对关键值。
  */
 
+import type { ErrorCode } from './api'
+
 /** 默认本地服务端口（基线 §4）。 */
 export const DEFAULT_BACKEND_PORT = 18765
 
@@ -55,3 +57,141 @@ export const DB_RELATIVE_PATH = 'data/interview-copilot.db'
 
 /** 应用展示版本（与 package.json 保持一致，打包前由脚本校验）。 */
 export const APP_VERSION = '0.1.0'
+
+/* ---------------------------------------------------------------------------
+ * 错误码 → 中文用户文案（TASK-036，基线 §7.4 / API.md §3.1）
+ *
+ * 约定：
+ * - 键必须是 `ERROR_CODES` 中的稳定码，不得自造；
+ * - `message` 面向用户，避免技术黑话；`action` 给出下一步建议；
+ * - `retryable` 表示"重试可能成功"（与前端 ApiError.retryable 一致）。
+ * ------------------------------------------------------------------------- */
+export interface ErrorCodeMeta {
+  /** 用户可读的中文说明。 */
+  message: string
+  /** 建议动作（短句）。 */
+  action: string
+  /** 是否值得重试。 */
+  retryable: boolean
+}
+
+export const ERROR_CODE_MESSAGES: Record<ErrorCode, ErrorCodeMeta> = {
+  OK: { message: '成功', action: '', retryable: false },
+  COMMON_INTERNAL_ERROR: {
+    message: '服务内部错误',
+    action: '请重试；若持续出现，请查看日志并反馈',
+    retryable: true,
+  },
+  COMMON_VALIDATION_FAILED: {
+    message: '参数不合法',
+    action: '请检查填写内容后重试',
+    retryable: false,
+  },
+  COMMON_NOT_FOUND: {
+    message: '数据不存在',
+    action: '可能已被删除，请刷新列表',
+    retryable: false,
+  },
+  COMMON_CONFLICT: {
+    message: '数据冲突',
+    action: '已被其他操作修改，请刷新后重试',
+    retryable: false,
+  },
+  COMMON_DB_BUSY: {
+    message: '本地数据库繁忙',
+    action: '请稍后重试',
+    retryable: true,
+  },
+  SECURITY_UNAUTHORIZED: {
+    message: '本地服务鉴权失败',
+    action: '请重启应用；若仍失败，请查看日志',
+    retryable: false,
+  },
+  SECURITY_FORBIDDEN: {
+    message: '请求来源不被允许',
+    action: '请通过应用内界面操作',
+    retryable: false,
+  },
+  AI_PROVIDER_NOT_FOUND: {
+    message: 'AI 供应商不存在',
+    action: '请在「供应商」页重新选择或添加',
+    retryable: false,
+  },
+  AI_PROVIDER_DISABLED: {
+    message: 'AI 供应商或模型已禁用',
+    action: '请在「供应商」页启用后重试',
+    retryable: false,
+  },
+  AI_PROVIDER_AUTH_FAILED: {
+    message: '供应商鉴权失败（API Key 无效或无权限）',
+    action: '请检查 API Key 是否正确、是否有该模型权限',
+    retryable: false,
+  },
+  AI_PROVIDER_RATE_LIMITED: {
+    message: '供应商限流或配额不足',
+    action: '请稍后重试，或检查账户配额',
+    retryable: true,
+  },
+  AI_PROVIDER_TIMEOUT: {
+    message: '供应商响应超时',
+    action: '请重试；若持续超时，请检查网络',
+    retryable: true,
+  },
+  AI_PROVIDER_CONNECT_FAILED: {
+    message: '无法连接供应商',
+    action: '请检查网络、代理与 Base URL',
+    retryable: true,
+  },
+  AI_PROVIDER_BAD_RESPONSE: {
+    message: '供应商返回异常响应',
+    action: '请重试；若持续出现，请检查模型是否支持该能力',
+    retryable: false,
+  },
+  AI_PROVIDER_CONTEXT_TOO_LONG: {
+    message: '上下文超出模型限制',
+    action: '请缩短问题或减少上下文条数',
+    retryable: false,
+  },
+  AI_STREAM_INTERRUPTED: {
+    message: '回答生成中断',
+    action: '已生成内容已保留，可重试',
+    retryable: true,
+  },
+  AI_CANCELLED: {
+    message: '已取消本次回答',
+    action: '可重新发送问题',
+    retryable: false,
+  },
+  CONFIG_KEY_UNAVAILABLE: {
+    message: '尚未配置 API Key',
+    action: '请在「供应商」页填写 API Key',
+    retryable: false,
+  },
+  CONFIG_CREDENTIAL_WRITE_FAILED: {
+    message: 'API Key 保存失败',
+    action: '请检查系统凭据服务是否可用后重试',
+    retryable: true,
+  },
+  CONFIG_CREDENTIAL_DELETE_FAILED: {
+    message: 'API Key 删除失败',
+    action: '请稍后重试',
+    retryable: true,
+  },
+  DB_MIGRATION_FAILED: {
+    message: '本地数据库升级失败',
+    action: '请查看日志并联系支持，勿手动删除数据目录',
+    retryable: false,
+  },
+}
+
+/** 未登记错误码的回退文案。 */
+export function describeErrorCode(code: string | undefined | null): ErrorCodeMeta {
+  if (code && code in ERROR_CODE_MESSAGES) {
+    return ERROR_CODE_MESSAGES[code as ErrorCode]
+  }
+  return {
+    message: `未知错误${code ? `（${code}）` : ''}`,
+    action: '请重试；若持续出现，请查看日志',
+    retryable: false,
+  }
+}

@@ -2395,3 +2395,63 @@ POST /chat/requests/unknown/cancel      → 404
 | R-82 | jsdom 无法验证真实滚动 | 状态机纯函数化，DOM 仅做"读度量 + 赋值 scrollTop"，风险可控 |
 | R-83 | 后端无"向前分页"参数 | 消息量受单会话规模限制；如需真正的"加载更早"须扩展 API（超本任务范围） |
 | R-84 | 滚动事件未节流 | `scroll` 用 `passive`，处理函数仅做几次算术；如需可加 rAF 节流 |
+---
+---
+
+# 批次 33：TASK-036（统一错误处理与中文文案映射）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 33） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-036 |
+| 结论 | **通过**（193 前端用例全绿，新增 22 例；typecheck 0 error；verify 5/5） |
+
+## B33.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `packages/shared/src/constants.ts` | `ERROR_CODE_MESSAGES`：**22 个稳定错误码全覆盖**（message + action + retryable）；`describeErrorCode` 对未登记码回退「未知错误（code）」 |
+| `composables/useErrorHandler.ts` | `present()`（ApiError/Error/任意值 → 统一模型）、`extractFields`、`scrubSensitive`（密钥脱敏 + 500 字截断）、`useErrorHandler`（inline/toast/banner 三形态）、`installGlobalErrorHandlers`、`createVueErrorHandler` |
+| `components/common/ErrorNotice.vue` | 三要素「中文文案 + 错误码 + 重试」；traceId 与字段错误收在折叠「详情」 |
+| `main.ts` | 注册 `app.config.errorHandler` 与 `unhandledrejection`/`error` 监听 → 不白屏 |
+| `views/ChatView.vue` | 流式错误改用 `ErrorNotice`（banner 形态），保留已生成内容，支持重试与关闭 |
+
+## B33.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **文案表与 `ERROR_CODES` 强绑定** | `Record<ErrorCode, ErrorCodeMeta>` 让 TS 在编译期就要求"每个码都有文案"，漏一个就编译失败——比运行时检查更早发现问题 |
+| **后端 message 优先** | 文案表提供"保底可读"，但后端 message 更具体（如"该供应商尚未配置 API Key"），所以 `present` 优先用后者 |
+| **前端二次脱敏** | 服务端已脱敏，但前端仍过滤 `sk-*`/`AIza*`/`Bearer *` 并截断 500 字，双重保险 |
+| **三形态而非一个 toast** | 表单错误就地显示（inline）、操作失败短暂提示（toast）、会话级错误常驻可重试（banner） |
+
+## B33.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 16 passed / Tests 193 passed**（新增 22 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 文案表完整性 | 5 | 每码有 message/action、**无自造码**、数量与 `ERROR_CODES` 一致、未登记码回退、空 code 回退 |
+| ApiError / present | 6 | 字段齐全、后端 message 优先 + 补 action、普通 Error 归一、非 Error 不崩、`extractFields` 合法/非法 |
+| 脱敏 | 3 | `sk-*`/`AIza*`/`Bearer *` 被替换、超长截断到 500、正常中文不变 |
+| 三形态 | 6 | toast 带错误码、banner 可重试、inline 字段错误、不可重试 `canRetry=false`、`clear`、展示前脱敏 |
+| 全局兜底 | 2 | `unhandledrejection` 被提示并标记来源、卸载后不再提示 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 193）。
+
+## B33.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 「打开日志目录」按钮 | 依赖 IPC 入口，任务卡注明在 TASK-050 完善；当前详情区先提供 traceId |
+| 真实触发 400/401/404/409/429/500 的端到端 | 前端已用构造的 `ApiError` 覆盖映射；真实链路在 TASK-042 |
+| 供应商名展示 | `ErrorNotice` 预留位；供应商上下文由调用方传入，TASK-055 统一 |
+
+## B33.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-85 | 文案表与后端 `ErrorCode` 枚举需人工同步 | 后端新增码时前端编译会因 `Record<ErrorCode,...>` 缺失而失败，形成"编译期提醒" |
+| R-86 | `scrubSensitive` 是基于形态的正则 | 只作为兜底；根本保证在服务端不返回密钥 |
+| R-87 | 全局 handler 会吞掉控制台详细堆栈 | 仍调用 `onError` 回调供上层记录；开发期可注入 console 输出 |

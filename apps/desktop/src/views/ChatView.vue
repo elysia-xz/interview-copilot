@@ -5,6 +5,8 @@ import MessageList from '../components/chat/MessageList.vue'
 import ChatInput from '../components/chat/ChatInput.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import SessionActions from '../components/history/SessionActions.vue'
+import ErrorNotice from '../components/common/ErrorNotice.vue'
+import { present, type PresentedError } from '../composables/useErrorHandler'
 import { FLUSH_CHARS, FLUSH_INTERVAL_MS } from '../composables/useSseChat'
 import { useSseChat } from '../composables/useSseChat'
 import { ElMessage } from 'element-plus'
@@ -24,6 +26,29 @@ const sessionStore = useSessionStore()
 const { streaming: _streaming } = storeToRefs(sessionStore)
 
 const chat = useSseChat()
+
+/** 流式错误 → 统一展示模型（TASK-036）：保留已生成内容，仅追加错误条。 */
+const errorDismissed = ref(false)
+const presentedError = computed<PresentedError | null>(() => {
+  if (errorDismissed.value || !chat.error.value) {
+    return null
+  }
+  return present(chat.error.value, 'banner')
+})
+
+function dismissError(): void {
+  errorDismissed.value = true
+}
+
+/** 新的发送/重试成功后清除错误展示。 */
+watch(
+  () => chat.isStreaming.value,
+  (streaming) => {
+    if (streaming) {
+      errorDismissed.value = false
+    }
+  },
+)
 const listRef = ref<InstanceType<typeof MessageList> | null>(null)
 
 /** 授权提示条：仅会话内 UI 状态，不新增持久化键（切页回来不再提示）。 */
@@ -146,19 +171,13 @@ async function onRetry(): Promise<void> {
       </p>
     </el-alert>
 
-    <el-alert
-      v-if="chat.error.value"
+    <ErrorNotice
+      v-if="presentedError"
       class="chat-page__notice"
-      type="error"
-      show-icon
-      :closable="false"
-      :title="`回答失败：${chat.error.value.code}`"
-    >
-      <div class="chat-page__error">
-        <span>{{ chat.error.value.message }}</span>
-        <el-button size="small" type="primary" plain @click="onRetry">重试</el-button>
-      </div>
-    </el-alert>
+      :error="presentedError"
+      @retry="onRetry"
+      @close="dismissError"
+    />
 
     <div class="chat-page__body">
       <MessageList
