@@ -272,22 +272,11 @@ public class OpenAiCompatibleAdapter implements AiProtocolAdapter {
             return ProbeResult.ok(System.currentTimeMillis() - startedAt,
                     models.stream().map(RemoteModel::modelKey).toList());
         } catch (AiProviderException error) {
-            // 鉴权/限流类错误直接上报，不再降级（避免多打一次上游）
-            if (error.errorCode() == ErrorCode.AI_PROVIDER_AUTH_FAILED
-                    || error.errorCode() == ErrorCode.AI_PROVIDER_RATE_LIMITED) {
-                throw error;
-            }
-            log.debug("model list probe failed, falling back to minimal completion: {}", error.summary());
-        }
-
-        // 降级：最小对话请求（1 token 输出）
-        AiChatRequest probe = new AiChatRequest(
-                List.of(AiChatRequest.ChatMessage.user("ping")), 0.0, 1, true);
-        CancellationToken token = new CancellationToken("probe");
-        try {
-            streamChat(cfg, probe, event -> { }, token);
-            return ProbeResult.ok(System.currentTimeMillis() - startedAt);
-        } catch (AiProviderException error) {
+            // TASK-023 修正：**不再降级发起对话请求**。
+            // 原因：降级会产生对话费用，且与 API.md §5.3.6“优先走模型列表、不产生费用”冲突；
+            // 同时降级会掩盖真实错误码（超时/网络失败被替换成对话侧的 400）。
+            // 直接按模型列表结果归一化上报；不支持模型列表时由 404 → BAD_RESPONSE 提示手工添加。
+            log.debug("model list probe failed: {}", error.summary());
             throw error;
         }
     }

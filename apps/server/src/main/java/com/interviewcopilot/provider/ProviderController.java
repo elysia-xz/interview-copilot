@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.interviewcopilot.common.api.ApiResponse;
 import com.interviewcopilot.common.api.PageResult;
 import com.interviewcopilot.provider.dto.ProviderCreateRequest;
+import com.interviewcopilot.provider.dto.ProviderProbeResponse;
 import com.interviewcopilot.provider.dto.ProviderResponse;
 import com.interviewcopilot.provider.dto.ProviderUpdateRequest;
 
@@ -31,9 +32,12 @@ import jakarta.validation.Valid;
 public class ProviderController {
 
     private final ProviderService providerService;
+    private final ProviderProbeService providerProbeService;
 
-    public ProviderController(ProviderService providerService) {
+    public ProviderController(
+            ProviderService providerService, ProviderProbeService providerProbeService) {
         this.providerService = providerService;
+        this.providerProbeService = providerProbeService;
     }
 
     /** 列表：返回 {items} 结构（与 PageResult 形状一致，但本端点不分页）。 */
@@ -56,6 +60,14 @@ public class ProviderController {
     public ApiResponse<ProviderResponse> update(
             @PathVariable("id") long id, @Valid @RequestBody ProviderUpdateRequest request) {
         return ApiResponse.ok(providerService.update(id, request));
+    }
+
+    /**
+     * 5.3.6：连通性测试。优先走模型列表端点，不产生对话费用。
+     */
+    @PostMapping("/{id}/test")
+    public ApiResponse<ProviderProbeResponse> test(@PathVariable("id") long id) {
+        return ApiResponse.ok(providerProbeService.probe(id));
     }
 
     @DeleteMapping("/{id}")

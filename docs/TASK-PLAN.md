@@ -1211,7 +1211,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - 解析 SSE 行：按 `data:` 前缀切分，忽略空行与注释 `: keep-alive`；`[DONE]` → `Completed(finishReason=当前 finish_reason 或 stop)`；`delta.content` → `TextDelta`；`delta.reasoning_content` → `ReasoningDelta`；`usage`（prompt_tokens/completion_tokens）→ `Usage(estimated=false)`。
   - 请求体组装：model/messages/temperature/max_tokens/stream=true + `stream_options.include_usage`；`extra_headers` 合并（来自 provider 配置，禁止覆盖鉴权头）。
   - 错误映射：HTTP 401/403 → `AI_PROVIDER_AUTH_FAILED`；429 → `AI_PROVIDER_RATE_LIMITED`（带 `Retry-After`）；4xx 其它 → `AI_PROVIDER_BAD_RESPONSE`；5xx → `AI_PROVIDER_CONNECT_FAILED`（retryable）；超时按基线四类分别映射 `AI_PROVIDER_TIMEOUT`；上下文超限（400 且报文提示 tokens）→ `AI_PROVIDER_CONTEXT_TOO_LONG`。上游原始报文不得直接透传（脱敏）。
-  - `testConnection`：优先 `GET {baseUrl}/models`（不产生对话费用），失败再降级到最小对话请求；`listModels`：`GET {baseUrl}/models` 解析 `data[].id`。
+  - `testConnection`：**只走** `GET {baseUrl}/models`（不产生对话费用）；模型列表不可用时按错误码上报（404→`AI_PROVIDER_BAD_RESPONSE` 提示手工添加），**不降级发起对话请求**（TASK-023 实测修正：降级会产生费用并掩盖真实错误码）。`listModels`：`GET {baseUrl}/models` 解析 `data[].id`。
   - 使用 JDK 21 `HttpClient` 流式 `ofLines`/`BodySubscriber`，按 `TimeoutPolicy` 控制首包/空闲超时；取消时关闭响应流。
 - **前置依赖**：TASK-019
 - **修改文件**：
@@ -1327,7 +1327,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-AI-003` — 探针结果映射（ok/latency/错误码分支）与"优先模型列表"决策逻辑。
   - `IT-AI-002` — 三协议桩上游的 `/providers/{id}/test` 端点级验证。
   - `IT-AI-003` — `/providers/{id}/models/sync` 适配器联动与失败回滚。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 20」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～022（三协议适配器齐备）；剩余 TASK-023～TASK-028。
+> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～023（三协议 + 供应商联动闭环）；剩余 TASK-024～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2786,7 +2786,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | DONE |
 | TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | DONE |
 | TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | DONE |
-| TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | TODO |
+| TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | DONE |
 | TASK-024 | 提示词模板、上下文装配与 Token 估算 | TASK-007、TASK-019 | 1.5d | FR-011 | TODO |
 | TASK-025 | 设置服务与默认设置项校验 | TASK-007 | 1d | FR-009 | TODO |
 | TASK-026 | 会话/消息服务与 REST 端点 | TASK-007、TASK-025 | 1.5d | FR-011、FR-015 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 42 | Sprint 1 剩余（TASK-023 起） |
+| `TODO` | 41 | Sprint 1 剩余（TASK-024 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 22 | Sprint 0 全部 + TASK-015～022 |
+| `DONE` | 23 | Sprint 0 全部 + TASK-015～023 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

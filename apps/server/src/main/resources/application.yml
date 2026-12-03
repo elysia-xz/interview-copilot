@@ -30,6 +30,8 @@ app:
     max-retries: 2
     retry-backoff-ms: 500
     max-retry-after-ms: 10000
+    # 连通性测试独立超时（TASK-023）：不占用对话的 300s
+    probe-timeout-ms: 30000
   chat:
     # 上下文装配：最近 N 条 COMPLETED 消息
     context-message-limit: 20

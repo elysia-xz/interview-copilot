@@ -41,6 +41,8 @@ public class AppProperties {
         private int maxRetries = 2;
         private int retryBackoffMs = 500;
         private int maxRetryAfterMs = 10_000;
+        /** 连通性测试的整体超时（TASK-023：独立于对话超时，默认 30 s）。 */
+        private int probeTimeoutMs = 30_000;
 
         public int getConnectTimeoutMs() {
             return connectTimeoutMs;
@@ -92,6 +94,14 @@ public class AppProperties {
 
         public int getMaxRetryAfterMs() {
             return maxRetryAfterMs;
+        }
+
+        public int getProbeTimeoutMs() {
+            return probeTimeoutMs;
+        }
+
+        public void setProbeTimeoutMs(int probeTimeoutMs) {
+            this.probeTimeoutMs = probeTimeoutMs;
         }
 
         public void setMaxRetryAfterMs(int maxRetryAfterMs) {

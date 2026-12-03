@@ -1498,3 +1498,124 @@ GET /api/v1/health → 200（db=UP）
 |---|---|---|
 | R-44 | Gemini 2.5 思考模型的 `parts[].thought=true` 推理片段当前按普通文本输出 | 与 AI-INTEGRATION.md §7.4 设计补充一致（默认按普通文本，避免重复内容）；真实账号验证后再决定是否映射 ReasoningDelta |
 | R-45 | 安全拦截后已有内容时以 stop 结束 | 已在日志中 WARN 且 `blocked()` 可被上层读取，避免"静默成功"；消息状态细化在 TASK-027 |
+---
+---
+
+# 批次 20：TASK-023（供应商连通性测试与模型列表探针）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 20） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-023 |
+| 结论 | **通过**（303 后端用例全绿；三协议端点级验证；修复 2 个适配器级真实缺陷） |
+
+## B20.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `POST /providers/{id}/test` | 新增端点（API.md §5.3.6），返回 `{ok, latencyMs, models?}` |
+| `ProviderProbeService` | 按 protocol 取适配器 → 装配 `ProviderRuntimeConfig`（解密 Key） → `testConnection`；**独立超时**（`app.ai.probe-timeout-ms`，默认 30s）用有界 Future 兜底 |
+| `AiRemoteModelDiscovery` | 把适配器 `listModels` 桥接为 provider 层 `RemoteModelDiscovery`（TASK-018 端口），使 `/models/sync` 真正走三协议 |
+| `ProviderProbeResponse` | 新 DTO；`models` 为远端 key 数组，未走模型列表时为 null（响应省略） |
+| 配置 | `app.ai.probe-timeout-ms: 30000`（新增，注释说明独立于对话超时） |
+| 清理 | 删除 TASK-018 的占位实现 `UnavailableModelDiscovery` 与 `ModelDiscoveryConfig`（已被真实实现取代，避免双 Bean 歧义） |
+
+## B20.2 实测缺陷与修复（重要）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-39** | 探针在模型列表超时/失败后**发出对话补全请求**（桩日志 `POST /slow-openai/chat/completions`） | `OpenAiCompatibleAdapter.testConnection` 的"失败降级到最小对话请求"分支 | **删除降级分支**：只走 `/models`，直接上报原始错误码。理由：① 降级会产生对话费用，违背 API.md §5.3.6"不产生费用"；② 降级会把超时/网络错误替换成对话侧 400，掩盖真实错误码。已同步修正 TASK-020 任务卡表述 |
+| **D-40** | Anthropic/Gemini 探针把 500/超时统一映射成 `AI_PROVIDER_BAD_RESPONSE` | `testConnection` 的 catch 里把非鉴权错误一律重包为 BAD_RESPONSE | 改为**保留适配器归一化出的原始错误码**（TIMEOUT/CONNECT_FAILED/RATE_LIMITED），前端才能区分"网络问题"与"上游返回异常" |
+| **D-41** | 端点级测试出现 504/502 随机错乱 | `com.sun.net.httpserver.HttpServer` **默认单线程串行**处理请求，"慢响应"用例阻塞了后续用例 | 桩服务器 `setExecutor(newFixedThreadPool(8))` |
+
+## B20.3 两个接口的完整调用链
+
+**`POST /api/v1/providers/{id}/test`**
+
+```text
+ProviderController#test(id)
+  → LocalTokenFilter（X-ICP-Token 校验，缺失 401）
+  → ProviderProbeService#probe(id)
+      → AiAdapterFactory#runtimeConfig(id, null)
+          → AiProviderMapper#findById            // 不存在 404 / 禁用 409
+          → CredentialService#load(providerCode) // 缺失 → 409 CONFIG_KEY_UNAVAILABLE
+      → AiAdapterFactory#adapterFor(protocol)    // OPENAI_COMPATIBLE / ANTHROPIC / GEMINI
+      → adapter#testConnection(cfg)              // 内部只走 GET /models
+      → 有界 Future（probe-timeout-ms）          // 超时 → 504 AI_PROVIDER_TIMEOUT
+  → ApiResponse.ok({ok, latencyMs, models?})
+```
+
+**`POST /api/v1/providers/{id}/models/sync`**
+
+```text
+ModelController#sync(id)
+  → ModelService#sync(id)  [@Transactional]
+      → 校验 provider 存在/启用、凭据存在
+      → RemoteModelDiscovery#listModels(providerId)   ← AiRemoteModelDiscovery
+          → AiAdapterFactory#runtimeConfig(id, null) → adapter#listModels(cfg)
+      → 逐条 upsert（按 UNIQUE(provider_id, model_key)）
+      → 返回 {imported, updated, items}
+  失败：AiProviderException → BusinessException(同错误码) → 事务回滚（无半更新）
+```
+
+## B20.4 三协议路由
+
+| 协议 | 探针请求 | 模型列表请求 | 结果 |
+|---|---|---|---|
+| OPENAI_COMPATIBLE | `GET {baseUrl}/models` | 同 | ✅ 成功/401/429/500/超时/空列表 |
+| ANTHROPIC | `GET {baseUrl}/v1/models` | 同 | ✅ 成功/401/500/404(不支持) |
+| GEMINI | `GET {baseUrl}/models` | 同 | ✅ 成功（剥离 `models/` 前缀）/401/空列表/404 |
+
+运行时日志确认：`ai adapters registered: [OPENAI_COMPATIBLE, ANTHROPIC, GEMINI]`。
+
+## B20.5 模型同步策略（未变，本次仅接入真实数据源）
+
+- 唯一键 `(provider_id, model_key)`；已存在只更新远端可确认的 `displayName`，**保留用户设置**（enabled/temperature/isDefault/sortOrder）。
+- **只增不删**：远端消失的本地模型保留。
+- 供应商首个模型自动置默认；其余 `isDefault=false`。
+- 失败整批回滚（`@Transactional` + 异常直接抛出）。
+
+## B20.6 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 303, Failures: 0, Errors: 0, Skipped: 0**（新增 32 例，原有 271 例无回归）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `ProviderProbeServiceTest`（UT-AI-003） | 10 | ok+models、ok 无 models、AUTH/CONNECT/RATE/BAD_RESPONSE 映射、**探针独立超时（300ms 上限，5s 睡眠下 <2s 返回）**、null 结果、无凭据、禁用供应商 |
+| `ProviderProbeEndpointTest`（IT-AI-002） | 14 | 三协议成功（含 Gemini 前缀剥离）、**探针不发起对话请求（chatCalls=0）**、三协议 401、429、500、404、**慢响应 5s 内超时**、无凭据 409、未知 id 404、空列表、无令牌 401、响应不含 Key |
+| `ModelSyncAdapterTest`（IT-AI-003） | 8 | 首次导入 2、二次幂等、远端改名 updated=1、**500 回滚无半更新**、401 传播、无凭据拒绝、空列表、无令牌 401 |
+
+## B20.7 安全检查
+
+| 检查 | 结果 |
+|---|---|
+| 探针响应是否含 Key | 端点用例断言 `doesNotContain("sk-probe-secret-1234")` ✅ |
+| 日志是否含明文 Key（`sk-probe-secret` / `sk-sync-adapter` / `sk-ant-` / `AIza-`） | 运行时 jar 日志检索 **0 命中** ✅ |
+| 错误信息是否含上游报文 | 适配器只存状态码与错误码；测例断言不含 Key ✅ |
+| 是否写入对话记录/费用 | 探针 chatCalls=0；不写 `chat_message`/`ai_call_log` ✅ |
+
+## B20.8 运行时冒烟（真实 jar）
+
+```text
+GET /api/v1/health → 200
+POST /api/v1/providers/1/test（无 Key）→ 409 {"error":{"code":"CONFIG_KEY_UNAVAILABLE",...}}
+POST /api/v1/providers/999/test        → 404 AI_PROVIDER_NOT_FOUND
+POST /api/v1/providers/1/test（无令牌） → 401
+日志明文 Key 检索 → 0 命中
+```
+
+## B20.9 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实供应商联调（真 Key） | 按要求只用本地 Mock，不索取真实 Key |
+| 探针并发压测 | 非本任务范围；TASK-028 收口时评估 |
+
+## B20.10 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-46 | 探针超时用"有界 Future + interrupt"，若适配器不响应中断，后台线程可能短暂存活 | 线程为 daemon，`shutdownNow` 后随请求结束回收；对话路径不受影响 |
+| R-47 | 删除 `UnavailableModelDiscovery` 后，若未来某协议未实现适配器，同步会抛 `AI_PROVIDER_BAD_RESPONSE` | 当前三协议均已实现；新增协议时必须同时提供适配器（已在 `AiAdapterFactory` 注释说明） |
+| R-48 | TASK-020 卡片已按实测修正（去掉对话降级） | 已同步文档，避免后续实现回退到旧行为 |

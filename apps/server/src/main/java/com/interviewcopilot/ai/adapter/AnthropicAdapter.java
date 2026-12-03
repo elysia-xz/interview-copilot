@@ -250,13 +250,10 @@ public class AnthropicAdapter implements AiProtocolAdapter {
             return ProbeResult.ok(System.currentTimeMillis() - startedAt,
                     models.stream().map(RemoteModel::modelKey).toList());
         } catch (AiProviderException error) {
-            if (error.errorCode() == ErrorCode.AI_PROVIDER_AUTH_FAILED
-                    || error.errorCode() == ErrorCode.AI_PROVIDER_RATE_LIMITED) {
-                throw error;
-            }
+            // TASK-023 修正：保留适配器归一化出的原始错误码（TIMEOUT/CONNECT_FAILED/RATE_LIMITED…），
+            // 不再统一压成 BAD_RESPONSE，否则前端无法区分“网络问题”与“上游返回异常”。
             log.debug("anthropic model list probe failed: {}", error.summary());
-            throw new AiProviderException(
-                    ErrorCode.AI_PROVIDER_BAD_RESPONSE, false, error.upstreamStatus(), null);
+            throw error;
         }
     }
 
