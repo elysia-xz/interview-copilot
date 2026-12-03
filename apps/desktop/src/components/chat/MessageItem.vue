@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ChatMessage } from '../../composables/useSseChat'
+import MarkdownRenderer from './MarkdownRenderer.vue'
 
 /** 单条消息气泡（TASK-030；Markdown 渲染在 TASK-031 接入）。 */
 const props = defineProps<{
@@ -25,7 +26,12 @@ const statusText: Record<string, string> = {
         <div class="reasoning__body">{{ props.message.reasoning }}</div>
       </div>
 
-      <div v-if="props.message.content" class="content">{{ props.message.content }}</div>
+      <MarkdownRenderer
+        v-if="props.message.content"
+        class="content"
+        :content="props.message.content"
+        :streaming="props.message.status === 'STREAMING'"
+      />
       <div v-else-if="props.message.status === 'STREAMING'" class="content content--placeholder">
         正在生成…
       </div>

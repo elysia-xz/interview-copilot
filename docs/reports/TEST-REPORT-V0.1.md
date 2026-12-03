@@ -2089,3 +2089,65 @@ POST /chat/requests/unknown/cancel      → 404
 | R-67 | `useSseChat` 的 flush 定时器依赖组件作用域（`onScopeDispose`） | 在 `effectScope` 外使用不会自动清理；已提供 `reset()` 兜底 |
 | R-68 | 供应商/模型选择目前取"首个启用供应商的默认模型" | 完整选择器在 TASK-032/055；当前够用且可预期 |
 | R-69 | 授权提示条为会话内状态，刷新后重新出现 | 符合任务卡"不新增持久化键"的约束 |
+---
+---
+
+# 批次 28：TASK-031（Markdown 渲染、代码高亮与 XSS 清洗）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 28） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-031 |
+| 结论 | **通过**（115 前端用例全绿，新增 24 例；typecheck 0 error；verify 5/5） |
+
+## B28.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `composables/useMarkdown.ts` | markdown-it（`html:false`、`linkify:true`、`breaks:true`）+ highlight.js（只注册 10 种常用语言及别名）+ DOMPurify 白名单清洗；`renderMarkdown` 异常回退纯文本 |
+| 图片策略 | `renderer.rules.image` 重写为 `<a>`（`md-image-link`），**不产生 `<img>`**，避免打开即发远程请求 |
+| 外链策略 | `link_open` 统一补 `rel="noreferrer noopener"`；`isSafeUrl` 拦截 `javascript:`/`data:`/`vbscript:` |
+| 节流渲染 | `createThrottledRenderer`：80 ms 窗口合并、内容未变不重渲、`flush()` 立即渲染、`dispose()` 清理定时器 |
+| `components/chat/MarkdownRenderer.vue` | props `content`/`streaming`；流式走节流，结束立即渲染；渲染异常回退纯文本 |
+| `MessageItem.vue` | 正文改用 `MarkdownRenderer` |
+| `styles/tailwind.css` | Markdown 排版（标题/列表/表格/引用/代码块）+ highlight token 配色，全部使用主题变量 |
+
+## B28.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-63** | `highlight.js` 语言表类型报错（`LanguageFn` 不能赋给 `() => unknown`） | 自定义类型标注过窄 | 改用 `Parameters<typeof hljs.registerLanguage>[1]` |
+| **D-64** | `MarkdownIt` 作为类型使用报 TS2749 | `markdown-it` 默认导出是值不是类型 | 改用 `InstanceType<typeof MarkdownIt>`；`attrGet` 返回值 `string \| number` 统一 `String()` 包装 |
+| **D-65** | XSS 用例误报（`onerror`/`javascript:`/`alert(1)` 字面量仍出现） | `html:false` 会让原始 HTML **转义为文本**——安全，但字面量仍在；断言写成了"字符串不含"，过严 | 断言改为"不产生可执行元素/属性"：`not.toContain('<img')` + `toContain('&lt;img')`、`not.toContain('href="javascript:')` |
+
+## B28.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 11 passed / Tests 115 passed**（新增 24 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| UT-MD-001 基础渲染 | 6 | 标题/列表/引用/段落、表格、行内代码、Java 代码块高亮（`language-java` + `hljs-` 类）、未知语言不报错、linkify |
+| UT-MD-002 XSS | 6 | `<script>` 转义、`<img onerror>` 无 img 元素、`<iframe>`、`javascript:` 不生成 href、`onclick` 无 `<a href>`、svg/object/embed 被清 |
+| UT-MD-003 图片与外链 | 4 | 图片→`md-image-link` 链接、外链带 `rel`、`data:` 图片降级、`isSafeUrl` 8 种输入 |
+| UT-MD-004 容错 | 3 | `escapeHtml` 五字符、5 万字符不崩、未闭合代码块/残缺链接不抛错 |
+| UT-MD-005 节流 | 5 | 80 ms 内多次 push 只渲染 1 次、跨窗口分别渲染、内容未变不重渲、`flush` 立即渲染、`dispose` 后不再渲染 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 115）。
+
+## B28.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| DevTools Network 断言"无远程图片请求" | 需真实渲染窗口；单测已断言**不产生 `<img>` 元素**（等价保证） |
+| 长回答滚动性能手工冒烟 | 需完整 Electron 窗口；留 TASK-042 端到端 |
+| 代码块复制按钮 | TASK-032 |
+| 外链点击走 `shell.openExternal` | TASK-052 |
+
+## B28.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-70 | 只注册 10 种常用语言，其它语言不高亮（仍显示代码） | 体积与覆盖率折中；需要时在 `LANGUAGES` 增补 |
+| R-71 | `DOMPurify` 在无 DOM 环境不可用时退化为纯文本 | 已实现兜底，绝不返回未清洗 HTML |
+| R-72 | 节流 80 ms 依赖定时器，组件卸载需 `dispose` | `onBeforeUnmount` 已调用；测试覆盖 dispose 分支 |
