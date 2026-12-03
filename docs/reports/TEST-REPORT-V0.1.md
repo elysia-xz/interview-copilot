@@ -2690,3 +2690,56 @@ POST /chat/requests/unknown/cancel      → 404
 | R-97 | 组件测试使用轻量桩替代 Element Plus | 桩只用于隔离样式与第三方行为；交互逻辑（键盘/状态/事件）为组件自身代码，覆盖有效 |
 | R-98 | 覆盖率产物在 `coverage/` 与 `target/`（已 gitignore） | 已确认 `.gitignore` 含 `coverage/`、`target/` |
 | R-99 | 新增 devDependency `@vitest/coverage-v8@5.1.2` | 仅测试期使用，不进入运行时产物；与 vitest 5.1.2 版本对齐 |
+---
+---
+
+# 批次 38：TASK-041（前端关键组件测试：空态/错误态/交互）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 38） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-041 |
+| 结论 | **通过**（275 前端用例；覆盖率升至 83.01/71.4/72.39/83.16；**Vue warn = 0**；verify 6/6） |
+
+## B38.1 交付内容
+
+| 文件 | 用例 | 覆盖维度 |
+|---|---|---|
+| `test/ui-behavior.test.ts` | 11 | **MarkdownRenderer**：标题/代码块渲染 + 复制按钮注入、**XSS 载荷（script/img onerror/javascript: 链接）DOM 断言**、流式→结束切换、空内容不渲染；**SessionActions**：删除确认→DELETE + `removed` 事件、取消确认→零请求、置顶→PATCH + 成功提示、改名校验拒绝空标题；**SessionList**：点击冒泡 `open`（含多会话）；**ModelSelector**：选择后 emit `{providerId,modelKey}`、`disabled` 透传 |
+| `test/views.test.ts` | 7 | **ChatView**：无模型时「尚未配置 AI 供应商」空态、授权提示条文案、新建对话按钮存在且默认可用；**SettingsView**：版本与数据目录展示、隐私开关风险文案 + 默认关闭、无脏值时保存禁用/有脏值启用、语言固定 zh-CN 且说明只读 |
+
+## B38.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-75** | 代码块复制按钮在测试中不存在 | `watch(..., { flush:'post', immediate:true })` 的 `immediate` 在 setup 阶段同步执行，此时 `rootRef` 仍为 `null`，且后续 `html` 不再变化 → 永不注入 | 改为 `onMounted` 注入一次 + `watch`（非 immediate）处理更新 |
+| **D-76** | `views.test.ts` 全部报 `Cannot find module` | 在 ESM 测试里用了 `require()` | 改为顶层 `import { setEndpointProvider, resetEndpointCache }` |
+| **D-77** | 语言项断言失败 | `el-input` 桩不渲染 `model-value` | 断言改为「数据层 `app.language === 'zh-CN'` + 只读说明文案」 |
+| **D-78** | 测试输出 20 条 Vue warn（`injection "Symbol(router)" not found`、`Failed to resolve component: el-select/el-option`） | ModelSelector 调用 `useRouter` 但测试未 mock；`el-select` 等未注册桩 | mock `vue-router`；补齐 `el-select/el-option/el-option-group` 等桩 → **Vue warn 降为 0** |
+
+## B38.3 测试与覆盖率
+
+| 项 | 结果 |
+|---|---|
+| `npm run test:desktop` | **275 passed**（新增 18 例） |
+| Vue 警告 | **0**（全量运行统计） |
+| 前端覆盖率 | **83.01 / 71.4 / 72.39 / 83.16**（较 TASK-040 提升 ≈5 个百分点） |
+| 后端覆盖率 | 86.61% 行 / 70.44% 分支（维持） |
+| `npm run verify` | **6/6 PASS** |
+
+## B38.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 真实 Electron 窗口内的交互 | 由 TASK-042 E2E 覆盖 |
+| `ElMessageBox` 的真实弹窗视觉 | 用 mock 断言调用次数与参数；视觉留 TASK-042 |
+| 无障碍属性（aria-label） | 当前组件未显式设置 `aria-label`，按钮均有可读文本；如需严格 a11y 评审留 Sprint 4 或后续版本 |
+
+## B38.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-100 | 组件测试依赖桩件，与真实 Element Plus 行为存在差异 | 桩仅替代样式/第三方交互；被测逻辑均为组件自身代码 |
+| R-101 | `ensureCodeBlocks` 通过 DOM API 注入按钮 | 已在 D-75 修正时序；`querySelector('.code-copy')` 幂等防重复注入 |
+| R-102 | `useRouter` 在测试中被 mock | 仅验证 `push('/providers')` 一类副作用，路由真实行为由 TASK-042 覆盖 |

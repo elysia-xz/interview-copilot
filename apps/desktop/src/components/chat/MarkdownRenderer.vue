@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createThrottledRenderer, renderMarkdown } from '../../composables/useMarkdown'
 import { createCopyFeedback, extractCodeText } from '../../services/clipboard'
 
@@ -56,13 +56,22 @@ watch(
 )
 
 /** 渲染后给每个 <pre> 挂一个复制按钮（流式期间不挂，避免闪烁）。 */
+/**
+ * 首次挂载后注入一次（`immediate` 会在 setup 阶段执行，此时 DOM 还不存在，故用 onMounted）。
+ */
+onMounted(() => {
+  if (!props.streaming) {
+    enhanceCodeBlocks()
+  }
+})
+
 watch(
   () => [html.value, props.streaming] as const,
-  async ([, streaming]) => {
+  ([, streaming]) => {
     if (streaming) {
       return
     }
-    await Promise.resolve()
+    // flush: 'post' 已保证 DOM 更新完成，直接注入即可（无需额外微任务）
     enhanceCodeBlocks()
   },
   { flush: 'post' },

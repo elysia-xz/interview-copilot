@@ -54,7 +54,21 @@ const globalComponents = {
   'el-dropdown': PassthroughStub,
   'el-dropdown-menu': PassthroughStub,
   'el-dropdown-item': PassthroughStub,
+  'el-select': PassthroughStub,
+  'el-option': PassthroughStub,
+  'el-option-group': PassthroughStub,
+  'el-slider': PassthroughStub,
+  'el-radio-group': PassthroughStub,
+  'el-radio-button': PassthroughStub,
+  'el-input-number': PassthroughStub,
+  'el-pagination': PassthroughStub,
 }
+
+const routerPush = vi.fn()
+vi.mock('vue-router', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('vue-router')
+  return { ...actual, useRouter: () => ({ push: routerPush }) }
+})
 
 describe('UT-COMP-001 ChatInput 键盘与状态', () => {
   it('Enter 发送并清空输入', async () => {
