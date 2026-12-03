@@ -105,3 +105,61 @@
 | 2026-12-02 | TASK-006～TASK-009 完成（统一基础设施、SQLite/Flyway、令牌鉴权、Electron 骨架） | Lead |
 | 2026-12-01 | TASK-001～TASK-004 完成；首次提交 `4801240` | Lead |
 | 2026-11-30 | 建立本文件；登记第一阶段文档完成、Sprint 0 未开工 | Lead |
+
+---
+
+## Sprint 1 阶段验收（2026-12-03）
+
+### 任务完成情况
+
+| 任务 | 名称 | 状态 |
+|---|---|---|
+| TASK-015 | 凭据服务与 Windows Credential Manager（JNA） | DONE |
+| TASK-016 | DPAPI 降级、启动自检与掩码/脱敏 | DONE |
+| TASK-017 | 供应商 CRUD 服务与 REST 端点 | DONE |
+| TASK-018 | 模型 CRUD、同步与聚合端点 | DONE |
+| TASK-019 | AI 适配器接口与运行时装配 | DONE |
+| TASK-020 | OpenAI 兼容协议适配器 | DONE |
+| TASK-021 | Anthropic 协议适配器 | DONE |
+| TASK-022 | Gemini 协议适配器 | DONE |
+| TASK-023 | 供应商连通性测试与模型列表探针 | DONE |
+| TASK-024 | 提示词模板、上下文装配与 Token 估算 | DONE |
+| TASK-025 | 设置服务与默认设置项校验 | DONE |
+| TASK-026 | 会话/消息服务与 REST 端点 | DONE |
+| TASK-027 | SSE 流式问答服务端 | DONE |
+| TASK-028 | AI 适配器与 SSE 服务端集成测试 | DONE |
+
+### 质量门禁
+
+| 项 | 结果 |
+|---|---|
+| 后端测试 | **459 通过 / 0 失败**（连跑 5 次无 flaky，单次 ≈47 s） |
+| 前端测试 | 47 通过 |
+| `npm run verify` | 5/5 PASS（lint / 后端测试 / 前端测试 / jar / 前端构建） |
+| 集成用例 | `-Dgroups=integration` → 49 例通过 |
+
+### 主要架构变化
+
+- 新增 `security.credential`（CredMan + DPAPI 降级）、`provider`（供应商/模型 CRUD 与探针）、`prompt`、`settings`、`chat`（会话/消息/SSE 编排）、`ai.adapter`（三协议 SPI 与实现）六个模块。
+- 统一错误码链路：适配器 `AiProviderException` → `BusinessException` → HTTP 状态与 `details.fields`。
+- 凭据只存 Windows CredMan / DPAPI 文件；DB 仅 `credential_ref` + `key_hint`。
+
+### 遗留问题与技术债
+
+| # | 问题 | 影响 | 处置 |
+|---|---|---|---|
+| R-61 | 三协议均为本地桩验证，无真实账号联调 | 交付状态须如实披露 | V0.1 验收报告"尚未完成的验证" |
+| R-58/59/60 | 阻塞式流写、结束一次性落库、每请求一个心跳调度器 | 单机可接受 | 观察；必要时改异步 Servlet / 增量落库 / 共享调度器 |
+| R-52 | `setting`（实体）与 `settings`（服务）包并存 | 命名不够整齐 | 记入技术债，避免无谓重构 |
+| R-49 | 上下文预算按 `model_key` 全局取首条 | 重名模型时预算略偏 | 仅影响截断宽松度 |
+
+### 安全风险
+
+- 明文 Key 仅存在于内存与 CredMan/DPAPI，DB/日志零明文（多轮运行时检索 0 命中）。
+- 服务仅绑定 `127.0.0.1`，`X-ICP-Token` 全端点校验，CORS 白名单。
+- `ai_call_log` 结构上不含提示词/回答内容。
+
+### 下一阶段依赖
+
+- Sprint 2（TASK-029～042）依赖：`GET /settings`、`GET /prompts`、`/chat/sessions`、`POST /chat/completions`（SSE）、`POST /chat/requests/{id}/cancel` 均已就绪。
+- 前端需新增：SSE 客户端封装（EventSource/fetch 流读取）、问答页、会话侧边栏、设置页。
