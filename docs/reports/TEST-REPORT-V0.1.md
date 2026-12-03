@@ -2212,3 +2212,60 @@ POST /chat/requests/unknown/cancel      → 404
 | R-73 | 复制内容为 Markdown 原文而非渲染后纯文本 | 符合"可再次粘贴到编辑器"的使用习惯；如需纯文本可在 `copyText` 前做 `renderMarkdown` 去标签 |
 | R-74 | 代码块复制按钮由 DOM API 注入（非 Vue 模板） | 因内容来自 `v-html`，无法用模板渲染；已用事件监听 + 幂等标记避免重复注入 |
 | R-75 | 剪贴板内容不进日志 | 模块内无任何日志调用，已满足隐私要求 |
+---
+---
+
+# 批次 30：TASK-033（历史会话列表与搜索）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 30） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-033 |
+| 结论 | **通过**（140 前端用例全绿，新增 12 例；typecheck 0 error；verify 5/5） |
+
+## B30.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `views/HistoryView.vue` | 工具条（搜索框 + 归档三态切换）、列表、分页、三态（骨架/空/错误+重试）、打开会话 |
+| `components/history/SessionList.vue` | 列表容器 |
+| `components/history/SessionListItem.vue` | 单项：置顶星标、标题、相对时间（今天 HH:mm / 昨天 / MM-DD）、消息数、归档标记、scene 标签 |
+| `services/debounce.ts` | `createDebouncer`（trigger/flush/cancel/pending）+ `SEARCH_DEBOUNCE_MS=300` |
+
+**边界遵守**：本任务只做"列表 / 搜索 / 归档过滤 / 分页 / 打开"，置顶、归档、改名、删除、清空等**写操作留给 TASK-034**。
+
+## B30.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-66** | `<Star />`/`<ArrowRight />` 无法解析 | 项目只配置了 `ElementPlusResolver`，**没有 IconsResolver**；图标不会被自动导入 | 显式 `import { Star, ArrowRight } from '@element-plus/icons-vue'` |
+| **D-67** | 防抖逻辑内联在组件里，无法确定性测试 | 组件挂载测试需要 stub 全部 Element Plus 组件，脆弱且慢 | 抽出 `services/debounce.ts`，用 4 个纯单测覆盖 trigger/cancel/flush/pending，组件只调用它 |
+
+## B30.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 13 passed / Tests 140 passed**（新增 12 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| UT-HIST-001 防抖 | 4 | 连续输入只触发 1 次且带最后一次参数、跨窗口各触发、`cancel` 后不触发、`flush` 立即且只执行一次 |
+| UT-HIST-002 列表 | 5 | 分页/关键词/归档参数正确传递、省略时不出现在 query、写入 items+total、失败记录错误并抛出、**翻页替换而非累加（无重复/遗漏）** |
+| UT-HIST-003 消息 | 3 | 全量载入并设置当前会话、**afterSeq 增量按 seq 去重**、`selectSession(null)` 清空 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 140）。
+
+## B30.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 组件级挂载测试（点击列表项跳转） | 需 stub 大量 Element Plus 组件；核心行为（参数传递、去重）已在 store 层覆盖，跳转逻辑由 `openSession` 直连 `router.push` |
+| 真实后端联调（`%`/`_` 关键词） | 后端已由 TASK-026 的 `keywordWildcardIsTreatedLiterally` 用例覆盖；前端只负责透传 |
+| 骨架屏视觉 | 需真实窗口，留 TASK-042 |
+
+## B30.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-76 | 相对时间用本地时区解析后端 UTC 字符串 | `new Date(iso)` 会按本地时区正确换算；已对非法值返回 `—` |
+| R-77 | 分页为"替换式"而非无限滚动 | 与 API `{items,total,page,size}` 一致，翻页无重复；如改滚动加载需新增 append 语义 |
+| R-78 | 归档默认只看"未归档" | 符合常见预期；"全部"选项已提供 |
