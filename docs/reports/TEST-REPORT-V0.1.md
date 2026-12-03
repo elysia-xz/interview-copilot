@@ -1685,3 +1685,72 @@ GET /api/v1/prompts → 3 条
 | R-49 | 预算查询按 `model_key` 全局取第一条（拿不到 providerId） | V0.1 模型 key 通常唯一；若未来重名，预算只影响截断宽松度，不影响正确性 |
 | R-50 | 历史已清空但模板+问题仍超预算时只能 best-effort | 已记录 WARN 提示调大 `context_window` 或精简模板 |
 | R-51 | 端点测试改用内存凭据桩 | 真实 CredMan 读写仍由 TASK-015/016 专项测试覆盖，未降低存储层覆盖率 |
+---
+---
+
+# 批次 22：TASK-025（设置服务与默认设置项校验）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 22） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-025 |
+| 结论 | **通过**（349 后端用例全绿；运行时 GET/PUT/校验/重启持久化全部验证） |
+
+## B22.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `GET /api/v1/settings` | 返回 `{key:value}`（12 个键，稳定顺序）；库中缺失的键用基线 §6.2 默认值**只读回退**，不写库 |
+| `PUT /api/v1/settings` | 部分更新；**先整体校验再写入**（一个键非法则整批不写）；事务内逐键 upsert；返回更新后全量映射 |
+| `SettingKeys` | 12 个键名 + 默认值的唯一事实来源（与 Flyway V2 种子逐字一致） |
+| `SettingValidator` | 白名单 + 类型/范围校验；**一次性收集全部错误**；`details.fields:[{field,message}]` |
+| `SettingService` | 读取合并、部分更新、布尔/主题小写规范化、`updated_at` 由 SQL 更新；默认供应商/模型指向禁用项时 WARN 但不阻断 |
+
+**校验规则**：`app.theme∈{system,light,dark}`、`app.language` 固定 `zh-CN`、`chat.contextMessageLimit∈[1,100]`、`ui.floating.opacity∈[0.6,1.0]`、布尔键仅 `true|false`、`ai.defaultProviderId` 空或正整数、快捷键须为 accelerator 形态、未知键拒绝。
+
+## B22.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-46** | 启动即失败：`The alias 'AppSetting' is already mapped to 'com.interviewcopilot.setting.entity.AppSetting'` | TASK-007 时期已有 `setting`（单数）包与 `AppSetting`+`AppSettingMapper`，我新建了 `settings`（复数）包的同名类，MyBatis 类型别名冲突 | **删除重复实现**，复用既有 `AppSetting`/`AppSettingMapper`（其 `upsert` 早已就绪），`SettingService` 改依赖既有类型 |
+| **D-47** | 删除 XML 后仍报 `Could not resolve type alias ... settings.entity.AppSetting` | `target/classes` 残留旧编译产物 | `mvn clean` 全量重建 |
+
+## B22.3 测试结果
+
+`mvnw.cmd -B clean test` → **Tests run: 349, Failures: 0, Errors: 0, Skipped: 0**（新增 27 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `SettingValidatorTest`（UT-SET-001） | 13 | 12 键默认值、theme 三值+大小写、language 仅 zh-CN、limit 1/20/100 与 0/101/abc、opacity 0.6/0.92/1.0 与 0.5/1.1、四个布尔键、providerId 空/2/0/-1/abc、accelerator 合法与空/无修饰/双加号、未知键、null 值、**一次收集全部错误**、空 items |
+| `SettingServiceTest`（UT-SET-002/IT-SET-001） | 14 | GET 12 键与关键值、缺失行回退不写库、隐私默认 false、部分更新不污染其它键、持久化+updated_at、布尔小写规范化、幂等 upsert、非法值字段明细、**未知键整批不写**、language 拒绝、limit 双边界、空 items、需令牌、PUT 返回全量 |
+
+门禁：`npm run verify` → 5/5 PASS（lint / 后端 349 / 前端 47 / jar / 前端构建）。
+
+## B22.4 运行时验证（真实 jar，含重启）
+
+```text
+GET  /api/v1/settings                → 12 键；privacy.logPromptContent=false，theme=system，opacity=0.92
+PUT  {"app.theme":"dark","chat.contextMessageLimit":"30"}
+                                     → theme=dark，limit=30，未传的 opacity 仍为 0.92
+PUT  {"ui.floating.opacity":"0.5"}   → 400，field=ui.floating.opacity，msg=取值须在 0.6 到 1.0 之间
+PUT  {"app.bogus":"x"}               → 400
+进程重启后 GET                        → theme=dark，limit=30（持久化成立）
+日志检索 sk-/AIza-/0.5               → 0 命中
+```
+
+## B22.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 前端设置页联调 | Sprint 2（TASK-035 设置页） |
+| 快捷键实际注册校验 | TASK-045（本任务仅做格式校验） |
+| 主题切换的实际渲染 | Sprint 2 |
+
+## B22.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-52 | 包名 `setting`（单数）与 `settings`（复数）并存 | 既有 `setting.*` 承载实体/Mapper；新 `settings.*` 承载 Service/Controller。已在代码注释说明，暂不重命名以避免无谓改动 |
+| R-53 | 快捷键只做形态校验，不校验系统占用 | TASK-045 用 Electron `globalShortcut` 真实注册时校验并回退 |
+| R-54 | 默认供应商/模型允许指向禁用项（按契约） | 已 WARN；前端选择器需过滤禁用项（Sprint 2） |
