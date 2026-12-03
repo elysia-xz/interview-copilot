@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import ErrorNotice from '../components/common/ErrorNotice.vue'
 import ShortcutSettings from '../components/settings/ShortcutSettings.vue'
+import { createThemeController } from '../composables/useThemeController'
+import { normalizeThemePreference, type ThemePreference } from '../services/theme'
 import { present, type PresentedError } from '../composables/useErrorHandler'
 import { useSettingsStore, SETTING_LIMITS } from '../stores/settings'
 import type { AppInfo } from '@interview-copilot/shared'
@@ -14,6 +16,7 @@ import type { AppInfo } from '@interview-copilot/shared'
  * 保存时只提交变更键；失败回滚并展示统一错误。
  */
 const settings = useSettingsStore()
+const theme = createThemeController()
 const appInfo = ref<AppInfo | null>(null)
 const saveError = ref<PresentedError | null>(null)
 
@@ -27,6 +30,15 @@ const opacity = computed({
   get: () => settings.getNumber('ui.floating.opacity'),
   set: (value: number) => settings.set('ui.floating.opacity', String(value)),
 })
+
+/** 主题切换：立即生效并持久化；失败回滚并提示（TASK-048）。 */
+async function onThemeChange(value: string | number | boolean | undefined): Promise<void> {
+  const next: ThemePreference = normalizeThemePreference(String(value ?? ''))
+  const ok = await theme.setTheme(next)
+  if (!ok) {
+    ElMessage.error('主题保存失败，已恢复为原主题')
+  }
+}
 
 onMounted(async () => {
   try {
@@ -93,15 +105,14 @@ function onRetry(): void {
         <h3>通用</h3>
         <div class="settings-row">
           <label class="settings-row__label">主题</label>
-          <el-radio-group
-            :model-value="settings.get('app.theme')"
-            @update:model-value="(value: string | number | boolean | undefined) => settings.set('app.theme', String(value))"
-          >
+          <el-radio-group :model-value="theme.preference.value" @update:model-value="onThemeChange">
             <el-radio-button value="system">跟随系统</el-radio-button>
             <el-radio-button value="light">浅色</el-radio-button>
             <el-radio-button value="dark">深色</el-radio-button>
           </el-radio-group>
-          <span class="settings-row__hint">主题即时预览在 TASK-048 接入</span>
+          <span class="settings-row__hint">
+            立即生效并保存；「跟随系统」时系统切换深浅色会自动跟随（当前：{{ theme.resolved.value === 'dark' ? '深色' : '浅色' }}）
+          </span>
         </div>
         <div class="settings-row">
           <label class="settings-row__label">语言</label>

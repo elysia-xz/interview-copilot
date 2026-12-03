@@ -3125,3 +3125,71 @@ E2E 新增 2 例：
 | R-118 | 托盘图标为占位图（蓝底白条） | TASK-052 替换为正式图标（多尺寸 ico） |
 | R-119 | 菜单项回调未做 E2E 点击验证 | 依赖纯函数测试 + 代码审查；TASK-063 手工验收包含托盘操作 |
 | R-120 | `ICP_E2E` 探针存在于产物代码中 | 仅环境变量为 `1` 时挂载；不暴露任何写能力 |
+---
+---
+
+# 批次 45：TASK-048（主题三态切换）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 45） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-048 |
+| 结论 | **通过**（前端 369 用例；E2E 15/15；verify 7/7；修复 3 个真实缺陷） |
+
+## B45.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `src/services/theme.ts` | 纯函数：`resolveTheme`（偏好 × 系统深色 → 实际主题）、`normalizeThemePreference`（非法值→system）、`THEME_LABELS`、`DARK_MEDIA_QUERY` |
+| `src/composables/useTheme.ts` | `applyThemeToDocument`（同写 `data-theme` + `.dark` + `color-scheme`）、`watchSystemTheme`（`addEventListener` 优先，回退 `addListener`）、`syncNativeTheme`（失败静默） |
+| `src/composables/useThemeController.ts` | `init`（**带重试**加载设置→应用→监听系统）、`setTheme`（立即生效→持久化→失败回滚）、`dispose` |
+| `src/views/SettingsView.vue` | 主题三态单选接入 controller；失败提示「主题保存失败，已恢复为原主题」 |
+| `src/App.vue` | 启动用 controller 初始化，替换旧的 `ui.applyTheme` + 手写 matchMedia |
+| `tailwind.config.ts` | `darkMode: 'class'` |
+| `styles/element-theme.css` | 增加 `:root.dark` 变量块，保证只切 class 时配色也正确 |
+| `main/windows/native-theme.ts` + IPC `icp:window:set-native-theme` | 主进程 `nativeTheme.themeSource` 跟随设置 |
+
+## B45.2 双机制并存（设计说明）
+`data-theme` 驱动我方 CSS 变量与 Element Plus 变量；`.dark` class 驱动 Tailwind `darkMode:'class'`。两者同时写入，避免只能覆盖一半样式。`:root.dark` 与 `:root[data-theme='dark']` 定义相同值，防止只切其一导致配色错乱。
+
+## B45.3 实测缺陷与修复
+
+| # | 级别 | 现象 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-92** | **P1** | 重启后主题**丢失**，退回系统主题 | `theme.init()` 只在启动时 `settings.load()` 一次；后端/Preload 未就绪时失败即放弃，界面永远停在 system | 改为**最多 20 次 × 250 ms 重试**直到 `settings.loaded`（与供应商加载同款策略） |
+| **D-93** | P2 | `E2E-SET-001`（TASK-042 遗留）全量运行时失败 | 主题从本任务起改为「切换即保存」，不再走「保存」按钮，旧断言「选深色后保存可用」失效 | 该用例改用「上下文消息条数」验证脏值跟踪与保存链路（保留原验收意图），主题行为由 `theme.spec.ts` 覆盖 |
+| **D-94** | P2 | `E2E-SHORT-001` 全量运行时偶发失败 | 列表读取与主进程 `isRegistered` 是**两次独立观测**，中间可能跨越异步注册窗口 | 改为 `expect.poll` 等待两者一致（断言不变，只允许状态稳定） |
+| **D-95** | P3 | `ipc-contract.test.ts` 失败（15 → 16 通道） | 新增 `icp:window:set-native-theme` 属于契约变更 | 更新通道计数并注明任务来源 |
+| **D-96** | P3 | lint `prefer-const` | 测试中 `let preference` 未重新赋值 | 改 `const` |
+
+## B45.4 测试结果
+
+`npm run test:desktop` → **369 passed**（新增 14 例）。覆盖率 **84.34 / 73.58 / 75.34 / 84.68**。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 解析规则 | 4 | system×系统深浅、light/dark 强制、非法值归一、中文名映射 |
+| DOM 与监听 | 4 | `data-theme`+`dark` class 同步、`systemPrefersDark`、**system 下系统切换即时跟随**、light/dark 下系统切换不影响 |
+| 控制器 | 6 | init 读取并应用（重启保持）、setTheme 立即生效并 PUT、**失败回滚**、相同值不请求、同步 nativeTheme、设置键名一致 |
+
+E2E 新增 3 例：
+- **E2E-THEME-001**：选深色立即生效 → `performance.timeOrigin` 不变（**不重载页面**）→ 重启后仍深色；
+- **E2E-THEME-002**：选浅色 → `data-theme=light` 且无 `dark` class；
+- **E2E-THEME-003**：system 模式下 `emulateMedia` 切深/浅，**无需重启**即跟随。
+
+## B45.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 深浅色**视觉**抽查（对比度、白块） | 需人工观察截图；已通过统一 CSS 变量保证不写死颜色，视觉验收列入 TASK-063 |
+| 主进程 `nativeTheme` 对**原生滚动条**的影响 | 无法自动断言系统绘制结果；IPC 通道与 `normalizeThemeSource` 已单测 |
+| Windows 系统级主题切换的真实联动 | 用 `emulateMedia` 等价模拟；真实系统设置切换属手工验收 |
+
+## B45.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-121 | 启动时最多等待 5 s 加载设置 | 与供应商加载一致；超时仍可用（退回 system） |
+| R-122 | 主题切换失败只提示不重试 | 用户可再次点击；避免自动重试造成反复闪烁 |
+| R-123 | `:root.dark` 与 `:root[data-theme='dark']` 两处定义 | 值相同且有注释说明；后续若改色需同步（已记入技术债） |

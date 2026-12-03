@@ -21,6 +21,8 @@ export const IPC = {
   windowOpenMain: 'icp:window:open-main',
   windowSetAlwaysOnTop: 'icp:window:set-always-on-top',
   windowSetOpacity: 'icp:window:set-opacity',
+  // TASK-048：渲染层切换主题时同步主进程 nativeTheme（影响原生控件/滚动条）
+  windowSetNativeTheme: 'icp:window:set-native-theme',
 
   shortcutList: 'icp:shortcut:list',
   shortcutUpdate: 'icp:shortcut:update',
@@ -43,6 +45,7 @@ export const INVOKE_CHANNELS = [
   IPC.windowOpenMain,
   IPC.windowSetAlwaysOnTop,
   IPC.windowSetOpacity,
+  IPC.windowSetNativeTheme,
   IPC.shortcutList,
   IPC.shortcutUpdate,
   IPC.clipboardWriteText,
@@ -111,6 +114,10 @@ export interface ShortcutUpdateResult {
   conflict?: string
 }
 
+export interface SetNativeThemePayload {
+  theme: 'system' | 'light' | 'dark'
+}
+
 export interface OpenExternalPayload {
   url: string
 }
@@ -159,6 +166,8 @@ export interface IcpApi {
     openMain(): Promise<OkResult>
     setAlwaysOnTop(payload: SetAlwaysOnTopPayload): Promise<AlwaysOnTopResult>
     setOpacity(payload: SetOpacityPayload): Promise<OpacityResult>
+    /** TASK-048：同步主进程原生主题（system/light/dark）。 */
+    setNativeTheme(payload: SetNativeThemePayload): Promise<OkResult>
   }
   shortcut: {
     list(): Promise<ShortcutListResult>

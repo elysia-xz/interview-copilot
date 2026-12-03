@@ -78,9 +78,9 @@ test.describe('E2E-SET 设置读写', () => {
     }
   })
 
-  test('E2E-SET-001 修改主题并保存，重载后保持', async () => {
+  test('E2E-SET-001 修改设置并保存，重载后保持', async () => {
     launched = await launchApp()
-    const { page } = launched
+    const { page, endpoint } = launched
 
     await page.getByRole('button', { name: '设置' }).click()
     await expect(page.getByRole('heading', { name: '设置' })).toBeVisible()
@@ -89,19 +89,25 @@ test.describe('E2E-SET 设置读写', () => {
     const saveButton = page.getByRole('button', { name: '保存' })
     await expect(saveButton).toBeDisabled()
 
-    // 切换到深色主题
-    await page.getByText('深色', { exact: true }).click()
+    // 注意：主题从 TASK-048 起改为「切换即保存」，不再走「保存」按钮，
+    // 因此这里用「上下文消息条数」验证脏值跟踪与保存链路。
+    const contextInput = page.locator('input[type="number"]').first()
+    await contextInput.fill('30')
     await expect(saveButton).toBeEnabled()
     await saveButton.click()
 
     // 保存成功提示
     await expect(page.locator('.el-message')).toContainText('设置已保存', { timeout: 10_000 })
 
-    // 重载后仍是深色主题（读取自后端）
+    // 后端确实被写入
+    const settings = await api<Record<string, string>>(endpoint, '/settings')
+    expect(settings['chat.contextMessageLimit']).toBe('30')
+
+    // 重载后仍保持（读取自后端）
     await page.reload()
     await page.waitForLoadState('domcontentloaded')
     await page.getByRole('button', { name: '设置' }).click()
-    await expect(page.locator('.el-radio-button.is-active')).toContainText('深色', {
+    await expect(page.locator('input[type="number"]').first()).toHaveValue('30', {
       timeout: 15_000,
     })
   })

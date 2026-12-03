@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import FloatingLayout from './layouts/FloatingLayout.vue'
 import MainLayout from './layouts/MainLayout.vue'
 import { useUiStore } from './stores/ui'
+import { createThemeController } from './composables/useThemeController'
 
 /**
  * 根组件：按路由 meta.layout 选择布局。
@@ -20,16 +21,11 @@ const ui = useUiStore()
 const layout = computed(() => (route.meta.layout === 'floating' ? FloatingLayout : MainLayout))
 
 let unsubscribe: (() => void) | undefined
-let mediaQuery: MediaQueryList | undefined
-let mediaHandler: (() => void) | undefined
+// 主题：由设置项 app.theme 驱动（TASK-048），system 模式自动跟随系统
+const theme = createThemeController()
 
 onMounted(async () => {
-  ui.applyTheme()
-
-  // 跟随系统主题变化（仅 system 模式生效）
-  mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-  mediaHandler = (): void => ui.applyTheme()
-  mediaQuery.addEventListener('change', mediaHandler)
+  await theme.init()
 
   try {
     const endpoint = await window.icp.backend.getEndpoint()
@@ -45,9 +41,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   unsubscribe?.()
-  if (mediaQuery && mediaHandler) {
-    mediaQuery.removeEventListener('change', mediaHandler)
-  }
+  theme.dispose()
 })
 </script>
 

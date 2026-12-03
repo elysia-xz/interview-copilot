@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 
 import { IPC } from '@interview-copilot/shared'
 
@@ -64,6 +64,16 @@ export function registerWindowIpc(): void {
       return { ok: false, code: 'INVALID_ARGUMENT' }
     }
     setFloatingAlwaysOnTop(payload.value)
+    return { ok: true }
+  })
+
+  // TASK-048：主题同步（只影响原生控件与滚动条，不改变页面内容）
+  ipcMain.handle(IPC.windowSetNativeTheme, (_event, payload: { theme?: string }) => {
+    const theme = payload?.theme
+    if (theme !== 'system' && theme !== 'light' && theme !== 'dark') {
+      return { ok: false, code: 'INVALID_ARGUMENT' }
+    }
+    nativeTheme.themeSource = theme
     return { ok: true }
   })
 

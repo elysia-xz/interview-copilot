@@ -8,6 +8,7 @@ import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
 import { destroyFloatingWindow } from './windows/floating-window'
 import { createTray, destroyTray, installTrayProbe } from './windows/tray'
+import { applyNativeThemeFromSettings } from './windows/native-theme'
 import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
 import { registerIpcHandlers } from './ipc'
 import { registerShortcutIpc } from './ipc/shortcut'
@@ -89,6 +90,7 @@ if (!gotLock) {
     } else {
       log.info(`backend ready on port ${backend.getEndpoint().apiBase}`)
       // 托盘依赖后端设置（tray.enabled），放在 READY 之后创建（TASK-047）
+      void applyNativeThemeFromSettings(backend)
       void createTrayFromSettings(backend)
       installTrayProbe()
       // 快捷键需要 app ready 且设置已可从后端读取；失败不阻塞启动（TASK-045）

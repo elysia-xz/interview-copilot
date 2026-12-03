@@ -53,3 +53,21 @@
   /* 显式深色（与默认一致，供三态切换使用） */
   color-scheme: dark;
 }
+
+/*
+ * TASK-048：主题三态（system/light/dark）
+ * - `useTheme`/`useThemeController` 在 <html> 上同时写 `data-theme` 与 `.dark`；
+ * - `data-theme` 驱动本文件与 Element Plus 变量，`.dark` 驱动 Tailwind `darkMode: 'class'`；
+ * - 两套机制并存是为了同时覆盖 Element Plus（CSS 变量）与 Tailwind（class 选择器）。
+ */
+:root.dark {
+  /* 与 :root[data-theme='dark'] 等价，保证只切 class 时也有正确配色 */
+  --icp-surface: #0f1115;
+  --icp-surface-raised: #161a21;
+  --icp-border: #232936;
+  --icp-text: #e6e8ee;
+  --icp-text-muted: #8b93a7;
+  --icp-primary: #3b82f6;
+  --icp-danger: #d64b4b;
+  color-scheme: dark;
+}

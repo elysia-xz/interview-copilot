@@ -2202,7 +2202,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-THEME-001` — 主题解析/系统监听/持久化回滚、tokens 两套齐全。
   - `E2E-THEME-001` — 切换主题并重启保持（TASK-042 后自动化）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 45」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～047；下一步 TASK-048。
+> **当前进度（2026-12-03）**：Sprint 0/1/2 完成 + Sprint 3 已完成 TASK-043～048；下一步 TASK-049。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2821,7 +2821,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-045 | 全局快捷键注册与触发事件 | TASK-011、TASK-043 | 1d | FR-014 | DONE |
 | TASK-046 | 快捷键查看/修改与冲突处理 UI | TASK-045、TASK-037 | 1d | FR-014 | DONE |
 | TASK-047 | 系统托盘（菜单/显示主窗口/显示悬浮窗/退出） | TASK-011、TASK-043 | 0.5d | FR-002 | DONE |
-| TASK-048 | 主题切换（system/light/dark 与 tokens 持久化） | TASK-010、TASK-037 | 1d | FR-003 | TODO |
+| TASK-048 | 主题切换（system/light/dark 与 tokens 持久化） | TASK-010、TASK-037 | 1d | FR-003 | DONE |
 | TASK-049 | 供应商与模型管理 UI（CRUD/测试/同步/Key 掩码） | TASK-017、TASK-018、TASK-023、TASK-037 | 2d | FR-009、FR-010 | TODO |
 | TASK-050 | 设置页完善与关于页（透明度/置顶/隐私/数据目录/日志/版本） | TASK-037、TASK-047、TASK-048 | 1.5d | FR-003、FR-013 | TODO |
 | TASK-051 | 悬浮窗透明度与置顶 IPC 落地 | TASK-043、TASK-011 | 0.5d | FR-013 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 17 | Sprint 3（TASK-048 起） |
+| `TODO` | 16 | Sprint 3（TASK-049 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 47 | Sprint 0/1/2 + TASK-043～047 |
+| `DONE` | 48 | Sprint 0/1/2 + TASK-043～048 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

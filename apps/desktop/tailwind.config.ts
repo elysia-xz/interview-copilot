@@ -7,6 +7,8 @@ import type { Config } from 'tailwindcss'
  * 基础重置在 `src/styles/tailwind.css` 中自行维护。
  */
 export default {
+  // darkMode: 'class' —— 由 useTheme 在 <html> 上切换 .dark（TASK-048）
+  darkMode: 'class',
   content: ['./src/**/*.{vue,ts,html}'],
   preflight: false,
   theme: {

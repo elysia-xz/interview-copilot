@@ -13,6 +13,7 @@ import {
   type OpenExternalPayload,
   type SetAlwaysOnTopPayload,
   type SetOpacityPayload,
+  type SetNativeThemePayload,
   type ShortcutListResult,
   type ShortcutTriggeredPayload,
   type ShortcutUpdatePayload,
@@ -57,6 +58,8 @@ const api: IcpApi = {
       ipcRenderer.invoke(IPC.windowSetAlwaysOnTop, payload),
     setOpacity: (payload: SetOpacityPayload): Promise<OpacityResult> =>
       ipcRenderer.invoke(IPC.windowSetOpacity, payload),
+    setNativeTheme: (payload: SetNativeThemePayload): Promise<OkResult> =>
+      ipcRenderer.invoke(IPC.windowSetNativeTheme, payload),
   },
   shortcut: {
     list: (): Promise<ShortcutListResult> => ipcRenderer.invoke(IPC.shortcutList),

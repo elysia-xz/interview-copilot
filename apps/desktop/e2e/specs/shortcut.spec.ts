@@ -41,13 +41,24 @@ test.describe('E2E-SHORT 全局快捷键', () => {
     expect(toggle?.accelerator).toBe('CommandOrControl+Shift+Space')
     expect(quick?.accelerator).toBe('CommandOrControl+Shift+Enter')
 
-    // 主进程确认已向系统注册（可能因本机占用为 false，此时断言列表状态与真实状态一致）
-    const registered = await app.evaluate(async ({ globalShortcut }) => ({
-      toggle: globalShortcut.isRegistered('CommandOrControl+Shift+Space'),
-      quick: globalShortcut.isRegistered('CommandOrControl+Shift+Enter'),
-    }))
-    expect(toggle?.registered).toBe(registered.toggle)
-    expect(quick?.registered).toBe(registered.quick)
+    // 主进程确认已向系统注册（可能因本机占用为 false，此时断言列表状态与真实状态一致）。
+    // 注意：快捷键注册是**后端 READY 之后的异步动作**，两次观测之间可能跨越注册窗口，
+    // 因此用轮询等待两者一致（断言不变，只是允许状态稳定下来）。
+    await expect
+      .poll(
+        async () => {
+          const real = await app.evaluate(async ({ globalShortcut }) => ({
+            toggle: globalShortcut.isRegistered('CommandOrControl+Shift+Space'),
+            quick: globalShortcut.isRegistered('CommandOrControl+Shift+Enter'),
+          }))
+          const current = await listShortcuts(page)
+          const currentToggle = current.items.find((item) => item.action === 'toggle_floating')
+          const currentQuick = current.items.find((item) => item.action === 'quick_send')
+          return currentToggle?.registered === real.toggle && currentQuick?.registered === real.quick
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true)
   })
 
   test('E2E-SHORT-002 非法 accelerator 被拒绝且原快捷键不变', async () => {
