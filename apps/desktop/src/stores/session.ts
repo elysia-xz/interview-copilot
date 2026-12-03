@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { get, post, patch, del } from '../services/http'
+import { mergeBySeq } from '../composables/useAutoScroll'
 import type { PageResult } from '@interview-copilot/shared'
 
 /** 会话与消息（TASK-010 骨架；TASK-026/030 接入 API 与 SSE；TASK-034 管理操作）。 */
@@ -122,8 +123,8 @@ export const useSessionStore = defineStore('session', () => {
       if (afterSeq === undefined) {
         messages.value = data.items
       } else {
-        const known = new Set(messages.value.map((item) => item.seq))
-        messages.value = [...messages.value, ...data.items.filter((item) => !known.has(item.seq))]
+        // 增量补拉：按 seq 去重并保持升序（后到的覆盖先到的）
+        messages.value = mergeBySeq(messages.value, data.items)
       }
       currentSessionId.value = id
     } catch (error) {

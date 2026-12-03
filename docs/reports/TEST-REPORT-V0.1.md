@@ -2334,3 +2334,64 @@ POST /chat/requests/unknown/cancel      → 404
 | R-79 | 删除是硬删除、不可恢复 | 与 API.md 一致，已二次确认并写明"不可恢复"；如需回收站需新增表结构（超范围） |
 | R-80 | 置顶/归档后列表顺序需重新拉取才反映 | 当前仅更新被操作项；若需立即重排可在操作后调用 `loadSessions()`（代价是一次请求） |
 | R-81 | 并发修改（多窗口）可能 409 | 已提示"数据已被其他操作修改，请刷新后重试" |
+---
+---
+
+# 批次 32：TASK-035（消息增量加载、自动滚动与「回到底部」）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 32） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-035 |
+| 结论 | **通过**（171 前端用例全绿，新增 20 例；typecheck 0 error；verify 5/5） |
+
+## B32.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `composables/useAutoScroll.ts` | 纯函数状态机：`isNearBottom`（48 px 阈值）、`nextState`、`afterJumpToBottom`、`resetState`、`preserveScrollTop`、`mergeBySeq` |
+| `components/chat/MessageList.vue` | 滚动监听、跟随/暂停、**「回到底部」浮动按钮**（淡入）、「加载更多」入口、加载中提示；`defineExpose` 暴露 `scrollToBottom/jumpToBottom/captureForLoadMore/resetScroll` |
+| `stores/session.ts` | 增量补拉改用 `mergeBySeq`（去重 + 升序 + 后到覆盖先到） |
+| `views/ChatView.vue` | 切换会话时 `resetScroll()`，保证新会话从底部开始 |
+
+## B32.2 关键交互设计
+
+| 场景 | 行为 |
+|---|---|
+| 处于底部（≤48 px） | 新内容到达自动跟随滚动 |
+| 用户上滚离开底部 | 停止跟随，显示「回到底部」 |
+| 用户**手动**滚回底部 | 自动恢复跟随（无需点按钮） |
+| 点击「回到底部」 | 恢复跟随并立即滚到底 |
+| 切换会话 | 重置为跟随 + 滚到底 |
+| 到顶附近且 `hasMore` | 触发 `loadMore`（去重判断在父层） |
+| 加载更多后 | `preserveScrollTop` 补偿新增高度，视觉位置不跳 |
+
+## B32.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 15 passed / Tests 171 passed**（新增 20 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| UT-SCROLL-001 底部判定 | 4 | 恰好贴底、阈值边界（48/49）、内容不足一屏 |
+| UT-SCROLL-002 状态机 | 7 | 初始跟随、贴底保持、上滚暂停+显示按钮、继续上滚、**手动滚回自动恢复**、点按钮恢复、切换重置 |
+| UT-SCROLL-003 位置保持 | 3 | 高度差补偿、无变化不变、变小时不退化为负补偿 |
+| UT-SCROLL-004 增量合并 | 6 | 空增量、升序、去重、**同 seq 后到覆盖**、乱序输入、并集不丢消息 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 171）。
+
+## B32.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实滚动容器的 DOM 行为测试 | 需 jsdom + 真实布局（jsdom 无布局引擎，`scrollHeight` 恒为 0）；核心判定逻辑已用纯函数覆盖 |
+| 20+ 消息会话的首屏位置实测 | 需真实窗口与数据，留 TASK-042 端到端 |
+| "加载更早"的分页接口 | 后端 `messages` 接口为全量/`afterSeq` 语义（无 before 分页）；当前 `hasMore` 由调用方按需传入 |
+
+## B32.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-82 | jsdom 无法验证真实滚动 | 状态机纯函数化，DOM 仅做"读度量 + 赋值 scrollTop"，风险可控 |
+| R-83 | 后端无"向前分页"参数 | 消息量受单会话规模限制；如需真正的"加载更早"须扩展 API（超本任务范围） |
+| R-84 | 滚动事件未节流 | `scroll` 用 `passive`，处理函数仅做几次算术；如需可加 rAF 节流 |

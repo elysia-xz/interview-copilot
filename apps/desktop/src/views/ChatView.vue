@@ -63,7 +63,17 @@ watch(
   () => chat.messages.value.length,
   async () => {
     await nextTick()
+    // 跟随模式内部自行判断；这里只做兜底（首次进入/切换会话）
     listRef.value?.scrollToBottom()
+  },
+)
+
+/** 切换会话：重置滚动状态并滚到底（TASK-035）。 */
+watch(
+  () => sessionStore.currentSessionId,
+  async () => {
+    await nextTick()
+    await listRef.value?.resetScroll()
   },
 )
 

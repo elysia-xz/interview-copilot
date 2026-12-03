@@ -1758,7 +1758,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [ ] 长消息（>5000 字）渲染后滚动定位正确；无消息时显示空态。
 - **测试用例**：
   - `UT-CHAT-003` — 自动滚动暂停/恢复判定、`afterSeq` 合并去重。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 32」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～034；下一步 TASK-035。
+> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～035；下一步 TASK-036。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2803,7 +2803,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-032 | 答案复制（主/降级通道）与操作反馈 | TASK-030 | 0.5d | FR-017 | DONE |
 | TASK-033 | 历史会话列表与搜索 | TASK-026、TASK-030 | 1d | FR-015 | DONE |
 | TASK-034 | 会话置顶/归档/改名/删除/清空 | TASK-033 | 1d | FR-015 | DONE |
-| TASK-035 | 消息增量加载、自动滚动与"回到底部" | TASK-030 | 0.5d | FR-011 | TODO |
+| TASK-035 | 消息增量加载、自动滚动与"回到底部" | TASK-030 | 0.5d | FR-011 | DONE |
 | TASK-036 | 统一错误处理与中文文案映射 | TASK-029、TASK-026 | 1d | FR-011、FR-012 | TODO |
 | TASK-037 | 设置页与设置读写 UI | TASK-025、TASK-010 | 1d | FR-009 | TODO |
 | TASK-038 | 模型选择器与默认模型联动 | TASK-030、TASK-018 | 1d | FR-009、FR-011 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 30 | Sprint 2（TASK-035 起） |
+| `TODO` | 29 | Sprint 2（TASK-036 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 34 | Sprint 0 + Sprint 1 + TASK-029～034 |
+| `DONE` | 35 | Sprint 0 + Sprint 1 + TASK-029～035 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
