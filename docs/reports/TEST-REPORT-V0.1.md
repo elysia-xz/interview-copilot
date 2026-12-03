@@ -1972,3 +1972,57 @@ POST /chat/requests/unknown/cancel      → 404
 | R-61 | 无真实供应商验证 | 已在 V0.1 验收标准第 17 条披露；交付时须明确"仅桩验证" |
 | R-62 | 集成用例为 Windows 限定（部分类 `@EnabledOnOs(WINDOWS)`） | 与本产品仅支持 Windows 一致；CI 需 Windows runner |
 | R-63 | 桩场景与真实上游仍可能有差异（如 `stream_options` 兼容性） | 已在 TASK-020 记录；真实联调时补充容错 |
+---
+---
+
+# 批次 26：TASK-029（前端 HTTP 客户端与 SSE 解析器）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 26） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-029 |
+| 结论 | **通过**（82 前端用例全绿，其中新增 35 例；typecheck 0 error；verify 5/5） |
+
+## B26.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `services/http.ts` | 端点缓存（并发只取一次）、自动注入 `X-ICP-Token`、信封解析、`ApiError(code/message/details/traceId/status)`、网络/超时本地错误码、`AbortSignal` 合并、`get/post/put/patch/del` 便捷方法 |
+| `services/sse-parser.ts` | `postSse(path, body, handlers, signal)`：fetch POST + `Accept: text/event-stream`；`TextDecoder({stream:true})` 增量解码；按空行分帧；多行 `data:` 拼接；忽略 `:` 心跳；JSON data 解析；六类事件分派；`done`/`error` 终止读取；非 2xx 解析统一错误体；取消后释放 reader |
+| `SseFrameDecoder` / `parseFrame` / `parseData` | 纯函数，便于单测覆盖边界 |
+
+**为什么不用 `EventSource`**：它只支持 GET、不能带自定义头（`X-ICP-Token`）、不能带 JSON body，无法满足 `POST /chat/completions`。这也是 ADR-007 选择 `fetch + ReadableStream` 的原因。
+
+## B26.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-60** | 取消用例 `TestTimeoutError`（5 s 挂起） | 测试桩在 `signal` **已经 abort** 后才 `addEventListener`，该监听器永不触发，流永远不结束 | 桩先判断 `init.signal.aborted` 直接抛 `AbortError`；测试改为"等 fetch 建立后再 abort"，覆盖真实的读取中取消 |
+
+## B26.3 测试结果
+
+`npm run test`（apps/desktop）→ **Test Files 9 passed / Tests 82 passed**（新增 35 例）；`typecheck:web` → 0 error。
+
+| 测试文件 | 用例 | 覆盖 |
+|---|---|---|
+| `test/http.test.ts`（UT-HTTP-001） | 15 | 成功取 `data`、自动注入 Token 与 URL 前缀、`success=false` → `ApiError`（含 code/message/details/traceId/status）、网络错误→`COMMON_NETWORK_ERROR`、超时→`COMMON_TIMEOUT`、非 JSON 错误体降级、POST 序列化、DELETE 无 body、endpoint 未就绪、并发只取一次、reset 后重取、`joinUrl`/`parseEnvelope`/`toApiError`/`retryable` |
+| `test/sse-parser.test.ts`（UT-HTTP-002） | 14 | 单帧、多行 data 拼接、心跳注释、无 data 帧、默认 `message`、空格处理、非 JSON data、多帧切分、**跨 chunk 拆帧**、连续空行、CRLF、flush 残帧、六类事件顺序与字段、error 事件不吞、done 后停止读取、**UTF-8 多字节被切断仍正确解码** |
+| `test/sse-parser.test.ts`（UT-HTTP-003） | 6 | Abort 触发一次 `onAbort` 且不再回调、非 2xx 错误体→`ApiError`、网络异常经 `onError` 而非未处理 rejection、请求头与方法/体断言 |
+
+门禁：`npm run verify` → 5/5 PASS（lint / 后端 459 / 前端 82 / jar / 前端构建）。
+
+## B26.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实后端联调（渲染进程 → localhost SSE） | 需要启动完整 Electron + Java；留 Sprint 2 页面联调与 TASK-042 端到端 |
+| 浏览器 EventSource 兼容性 | 本项目不使用 EventSource，无此需求 |
+
+## B26.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-64 | `ApiError` 依赖后端错误码字符串 | 已与 `packages/shared/src/api.ts` 的 `ERROR_CODES` 对齐；后端新增码需同步 |
+| R-65 | fetch 流读取依赖 Chromium 实现 | Electron 45 内置 Chromium 已支持 `ReadableStream`；无需 polyfill |
+| R-66 | 超时与外部取消都表现为 `AbortError` | 用 `signal.aborted` 区分（已测），UI 提示文案不同 |

@@ -1562,7 +1562,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-HTTP-001` — 响应信封解析、`ApiError` 构造、token 注入。
   - `UT-HTTP-002` — SSE 分帧/多行 data/心跳/跨 chunk/UTF-8 边界。
   - `UT-HTTP-003` — Abort 取消语义与非 2xx 错误路径。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 26」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0 与 Sprint 1 全部完成（TASK-001～028）；下一步 Sprint 2 TASK-029 起。
+> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已启动（TASK-029）；下一步 TASK-030。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2797,7 +2797,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | ID | 任务名称 | 依赖 | 预估 | 需求 | 状态 |
 |---|---|---|---|---|---|
-| TASK-029 | 前端 HTTP 客户端与 SSE 解析器 | TASK-010、TASK-027 | 1d | FR-012 | TODO |
+| TASK-029 | 前端 HTTP 客户端与 SSE 解析器 | TASK-010、TASK-027 | 1d | FR-012 | DONE |
 | TASK-030 | 流式问答状态机与问答页主界面（useSseChat/ChatView） | TASK-029 | 1.5d | FR-011、FR-012 | TODO |
 | TASK-031 | Markdown 渲染、代码高亮与 XSS 清洗 | TASK-030 | 1d | FR-016 | TODO |
 | TASK-032 | 答案复制（主/降级通道）与操作反馈 | TASK-030 | 0.5d | FR-017 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 36 | Sprint 2 起（TASK-029～） |
+| `TODO` | 35 | Sprint 2（TASK-030 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 28 | Sprint 0 + Sprint 1 全部完成 |
+| `DONE` | 29 | Sprint 0 + Sprint 1 + TASK-029 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
