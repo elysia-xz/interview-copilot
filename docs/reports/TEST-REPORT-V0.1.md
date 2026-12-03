@@ -2269,3 +2269,68 @@ POST /chat/requests/unknown/cancel      → 404
 | R-76 | 相对时间用本地时区解析后端 UTC 字符串 | `new Date(iso)` 会按本地时区正确换算；已对非法值返回 `—` |
 | R-77 | 分页为"替换式"而非无限滚动 | 与 API `{items,total,page,size}` 一致，翻页无重复；如改滚动加载需新增 append 语义 |
 | R-78 | 归档默认只看"未归档" | 符合常见预期；"全部"选项已提供 |
+---
+---
+
+# 批次 31：TASK-034（会话置顶/归档/改名/删除/清空）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 31） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-034 |
+| 结论 | **通过**（151 前端用例全绿，新增 11 例；typecheck 0 error；verify 5/5） |
+
+## B31.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `stores/session.ts` | 新增 `setPinned`/`setArchived`/`renameSession`/`deleteSession`/`clearMessages`；改名本地先校验（非空 + ≤100）再发请求；清空后同步 `messageCount=0`、`lastMessageAt=null` |
+| `components/history/SessionActions.vue` | 悬浮「···」菜单：置顶/取消、归档/取消、重命名、清空消息、删除；**清空与删除均二次确认并写明影响**（"不可恢复"） |
+| `SessionListItem/SessionList` | 接入操作菜单并向上冒泡 `removed` 事件 |
+| `HistoryView` | 删除后刷新列表；当前页空且非首页时回退一页 |
+| `ChatView` | 头部展示当前会话的操作菜单；删除当前会话后 `reset()` + 清空选中 |
+
+## B31.2 关键实现决策
+
+| 决策 | 理由 |
+|---|---|
+| 改名在**本地先校验**再发请求 | 空/超长标题后端也会拒绝，但本地拦截能省一次往返，且 `ElMessageBox.prompt` 的 `inputValidator` 可即时提示 |
+| 清空/删除用 `ElMessageBox.confirm` 且 `type: warning/error` | 破坏性操作需视觉区分；确认文案包含条数与会话标题，避免误删 |
+| 用户取消确认 → **不发请求** | 测试用例 `calls.length` 断言无新增调用 |
+| 删除后 `total - 1` 并可选回退一页 | 避免出现空白页 |
+
+## B31.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 14 passed / Tests 151 passed**（新增 11 例）；`typecheck:web` → 0 error。
+
+| 用例 | 覆盖 |
+|---|---|
+| 置顶 / 取消置顶 | PATCH 请求体 `{pinned:true|false}`、列表项同步更新 |
+| 归档 / 取消归档 | PATCH `{archived:...}`、列表项同步 |
+| 改名 | 去首尾空格后提交、列表标题更新 |
+| 空标题 | 本地拒绝（"标题不能为空"）且**不发请求** |
+| 超长标题 | 本地拒绝（提示 100 字符）且**不发请求** |
+| 边界 | 恰好 100 字符允许 |
+| 删除会话 | DELETE 调用、列表移除、`total-1`、当前会话清空、消息清空 |
+| 删除非当前会话 | 不影响当前消息 |
+| 清空消息 | DELETE `/messages`、返回 `deletedCount=4`、消息清空、`messageCount=0`、`lastMessageAt=null` |
+| 409 冲突 | 错误原样抛出供 UI 提示 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 151）。
+
+## B31.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 确认弹窗的交互测试（点「取消」） | 需 stub `ElMessageBox`；已通过"取消分支直接 return、无请求"的代码结构与 store 层断言间接保证 |
+| 重启后置顶/归档持久化 | 后端 `PATCH` 已落库（TASK-026 集成测试覆盖），前端每次进入列表重新拉取 |
+| 操作菜单视觉 | 留 TASK-042 端到端 |
+
+## B31.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-79 | 删除是硬删除、不可恢复 | 与 API.md 一致，已二次确认并写明"不可恢复"；如需回收站需新增表结构（超范围） |
+| R-80 | 置顶/归档后列表顺序需重新拉取才反映 | 当前仅更新被操作项；若需立即重排可在操作后调用 `loadSessions()`（代价是一次请求） |
+| R-81 | 并发修改（多窗口）可能 409 | 已提示"数据已被其他操作修改，请刷新后重试" |

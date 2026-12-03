@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   open: [id: number]
+  removed: [id: number]
 }>()
 </script>
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{
       :session="session"
       :active="session.id === props.currentSessionId"
       @open="emit('open', $event)"
+      @removed="emit('removed', $event)"
     />
   </ul>
 </template>

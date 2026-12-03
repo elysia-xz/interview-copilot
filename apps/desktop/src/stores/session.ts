@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { get, post, patch, del } from '../services/http'
 import type { PageResult } from '@interview-copilot/shared'
 
-/** 会话与消息（TASK-010 骨架；TASK-026/030 接入 API 与 SSE）。 */
+/** 会话与消息（TASK-010 骨架；TASK-026/030 接入 API 与 SSE；TASK-034 管理操作）。 */
 export interface SessionSummary {
   id: number
   title: string
@@ -37,6 +37,9 @@ export interface MessageSummary {
   errorMessage?: string | null
   createdAt?: string
 }
+
+/** 标题上限（与 API.md §5.6.4 一致）。 */
+export const TITLE_MAX_LENGTH = 100
 
 export const useSessionStore = defineStore('session', () => {
   const sessions = ref<SessionSummary[]>([])
@@ -119,7 +122,6 @@ export const useSessionStore = defineStore('session', () => {
       if (afterSeq === undefined) {
         messages.value = data.items
       } else {
-        // 增量补拉：按 seq 去重后追加
         const known = new Set(messages.value.map((item) => item.seq))
         messages.value = [...messages.value, ...data.items.filter((item) => !known.has(item.seq))]
       }
@@ -132,27 +134,64 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  /** PATCH /chat/sessions/{id}。 */
+  /** 用服务端返回的最新对象替换列表中对应项。 */
+  function replaceSession(updated: SessionSummary): void {
+    sessions.value = sessions.value.map((session) =>
+      session.id === updated.id ? { ...session, ...updated } : session,
+    )
+  }
+
+  /**
+   * PATCH /chat/sessions/{id}（TASK-034）。
+   *
+   * @throws 400 标题非法；404 会话不存在；409 冲突
+   */
   async function updateSession(
     id: number,
     patchBody: { title?: string; pinned?: boolean; archived?: boolean },
   ): Promise<SessionSummary> {
+    if (patchBody.title !== undefined) {
+      const title = patchBody.title.trim()
+      if (!title) {
+        throw new Error('标题不能为空')
+      }
+      if (title.length > TITLE_MAX_LENGTH) {
+        throw new Error(`标题不能超过 ${TITLE_MAX_LENGTH} 个字符`)
+      }
+      patchBody = { ...patchBody, title }
+    }
     const updated = await patch<SessionSummary>(`/chat/sessions/${id}`, patchBody)
-    sessions.value = sessions.value.map((session) => (session.id === id ? updated : session))
+    replaceSession(updated)
     return updated
   }
 
-  /** DELETE /chat/sessions/{id}。 */
+  /** 置顶 / 取消置顶。 */
+  async function setPinned(id: number, pinned: boolean): Promise<SessionSummary> {
+    return updateSession(id, { pinned })
+  }
+
+  /** 归档 / 取消归档。 */
+  async function setArchived(id: number, archived: boolean): Promise<SessionSummary> {
+    return updateSession(id, { archived })
+  }
+
+  /** 改名。 */
+  async function renameSession(id: number, title: string): Promise<SessionSummary> {
+    return updateSession(id, { title })
+  }
+
+  /** DELETE /chat/sessions/{id}（级联删除消息）。 */
   async function deleteSession(id: number): Promise<void> {
     await del(`/chat/sessions/${id}`)
     sessions.value = sessions.value.filter((session) => session.id !== id)
+    total.value = Math.max(0, total.value - 1)
     if (currentSessionId.value === id) {
       currentSessionId.value = null
       messages.value = []
     }
   }
 
-  /** DELETE /chat/sessions/{id}/messages（清空消息）。 */
+  /** DELETE /chat/sessions/{id}/messages（清空消息，保留会话）。 */
   async function clearMessages(id: number): Promise<number> {
     const data = await del<{ sessionId: number; deletedCount: number }>(
       `/chat/sessions/${id}/messages`,
@@ -160,6 +199,12 @@ export const useSessionStore = defineStore('session', () => {
     if (currentSessionId.value === id) {
       messages.value = []
     }
+    // 同步列表中的 message_count / lastMessageAt，避免列表与详情不一致
+    sessions.value = sessions.value.map((session) =>
+      session.id === id
+        ? { ...session, messageCount: 0, lastMessageAt: null }
+        : session,
+    )
     return data.deletedCount
   }
 
@@ -180,6 +225,9 @@ export const useSessionStore = defineStore('session', () => {
     createSession,
     loadMessages,
     updateSession,
+    setPinned,
+    setArchived,
+    renameSession,
     deleteSession,
     clearMessages,
   }

@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import MessageList from '../components/chat/MessageList.vue'
 import ChatInput from '../components/chat/ChatInput.vue'
 import EmptyState from '../components/common/EmptyState.vue'
+import SessionActions from '../components/history/SessionActions.vue'
 import { FLUSH_CHARS, FLUSH_INTERVAL_MS } from '../composables/useSseChat'
 import { useSseChat } from '../composables/useSseChat'
 import { ElMessage } from 'element-plus'
@@ -89,6 +90,12 @@ async function onStop(): Promise<void> {
   await chat.cancel()
 }
 
+/** 当前会话被删除：清空本地消息状态，回到空会话。 */
+function onSessionRemoved(): void {
+  chat.reset()
+  sessionStore.selectSession(null)
+}
+
 async function onRetry(): Promise<void> {
   sessionStore.setStreaming(true)
   try {
@@ -107,6 +114,11 @@ async function onRetry(): Promise<void> {
       <el-tag v-if="sessionStore.currentSessionId" size="small" type="info">
         会话 #{{ sessionStore.currentSessionId }}
       </el-tag>
+      <SessionActions
+        v-if="sessionStore.currentSession"
+        :session="sessionStore.currentSession"
+        @removed="onSessionRemoved"
+      />
     </header>
 
     <el-alert

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, Star } from '@element-plus/icons-vue'
 import type { SessionSummary } from '../../stores/session'
+import SessionActions from './SessionActions.vue'
 
 /**
  * 单条历史会话（TASK-033）：标题、最后活动时间、消息数、置顶/归档标记。
@@ -13,6 +14,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   open: [id: number]
+  removed: [id: number]
 }>()
 
 /** 相对时间：今天显示 HH:mm，昨天显示"昨天"，更早显示 MM-DD。 */
@@ -68,6 +70,7 @@ const activityAt = computed(() => props.session.lastMessageAt ?? props.session.c
         </span>
       </div>
     </div>
+    <SessionActions :session="props.session" @removed="emit('removed', $event)" />
     <el-icon class="session-item__arrow"><ArrowRight /></el-icon>
   </li>
 </template>

@@ -92,6 +92,14 @@ async function openSession(id: number): Promise<void> {
   await router.push('/')
 }
 
+/** 会话被删除后刷新当前页（若当前页已空则回退一页）。 */
+async function onRemoved(): Promise<void> {
+  if (sessionStore.sessions.length === 0 && page.value > 1) {
+    page.value -= 1
+  }
+  await load()
+}
+
 function goChat(): void {
   void router.push('/')
 }
@@ -177,6 +185,7 @@ watch(archivedFilter, () => {
         :sessions="sessionStore.sessions"
         :current-session-id="sessionStore.currentSessionId"
         @open="openSession"
+        @removed="onRemoved"
       />
       <footer v-if="totalPages > 1" class="history-page__pager">
         <el-pagination
