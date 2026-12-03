@@ -1,3 +1,4 @@
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import vue from '@vitejs/plugin-vue'
@@ -35,9 +36,34 @@ function injectProductionCsp(): Plugin {
   }
 }
 
+/**
+ * 把主进程用到的静态资源复制到 `out/main`（TASK-058 修复）。
+ *
+ * 背景：electron-vite 只打包 TS，`electron/main/windows/splash.html` 不会自动出现在
+ * 产物里，导致打包版 `loadFile(out/main/splash.html)` 报 `ERR_FILE_NOT_FOUND`。
+ * 小文件用内联插件复制即可，不引入额外依赖。
+ */
+function copyMainAssets(): Plugin {
+  const assets = ['splash.html']
+  const sourceDir = resolve(__dirname, 'electron/main/windows')
+  return {
+    name: 'icp-copy-main-assets',
+    apply: 'build',
+    writeBundle() {
+      const outDir = resolve(__dirname, 'out/main')
+      mkdirSync(outDir, { recursive: true })
+      for (const asset of assets) {
+        const from = resolve(sourceDir, asset)
+        if (existsSync(from)) {
+          copyFileSync(from, resolve(outDir, asset))
+        }
+      }
+    },
+  }
+}
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), copyMainAssets()],
     resolve: { alias: sharedAlias },
     build: {
       rollupOptions: {

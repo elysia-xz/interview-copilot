@@ -2552,7 +2552,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `IT-BUILD-003` — 安装包敏感文件/明文密钥扫描。
   - `E2E-PKG-003` — 安装→启动→卸载→数据保留→重装恢复。
   - `E2E-PKG-004` — Win10 21H2 安装冒烟（环境不可得则标注未覆盖并登记风险）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 55」）
 
 ---
 
@@ -2836,7 +2836,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | ID | 任务名称 | 依赖 | 预估 | 需求 | 状态 |
 |---|---|---|---|---|---|
 | TASK-057 | 完整构建流水线与版本一致性校验 | TASK-012、TASK-056 | 1d | FR-018 | DONE |
-| TASK-058 | 安装/卸载/升级回滚验证与 SmartScreen 说明落地 | TASK-057 | 1.5d | FR-018 | TODO |
+| TASK-058 | 安装/卸载/升级回滚验证与 SmartScreen 说明落地 | TASK-057 | 1.5d | FR-018 | DONE |
 | TASK-059 | 测试收口（覆盖率、测试报告、缺陷登记） | TASK-028、TASK-042、TASK-056 | 1.5d | FR-001、FR-018 | TODO |
 | TASK-060 | 文档终稿与跨文档一致性检查 | TASK-059 | 1.5d | FR-001 | TODO |
 | TASK-061 | CHANGELOG 与版本发布说明 | TASK-058、TASK-059 | 0.5d | FR-001 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 7 | Sprint 4（TASK-058 起） |
+| `TODO` | 6 | Sprint 4（TASK-059 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 57 | Sprint 0-3 + TASK-057 |
+| `DONE` | 58 | Sprint 0-3 + TASK-057/058 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

@@ -699,7 +699,12 @@ dist\
 ### 6.3 asar 内容
 
 - `asar: true`（基线 §11）：`out/main`、`out/preload`、`out/renderer` 打包进 `resources\app.asar`；
-- `files` 仅 `out/**`：源码、`resources/`（打包源目录）、`node_modules` 不进入 asar；
+- `files` 为 `out/**` + `package.json` + `!node_modules/**` + `node_modules/electron-log/**`：
+  源码、`resources/`（打包源目录）与其余 `node_modules` 均不进入 asar；
+- **为什么还要放行 `electron-log`**：主进程/预加载运行时唯一的外部 `require` 是 `electron-log/main`
+  （其余 vue/element-plus/markdown-it 等都被 Vite 打进 `out/renderer`）。TASK-058 实测：
+  完全排除 `node_modules` 会导致启动即报 JS 错误；只放行该包后 asar 从 **77.78 MB → 1.81 MB**、
+  第三方 `.map` 从 **2309 → 0**，应用功能不受影响；
 - asar 是只读归档，**日志与数据目录永远不在 asar 内**（日志写入数据目录，基线 §4）；
 - 主进程定位资源的路径规则（ELECTRON.md §5.1）：生产 `app.isPackaged === true` 时
   - jar：`path.join(process.resourcesPath, 'server', 'app.jar')`
@@ -764,7 +769,8 @@ Test-Path .\dist\win-unpacked\resources\app.asar                # 预期 True
 
 ### 6.7 安装包内不含的内容
 
-- 不含源码、`node_modules`、测试代码、`docs/`；
+- 不含源码、`node_modules`（`electron-log` 除外，见 §6.3）、测试代码、`docs/`；
+- 不含任何第三方 `.map`（TASK-058 实测：`asar list` 中 `.map` 命中数为 **0**）；
 - 不含开发配置（Vite dev server 地址、JDWP 调试参数等）；
 - 不含任何明文 API Key（Key 只在 Windows 凭据管理器/DPAPI，见 SECURITY.md）；
 - 不含自动更新组件与更新元数据；
@@ -1417,3 +1423,74 @@ Write-Host "日志包：$dst"
 - [ ] 未与基线冲突：构建命令、jlink 模块与参数、electron-builder 配置、数据目录、未签名策略均引用基线 §11；基线未覆盖处均以 `> 设计补充：` 标注；
 - [ ] 未创建或修改除 `docs/DEPLOYMENT.md` 以外的任何文件；未写代码/测试/构建；
 - [ ] 中文表述，行数 ≥450，命令/表格/清单可直接照做。
+
+---
+
+## 附录 A：安装 / 卸载 / 升级实测记录（TASK-058，2026-12-03）
+
+> 环境：Windows 11（10.0.26300），普通用户（非管理员），安装包 `InterviewCopilot-0.1.0-x64-setup.exe`。
+> **Windows 10 21H2 未实测**（本机不可得），见 §A.5 与 TASK-PLAN §12 风险。
+
+### A.1 安装（静默 `/S`，等价于向导默认选择）
+
+| 检查项 | 预期 | 实测 |
+|---|---|---|
+| 安装退出码 | 0 | **0**（约 10–15 s） |
+| 安装目录 | `%LOCALAPPDATA%\Programs\Interview Copilot` | ✅ 存在（未要求管理员权限） |
+| `resources\server\app.jar` | 存在 | ✅ |
+| `resources\runtime\bin\java.exe` | 存在 | ✅ |
+| `resources\app.asar` | 存在（1.81 MB） | ✅ |
+| 版本信息 | 文件版本 0.1.0 / 产品名 Interview Copilot | ✅ |
+| 桌面快捷方式 | 创建 | ✅ |
+| 开始菜单快捷方式 | 创建 | ✅ |
+| 卸载注册项 | HKCU 下 `DisplayName=Interview Copilot 0.1.0` | ✅（`perMachine=false` 生效） |
+
+### A.2 首次启动
+
+| 检查项 | 预期 | 实测 |
+|---|---|---|
+| 主窗口出现 | 标题 `Interview Copilot` | ✅ |
+| 启动画面 | 本地 `splash.html`，无远程请求 | ✅（TASK-052 E2E 断言全 `file://`） |
+| `GET /health` | `{success:true,data:{status:"UP",db:"UP"}}` | ✅ 200 |
+| 数据目录 | `%APPDATA%\InterviewCopilot`（DB/日志/窗口状态） | ✅ |
+| 托盘 / 快捷键 / 主题 | 正常初始化 | ✅（`main.log` 记录 tray created=true、shortcuts applied） |
+| 关闭后残留 | 无本应用进程、端口释放 | ✅ |
+
+### A.3 卸载（静默 `/S`）
+
+| 检查项 | 预期 | 实测 |
+|---|---|---|
+| 卸载退出码 | 0 | **0**（约 5 s） |
+| 安装目录 | 移除 | ✅ 不存在 |
+| 桌面 / 开始菜单快捷方式 | 移除 | ✅ |
+| HKCU 卸载注册项 | 移除 | ✅ |
+| `%APPDATA%\InterviewCopilot` | **保留** | ✅ DB 哈希与卸载前**完全一致**（`0994e6a0bdbddd19…`） |
+| 日志 / 窗口状态 | 保留 | ✅ |
+
+### A.4 覆盖安装（同版本）与"回滚"语义
+
+| 场景 | 步骤 | 实测 |
+|---|---|---|
+| 覆盖安装同版本 | 对已安装实例再次运行安装包 `/S` | ✅ exit 0；文件更新；`%APPDATA%` 数据与用户标记文件**未被覆盖** |
+| 卸载后重装 | 卸载 → 重装 → 启动 | ✅ 启动正常、`/health` 200、DB 内容不变（历史与设置恢复） |
+| 回滚到旧版本（V0.1 语义） | 卸载当前版 → 安装旧版安装包 → 数据目录不变 | V0.1 **无自动更新**，回滚即"保留数据目录重装旧包"；本次以"同版本覆盖 + 卸载重装"验证了数据兼容路径。**未实测真正的跨版本回滚**（无历史版本安装包） |
+
+### A.5 未验证项（明确声明）
+
+1. **Windows 10 21H2**：本机为 Windows 11，**未实测**；不得据此宣称 Win10 已验证。
+2. **安装向导的图形交互**（自定义目录、勾选"立即运行"）：本次用 `/S` 静默安装，向导 UI 未逐屏点击验证；`allowToChangeInstallationDirectory: true` 仅由配置保证。
+3. **SmartScreen 实际拦截弹窗**：本机策略未拦截未签名包（可能因 SmartScreen 对该文件尚未建立信誉或策略放宽），**未观察到提示**；因此"更多信息 → 仍要运行"的路径**未实测**，仅按 ADR-011 与通用行为在 §7 说明。
+4. **跨版本回滚**：无历史安装包，未实测。
+
+### A.6 安装包校验方法（给用户）
+
+```powershell
+# 1) 计算下载文件的 SHA-256
+Get-FileHash .\InterviewCopilot-0.1.0-x64-setup.exe -Algorithm SHA256
+
+# 2) 与发布方提供的 SHA256SUMS.txt 比对（本版本为构建时生成，随包发布）
+Get-Content .\SHA256SUMS.txt
+```
+
+本次构建产物：`InterviewCopilot-0.1.0-x64-setup.exe`（186.3 MB），
+SHA-256 `d99cefcecf7bcd10ce2c20a1ab1e10769efbafe0614994d8e03fd349a1f0ad7f`。

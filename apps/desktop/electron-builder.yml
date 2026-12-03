@@ -9,10 +9,25 @@ directories:
   output: ../../dist
   buildResources: resources
 
-# 只打包构建产物，绝不包含源码 / node_modules 源码目录
+# 只打包构建产物，绝不包含源码 / node_modules
+#
+# TASK-058 修复：渲染层依赖已由 Vite 打包进 `out/renderer`，主进程只依赖 Electron 内置模块，
+# 因此运行时**不需要** `node_modules`。之前未排除导致：
+#   - asar 77.8 MB（其中大量第三方库）
+#   - 打入 2309 个第三方 `.map` 文件（违反"产物不含源码 map"）
+# 显式排除后安装包显著变小，且无 sourcemap 泄漏。
+#
+# 说明：主进程/预加载运行时**唯一**的外部依赖是 `electron-log`（仅此一个 require，
+# 其余 vue/element-plus/markdown-it 等都被 Vite 打进 `out/renderer`）。
+# 因此这里只放行 electron-log，其余 node_modules 一律不进包：
+#   - asar 从 77.8 MB 降到 1.7 MB；
+#   - 打包 0 个第三方 `.map`。
 files:
   - out/**
   - package.json
+  # 先整体排除 node_modules，再只放行 electron-log（顺序敏感：后者覆盖前者）
+  - '!node_modules/**'
+  - node_modules/electron-log/**
 
 asar: true
 

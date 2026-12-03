@@ -3835,3 +3835,74 @@ SHA256（第一次）：`93d957da360c8f01ac406b8094685fde1fc1ae4113780c7b8c7e7db
 | R-148 | 两次构建 SHA256 不同 | 属预期（时间戳）；已在报告中说明，不作为缺陷 |
 | R-149 | 安装包 196 MB 偏大（Electron + JRE + jar） | 已记录；进一步优化需换 JRE 裁剪策略或按需下载（架构变更，不在 V0.1） |
 | R-150 | 构建失败提示分支未逐项实测 | 已有通用异常包装；具体分支留待 TASK-063 手工验收 |
+---
+---
+
+# 批次 55：TASK-058（安装 / 卸载 / 覆盖升级验证）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 55） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-058 |
+| 结论 | **通过**（安装/启动/卸载/重装全链路实测；修复 2 个真实缺陷） |
+
+## B55.1 实测结果
+
+| 场景 | 步骤 | 结果 |
+|---|---|---|
+| 静默安装 | `setup.exe /S` | exit 0（约 10–15 s），安装到 `%LOCALAPPDATA%\Programs\Interview Copilot`，**未请求管理员权限** |
+| 安装内容 | 检查 4 个关键路径 | ✅ `Interview Copilot.exe`（版本 0.1.0）、`resources\server\app.jar`、`resources\runtime\bin\java.exe`、`resources\app.asar` |
+| 快捷方式 | 桌面 + 开始菜单 | ✅ 均创建 |
+| 卸载注册项 | HKCU | ✅ `DisplayName=Interview Copilot 0.1.0`（`perMachine=false` 生效） |
+| 首次启动 | 启动安装版 | ✅ 主窗口标题 `Interview Copilot`；`GET /health` → **200，status=UP** |
+| 数据落盘 | `%APPDATA%\InterviewCopilot` | ✅ DB/日志/窗口状态；`main.log` 记录 tray/shortcuts/theme |
+| 退出 | 关闭主窗口 | ✅ 端口释放、**无本应用进程残留** |
+| 卸载 | `Uninstall Interview Copilot.exe /S` | exit 0；安装目录、快捷方式、注册表项**全部移除** |
+| **数据保留** | 卸载后比对 | ✅ DB SHA256 前缀与卸载前**完全一致**（`0994e6a0bdbddd19…`）；marker/日志/窗口状态保留 |
+| 覆盖安装同版本 | 对已装实例再装 | ✅ exit 0；数据与用户标记文件未被覆盖 |
+| 卸载后重装 | 重装 → 启动 | ✅ `/health` 200；DB 内容不变（历史与设置恢复） |
+| smoke | `smoke.ps1 -Installed` | ✅ **16 PASS / 0 FAIL**（含安装布局 6 项） |
+
+## B55.2 修复的真实缺陷
+
+| # | 级别 | 问题 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-115** | **P0（打包版无法启动）** | 安装版启动即退出、无任何日志 | `splash.html` **从未被打进构建产物**（`out/main` 只有 `index.js`），`loadFile` 报 `ERR_FILE_NOT_FOUND`；且 `page loadFile` 的 Promise 拒绝未被处理，后续在主进程崩溃链路中表现为静默退出 | 在 `electron.vite.config.ts` 增加内联插件 `copyMainAssets()`（`writeBundle` 时把 `splash.html` 复制到 `out/main`），零新增依赖 |
+| **D-116** | **P1（体积/合规）** | asar **77.78 MB**，内含 **2309 个第三方 `.map`** | `files` 未排除 `node_modules`，electron-builder 把全部 production 依赖打包；但渲染层依赖已被 Vite 打包，运行时不需要 | `files` 改为 `out/**` + `package.json` + `!node_modules/**` + `node_modules/electron-log/**`（主进程唯一运行时外部依赖）；**asar 77.78 MB → 1.81 MB，`.map` 2309 → 0，安装包 196.2 → 186.3 MB**，功能不受影响 |
+
+## B55.3 排查过程中的环境因素（非产品缺陷）
+
+- 本机 shell 残留 `ELECTRON_RUN_AS_NODE=1`，导致 `Start-Process` 启动的 Electron 以 **Node 模式**运行，`require('electron')` 返回路径字符串 → 立即崩溃且无日志。清除该变量后恢复正常。**该变量由其它工具注入，不属于本产品问题**，已记录以免后续误判。
+
+## B55.4 安装包内敏感内容扫描（IT-BUILD-003）
+
+| 检查 | 结果 |
+|---|---|
+| `win-unpacked` 中 `*.map` / `.env` / `*.pfx` / `*.p12` / `*.pem` | **0 个**（唯一命中 `runtime\lib\security\blocked.certs` 属 JDK 自带的"被吊销 CA 列表"，非本项目证书） |
+| asar 内 `.map` | **0 个** |
+| asar 内明文密钥（`sk-…` / `AIza…` 正则） | **0 命中** |
+| 代码签名证书 | 未配置（ADR-011） |
+
+## B55.5 最终产物
+
+`InterviewCopilot-0.1.0-x64-setup.exe` — **186.3 MB**
+SHA-256：`d99cefcecf7bcd10ce2c20a1ab1e10769efbafe0614994d8e03fd349a1f0ad7f`
+
+## B55.6 未执行项（NOT RUN，明确声明）
+
+| 项 | 说明 |
+|---|---|
+| **Windows 10 21H2** | 本机为 Windows 11 (10.0.26300)，**未实测**；不得宣称 Win10 已验证 |
+| **SmartScreen 实际拦截弹窗** | 本机未拦截该未签名包（可能策略放宽/尚未建立信誉），**未观察到提示**，"更多信息→仍要运行"路径未实测 |
+| 安装向导逐屏交互 | 全程使用 `/S` 静默安装；`allowToChangeInstallationDirectory` 仅由配置保证 |
+| 跨版本回滚 | 无历史版本安装包，**未实测真正回滚**；以"同版本覆盖 + 卸载重装"验证数据兼容路径 |
+| 非管理员账号的 UAC 交互 | 当前用户为管理员组但安装到用户目录，未在其他标准用户账户实测 |
+
+## B55.7 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-151 | Win10 未实测 | 已在 DEPLOYMENT 附录 A.5 与本节声明；TASK-064 汇总 |
+| R-152 | SmartScreen 行为未实测 | 仅按 ADR-011 与通用行为说明；用户可用哈希校验 |
+| R-153 | 安装包 186 MB | Electron+JRE+jar 的固有体积；优化需架构变更（不在 V0.1） |

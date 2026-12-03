@@ -36,8 +36,9 @@ param(
     [string]$ExePath = '',
     [int]$Port = 18765,
     [string]$DataDir = '',
-    [int]$TimeoutSeconds = 60
-)
+    [int]$TimeoutSeconds = 60,
+    # 校验已安装版本的布局（TASK-058 安装验证用）
+    [switch]$Installed)
 
 $ErrorActionPreference = 'Stop'
 
@@ -217,6 +218,29 @@ if (Test-PortListening $Port) {
 }
 else {
     Add-Result 'PASS' '端口释放' ("{0} 已释放" -f $Port)
+}
+
+# ---------- 安装布局校验（TASK-058，仅 -Installed 时执行）----------
+if ($Installed) {
+    $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Interview Copilot'
+    Write-Host ''
+    Write-Host '=== 安装布局校验 ===' -ForegroundColor Cyan
+    $layout = @(
+        @{ Name = '安装目录'; Path = $installDir },
+        @{ Name = '主程序'; Path = (Join-Path $installDir 'Interview Copilot.exe') },
+        @{ Name = 'app.asar'; Path = (Join-Path $installDir 'resources\app.asar') },
+        @{ Name = 'server/app.jar'; Path = (Join-Path $installDir 'resources\server\app.jar') },
+        @{ Name = 'runtime/java.exe'; Path = (Join-Path $installDir 'resources\runtime\bin\java.exe') }
+    )
+    foreach ($item in $layout) {
+        if (Test-Path $item.Path) {
+            Add-Result 'PASS' $item.Name '存在'
+        } else {
+            Add-Result 'FAIL' $item.Name ('缺失：' + $item.Path)
+        }
+    }
+    $shortcut = Join-Path $env:USERPROFILE 'Desktop\Interview Copilot.lnk'
+    if (Test-Path $shortcut) { Add-Result 'PASS' '桌面快捷方式' '存在' } else { Add-Result 'FAIL' '桌面快捷方式' '缺失' }
 }
 
 # 汇总

@@ -12,11 +12,11 @@
 |---|---|
 | 项目 | Interview Copilot |
 | 当前版本 | V0.1 |
-| 当前阶段 | **Sprint 3 已完成**（TASK-043～056 全部 DONE）；下一阶段 Sprint 4（打包与发布） |
+| 当前阶段 | **Sprint 4 进行中**（TASK-057/058 已完成：安装包产出 + 安装/卸载实测通过） |
 | 已完成阶段 | 技术文档设计 + 架构一致性审查；**Sprint 0 全部 14 个任务** |
 | 更新时间 | 2026-12-02 |
 | 代码状态 | 可安装的 Windows 桌面应用骨架：Electron + Vue 3 前端、Spring Boot 后端、SQLite/Flyway、进程托管、NSIS 安装包 |
-| 任务进度 | **DONE 56 / 64**（Sprint 0/1/2/3 全部完成；剩余 8 项） |
+| 任务进度 | **DONE 58 / 64**（Sprint 0-3 + TASK-057/058；剩余 6 项） |
 | 验收结论 | `npm run verify` 5/5 PASS；`npm run smoke` 10 PASS / 0 FAIL；安装→启动→卸载全链路通过 |
 
 ---
@@ -85,7 +85,7 @@
 
 **Sprint 1 剩余（按依赖）**：
 
-1. **TASK-057**：Windows 安装包构建（electron-builder）
+1. **TASK-059**：全量测试执行与缺陷汇总
 2. Sprint 2 起点 TASK-029（问答交互界面）
 3. **TASK-019～023**：AI 适配器接口与三协议实现
 4. **TASK-024～028**：提示词、设置、会话/消息、SSE 服务端与集成测试
