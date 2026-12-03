@@ -69,11 +69,30 @@ npm.cmd run check:env
 # 2) 安装依赖（npm workspaces，一次装齐全仓库）
 npm.cmd install
 
-# 3) 启动开发（需 TASK-005/TASK-009/TASK-011 完成后可用）
+# 3) 启动开发（自动构建后端 jar 后启动 Electron）
 npm.cmd run dev
+
+# 4) 质量门禁（lint → 版本一致性 → 后端测试 → 前端测试 → 覆盖率 → 构建 → 产物体积）
+npm.cmd run verify
+
+# 5) 端到端测试（真实 Electron + 真实后端；AI 上游用本地桩，不访问外网）
+npm.cmd run test:e2e
+
+# 6) 构建 Windows 安装包（jar + 裁剪 JRE + 渲染层 + NSIS）
+npm.cmd run build:installer
 ```
 
-> 说明：Sprint 0 阶段部分根脚本为**显式未实现占位**（会打印 `not implemented` 并以非 0 退出），避免"空跑即通过"。
+> 产物：`dist\InterviewCopilot-0.1.0-x64-setup.exe`（约 186 MB）+ `dist\SHA256SUMS.txt`。
+> 安装、卸载、升级与 SmartScreen 说明见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 附录 A。
+
+### 当前状态（V0.1）
+
+| 维度 | 状态 |
+|---|---|
+| 任务 | TASK-001～064 全部完成（详见 [`docs/TASK-PLAN.md`](docs/TASK-PLAN.md) §10） |
+| 测试 | 后端 459、前端 448、E2E 31（+1 可选真实供应商），见 [`docs/reports/TEST-REPORT-0.1.0.md`](docs/reports/TEST-REPORT-0.1.0.md) |
+| 平台实测 | **Windows 11**；Windows 10 为兼容目标，**未实测** |
+| 签名 | 未签名（ADR-011），首次运行可能被 SmartScreen 提示 |
 
 ---
 
@@ -93,6 +112,7 @@ npm.cmd run dev
 | [ELECTRON.md](docs/ELECTRON.md) | 桌面端设计（IPC、窗口、快捷键、CSP） |
 | [SECURITY.md](docs/SECURITY.md) | 安全设计（威胁模型、密钥生命周期） |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | 开发指南（环境、脚本、规范、常见问题） |
+| [CONSISTENCY-REPORT.md](docs/CONSISTENCY-REPORT.md) | 跨文档一致性核验（基线 §15 的 12 项）与审查报告复验 |
 | [TEST-PLAN.md](docs/TEST-PLAN.md) | 测试计划 |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | 部署与打包 |
 | [TASK-PLAN.md](docs/TASK-PLAN.md) | 任务计划（TASK-001–TASK-064） |

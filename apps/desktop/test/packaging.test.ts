@@ -49,9 +49,13 @@ describe('electron-builder.yml fields (UT-BUILD-001)', () => {
     expect(config).toContain('output: ../../dist')
   })
 
-  it('packages only build output (no source/node_modules)', () => {
+  it('packages only build output and only the runtime-needed node_modules', () => {
     expect(config).toContain('- out/**')
-    expect(config).not.toMatch(/files:\s*[\s\S]*node_modules/)
+    // TASK-058：显式整体排除 node_modules，仅放行主进程唯一运行时依赖 electron-log。
+    // 断言的是"排除规则存在 + 没有其它依赖被放行"，而不是"完全不提 node_modules"。
+    expect(config).toMatch(/- '?!node_modules\/\*\*'?/)
+    const allowed = [...config.matchAll(/^\s*-\s*node_modules\/([^/\s]+)/gm)].map((m) => m[1])
+    expect(allowed).toEqual(['electron-log'])
   })
 
   it('enables asar', () => {

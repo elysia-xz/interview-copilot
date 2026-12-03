@@ -676,15 +676,18 @@ app.on('second-instance', () => {
 |---|---|---|---|
 | `icp:app:get-info` | invoke | — | `{version, platform:'win32', dataDir, isDev}` |
 | `icp:app:open-external` | invoke | `{url}` | `{ok}`，仅 http/https |
-| `icp:app:open-data-dir` | invoke | — | `{ok}` |
+| `icp:app:open-data-dir` | invoke | — | `{ok}`（E2E 模式下不真正打开资源管理器） |
+| `icp:app:open-log-dir` | invoke | — | `{ok, code?, message?}`；打开 `<dataDir>\logs`，目录缺失时回退到数据目录 |
 | `icp:backend:get-endpoint` | invoke | — | `{apiBase, token, status, message?}` |
 | `icp:event:backend-status` | event | — | `{status:'STARTING'\|'READY'\|'FAILED'\|'STOPPED', message?}` |
 | `icp:window:minimize` / `maximize` / `close` | invoke | — | `{ok}`（作用于发起窗口） |
 | `icp:window:is-maximized` | invoke | — | `{maximized}` |
 | `icp:window:toggle-floating` | invoke | — | `{visible}` |
 | `icp:window:open-main` | invoke | — | `{ok}` |
-| `icp:window:set-always-on-top` | invoke | `{enabled}` | `{enabled}`（仅悬浮窗） |
-| `icp:window:set-opacity` | invoke | `{opacity}` | `{opacity}`，范围 0.6–1.0 |
+| `icp:window:set-always-on-top` | invoke | `{enabled}` | `{ok, enabled, applied, target:'floating'}`（仅悬浮窗；未创建时 `applied:false`） |
+| `icp:window:set-opacity` | invoke | `{opacity}` | `{ok, opacity, applied, target:'floating'}`，范围 0.6–1.0（越界 clamp） |
+| `icp:window:set-native-theme` | invoke | `{theme:'system'\|'light'\|'dark'}` | `{ok}`；只改 `nativeTheme.themeSource`（原生控件/滚动条），不影响页面内容 |
+| `icp:event:window-maximized` | event | — | `{maximized:boolean}`；主窗口最大化/还原时广播，用于标题栏图标同步 |
 | `icp:shortcut:list` | invoke | — | `{items:[{action,accelerator,registered}]}` |
 | `icp:shortcut:update` | invoke | `{action,accelerator}` | `{ok, conflict?:string}` |
 | `icp:event:shortcut-triggered` | event | — | `{action:'toggle_floating'\|'quick_send'}` |
@@ -697,6 +700,7 @@ app.on('second-instance', () => {
 3. `icp:event:shortcut-triggered` 由主进程在全局快捷键触发时发送给悬浮窗（`quick_send` 时同时显示并聚焦悬浮窗）。
 4. `icp:backend:get-endpoint` 返回的 `token` 只允许在渲染进程内存中使用；`status` 与 `backend-status` 事件保持同构。
 5. 除上表外**不得新增通道**；需要新能力时先改基线与 `packages/shared/src/ipc.ts`，再改主进程/preload，最后改渲染层（顺序不可逆）。
+6. 通道数量随任务演进（当前 **17 个 invoke + 3 个 event**）：`set-native-theme`（TASK-048）、`open-log-dir` 与 `window-maximized`（TASK-052）均已在本表登记；`apps/desktop/test/ipc-contract.test.ts` 会断言通道集合与 preload 订阅一致。
 
 ### 7.2 preload 暴露的 `window.icp` 接口定义
 

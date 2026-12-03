@@ -250,9 +250,17 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
     expect(saveButton().attributes('disabled')).toBeDefined()
 
     const { useSettingsStore } = await import('../src/stores/settings')
-    useSettingsStore().set('app.theme', 'dark')
-    await flushPromises()
+    const settings = useSettingsStore()
+    /**
+     * 先等组件挂载时发起的 `settings.load()` 落定（`loaded=true` 在赋值之后才置位），
+     * 再写入脏值；随后只用 `nextTick` 刷新 DOM，**不再 flushPromises**，
+     * 避免已挂起的异步链再次覆盖脏值（`--coverage` 等慢速运行下曾必现）。
+     */
+    await vi.waitFor(() => expect(settings.loaded).toBe(true), { timeout: 3000, interval: 20 })
+    settings.set('app.theme', 'dark')
+    await wrapper.vm.$nextTick()
 
+    expect(settings.isDirty).toBe(true)
     expect(saveButton().attributes('disabled')).toBeUndefined()
   })
 

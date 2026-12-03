@@ -3972,3 +3972,67 @@ SHA-256：`d99cefcecf7bcd10ce2c20a1ab1e10769efbafe0614994d8e03fd349a1f0ad7f`
 ## B56.7 未验证场景（重申）
 
 Windows 10 兼容性、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、长时浸泡、跨版本回滚 —— 均**未验证**，不得视为通过。
+---
+---
+
+# 批次 57：TASK-060（文档终稿与跨文档一致性检查）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 57） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-060 |
+| 结论 | **通过**（基线 §15 的 12 项核验完成；P0 差异 0；审查报告 P0/P1 关闭率 100%） |
+
+## B57.1 交付产物
+
+| 文件 | 说明 |
+|---|---|
+| `docs/CONSISTENCY-REPORT.md`（**新增**） | 一致性报告：12 项核验表、自动核验结果、文档差异清单（含级别与处理）、审查报告 P0/P1 复验表、未关闭 P2/P3 |
+| `docs/ELECTRON.md` | **修复**：§7.1 通道表补 3 个已实现通道（`open-log-dir`、`set-native-theme`、`window-maximized`）；`set-opacity`/`set-always-on-top` 返回体更正为 `{ok, applied, target}`；§7.1 说明 6 记录通道总数（17 invoke + 3 event） |
+| `README.md` | **修复**：删除"根脚本为未实现占位"的过期说明；补 `verify`/`test:e2e`/`build:installer` 命令、产物与哈希位置、**当前状态（V0.1）** 表（含"Win10 未实测""未签名"）；文档索引补入一致性报告 |
+| `apps/desktop/test/packaging.test.ts` | **更新**：打包断言从"不得出现 node_modules"改为"必须存在 `!node_modules/**` 排除规则，且仅放行 `electron-log`"（TASK-058 契约变更后同步） |
+
+## B57.2 自动核验结果（零差异项）
+
+| 检查 | 结果 |
+|---|---|
+| 错误码 22 个 ↔ API.md | 缺 0 |
+| IPC 通道 20 个 ↔ ELECTRON.md | 修复后缺 **0** |
+| 设置键 10 个 ↔ ARCHITECTURE/API | 缺 0 |
+| 路由 6 条 + 兜底 | 一致 |
+| 版本 3 处（root/desktop/pom） | 均 `0.1.0`，且 `verify` 第 2 步持续校验 |
+| 端口/绑定 | `127.0.0.1` + `${ICP_PORT:18765}` 一致 |
+| DB 8 表 / 文件名 / PRAGMA | 一致 |
+| 产物名与路径 | `InterviewCopilot-0.1.0-x64-setup.exe`、`%APPDATA%\InterviewCopilot`、`%LOCALAPPDATA%\Programs\Interview Copilot` 均在 DEPLOYMENT 中出现 |
+
+## B57.3 审查报告 P0/P1 复验
+
+| 报告 | P0 | P1 | 复验结论 |
+|---|---|---|---|
+| review-plan-a / recheck-plan-a | 1 | 1 | **已关闭**（recheck 结论 PASS，P0=0/P1=0） |
+| review-plan-b / recheck-plan-b | 0 | 3 | **已关闭**（同上） |
+| review-core | 0 | 1（+R-01） | **已关闭**：平台范围表述一致（均标"Win10 未实测"）；ADR-019 已同步 PRD |
+| review-data | 0 | 2 | **已关闭**：删除顺序、标题长度跨文档一致 |
+| review-ai | 0 | 5 | **已关闭**：令牌语义对齐、明文 HTTP 策略一致、preload 方法名统一 `onStatus`、排障指引已移除、契约逐方法一致 |
+
+**P0/P1 关闭率：100%（9/9）**。
+
+## B57.4 收口期修复的测试缺陷
+
+| 编号 | 级别 | 现象 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-119** | P1（测试稳定性） | `views.test.ts` 的"脏值使保存按钮启用"在 `--coverage` 下**偶发失败**（3 次中 2 次） | SettingsView 挂载时发起的 `settings.load()` 晚于测试的 `set()`，把脏值覆盖回服务端值 | 先 `vi.waitFor(settings.loaded)` 等 load 落定，再 `set()`，随后只用 `nextTick` 刷新 DOM（不再 `flushPromises`）；同步补 `packaging.test.ts` 新契约断言。修复后 `--coverage` **连续 3 轮 448/448 通过** |
+
+## B57.5 门禁结果
+
+`npm run verify` → **8/8 PASS**（lint / version / server / desktop / coverage / build:server / build / bundle），
+前端覆盖率 81.76 / 73.63 / 71.1 / 82.68。
+
+## B57.6 未关闭项（P2/P3）
+
+CONSISTENCY-REPORT §5 登记 7 条（D-02～D-07），均为 P2/P3：自检清单待补两项、`UT-HIST-004` 缺编号注释、体积预期需标注实测、PRD 未提日志目录打开、Mermaid 渲染限制等。**不阻断发布**。
+
+## B57.7 未验证场景
+
+同批次 53/55：Win10、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、长时浸泡、跨版本回滚。
