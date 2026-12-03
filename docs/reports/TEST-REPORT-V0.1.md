@@ -3056,3 +3056,72 @@ E2E 10/10、`npm run verify -- -IncludeE2E` **7/7 PASS**。
 | R-115 | 录制态监听 `window` 的 `keydown`（capture），会吞掉页面其他快捷键 | 仅录制期间生效，且 `preventDefault + stopPropagation`；退出录制即移除监听 |
 | R-116 | 录制时不区分左右 Ctrl/Shift | Electron accelerator 本身不支持区分；符合平台约定 |
 | R-117 | `Super`（Win 键）组合可能被系统保留 | 注册失败会走冲突提示并回滚 |
+---
+---
+
+# 批次 44：TASK-047（系统托盘）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 44） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-047 |
+| 结论 | **通过**（前端 355 用例；E2E 12/12；verify 7/7） |
+
+## B44.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `main/windows/tray-menu.ts` | 纯函数：菜单模板（显示主窗口/显示悬浮窗/分隔/退出）、`shouldCreateTray`、`containsForbiddenTrayEntry`（红线回归断言） |
+| `main/windows/tray.ts` | `Tray` 创建（单实例复用）、`setToolTip`、右键菜单、单击=显示主窗口、`destroyTray`、E2E 只读探针（仅 `ICP_E2E=1`） |
+| `main/index.ts` | 后端 READY 后按 `tray.enabled` 创建；`before-quit` 先 `destroyTray()` |
+| `resources/tray.png` | 32×32 RGBA 占位图标，由 `scripts/generate-tray-icon.mjs` **纯代码生成**（可复现、无二进制黑盒）；真实图标在 TASK-052 定稿 |
+
+## B44.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **红线约束可测试化** | `containsForbiddenTrayEntry` 把"菜单不得出现隐藏/隐身/伪装/防截屏"变成**可断言函数**，并有反向用例防止断言空转 |
+| **设置不可用时默认启用** | 读不到 `tray.enabled` 时创建托盘——用户不该因脏数据失去入口 |
+| **"退出"走 `app.quit()`** | 复用既有退出流程（销毁托盘/注销快捷键/销毁悬浮窗/优雅关闭后端），不另写一套 |
+| **图标缺失降级** | 图标加载失败用空图，功能仍可用（只记 WARN，不崩） |
+| **E2E 探针隔离** | Electron 无"枚举托盘"API，仅在 `ICP_E2E=1` 暴露只读快照，不进产品运行时 |
+
+## B44.3 实测问题与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-90** | `E2E-SHORT-002` 在**全量运行**时失败、单独运行通过 | 断言把 `registered` 也做了等值比较，而注册是后端 READY 后的**异步**行为，`before` 快照可能早于注册完成 | 断言改为只比较 `action=accelerator`（"快捷键未被改动"的真实契约）；`registered` 受时机与本机占用影响，不适合等值断言 |
+| **D-91** | lint 报 `no-console` | 图标生成脚本用了 `console.log` | 改为 `process.stdout.write` |
+
+## B44.4 测试结果
+
+`npm run test:desktop` → **355 passed**（新增 12 例）。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 菜单模板 | 8 | 三项顺序与文案、仅"退出"有分隔线、tooltip 含产品名与「AI 辅助」、**菜单无红线词**、红线检测函数反向用例、单击=显示主窗口、动作名隔离 |
+| 启用开关 | 4 | 未设置/空/`true` 启用、`false` 不创建、非法值按启用处理 |
+
+E2E 新增 2 例：
+- **E2E-TRAY-001**：托盘存在、tooltip 正确、菜单为 `['显示主窗口','显示悬浮窗','退出']`、无「隐藏」字样；
+- **E2E-TRAY-002**：通过真实 `PUT /settings` 置 `tray.enabled=false` → 重启（同一数据目录）→ 托盘不存在。
+
+门禁：`npm run verify -- -IncludeE2E` → **7/7 PASS**（E2E 12 例 1.4 min）。
+
+## B44.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 托盘图标在 Windows 通知区域的**视觉**验收 | 需真人观察；E2E 只能断言托盘对象存在与菜单文案 |
+| 真实右键点击菜单项 | 托盘菜单由 OS 渲染，Playwright 无法点击；菜单项回调逻辑由纯函数 + 代码审查覆盖 |
+| 退出后通知区域无残留图标 | 需人工确认；`before-quit` 已调用 `destroyTray()` |
+| 高 DPI 下图标清晰度 | 32×32 单尺寸；TASK-052 定稿多尺寸 ico |
+
+## B44.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-118 | 托盘图标为占位图（蓝底白条） | TASK-052 替换为正式图标（多尺寸 ico） |
+| R-119 | 菜单项回调未做 E2E 点击验证 | 依赖纯函数测试 + 代码审查；TASK-063 手工验收包含托盘操作 |
+| R-120 | `ICP_E2E` 探针存在于产物代码中 | 仅环境变量为 `1` 时挂载；不暴露任何写能力 |

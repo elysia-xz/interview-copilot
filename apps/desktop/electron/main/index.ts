@@ -7,6 +7,7 @@ import { APP_DATA_DIR_NAME, APP_DATA_DIR_NAME_DEV } from '@interview-copilot/sha
 import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
 import { destroyFloatingWindow } from './windows/floating-window'
+import { createTray, destroyTray, installTrayProbe } from './windows/tray'
 import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
 import { registerIpcHandlers } from './ipc'
 import { registerShortcutIpc } from './ipc/shortcut'
@@ -87,6 +88,9 @@ if (!gotLock) {
         })
     } else {
       log.info(`backend ready on port ${backend.getEndpoint().apiBase}`)
+      // 托盘依赖后端设置（tray.enabled），放在 READY 之后创建（TASK-047）
+      void createTrayFromSettings(backend)
+      installTrayProbe()
       // 快捷键需要 app ready 且设置已可从后端读取；失败不阻塞启动（TASK-045）
       void registerShortcutsFromSettings(backend)
     }
@@ -103,6 +107,8 @@ if (!gotLock) {
   app.on('before-quit', (event) => {
     // 先注销全局快捷键，避免退出后组合键仍被占用（TASK-045）
     disposeShortcuts()
+    // 销毁托盘，避免退出后残留图标（TASK-047）
+    destroyTray()
     // 先销毁悬浮窗，避免退出时残留窗口/进程（TASK-043）
     destroyFloatingWindow()
     if (quitting) {
@@ -142,4 +148,27 @@ async function registerShortcutsFromSettings(backend: BackendManager): Promise<v
   } catch (error) {
     log.warn(`shortcut registration skipped: ${(error as Error).message}`)
   }
+}
+
+/**
+ * 按设置创建托盘（TASK-047）。
+ *
+ * `tray.enabled=false` 时不创建；读取失败按"启用"处理（用户不该因读不到设置而失去入口）。
+ */
+async function createTrayFromSettings(backend: BackendManager): Promise<void> {
+  let enabled: string | null = null
+  try {
+    const endpoint = backend.getEndpoint()
+    const response = await fetch(`${endpoint.apiBase}/settings`, {
+      headers: { 'X-ICP-Token': endpoint.token },
+    })
+    if (response.ok) {
+      const envelope = (await response.json()) as { data?: Record<string, string> }
+      enabled = envelope.data?.['tray.enabled'] ?? null
+    }
+  } catch (error) {
+    log.warn(`tray settings unavailable: ${(error as Error).message}`)
+  }
+  const created = createTray(enabled)
+  log.info(`tray created=${created}`)
 }

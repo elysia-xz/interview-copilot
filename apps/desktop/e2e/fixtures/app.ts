@@ -48,6 +48,8 @@ export async function launchApp(
   env.ICP_DATA_DIR = dataDir
   env.ICP_LOG_DIR = join(dataDir, 'logs')
   env.NODE_ENV = 'production'
+  // E2E 诊断钩子开关（主进程据此暴露只读状态探针）
+  env.ICP_E2E = '1'
 
   const app = await electron.launch({
     // 显式指定可执行文件：避免 Playwright 在 monorepo 中解析 electron 包路径失败

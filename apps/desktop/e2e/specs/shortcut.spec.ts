@@ -65,6 +65,10 @@ test.describe('E2E-SHORT 全局快捷键', () => {
     expect(invalid).toMatchObject({ ok: false })
 
     const after = await listShortcuts(page)
-    expect(after.items).toEqual(before.items)
+    // 只断言"快捷键未被改动"这一真实契约。
+    // `registered` 取决于异步注册时机与机器上是否已被占用，不适合做等值断言。
+    expect(after.items.map((item) => `${item.action}=${item.accelerator}`)).toEqual(
+      before.items.map((item) => `${item.action}=${item.accelerator}`),
+    )
   })
 })
