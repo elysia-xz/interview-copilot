@@ -2,8 +2,12 @@ import { BrowserWindow, ipcMain } from 'electron'
 
 import { IPC } from '@interview-copilot/shared'
 
+import {
+  setFloatingAlwaysOnTop,
+  setFloatingOpacity,
+  toggleFloatingWindow,
+} from '../windows/floating-window'
 import { focusMainWindow } from '../windows/main-window'
-import { notImplemented } from './app'
 
 function windowOf(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(event.sender)
@@ -49,7 +53,25 @@ export function registerWindowIpc(): void {
     return { ok: true }
   })
 
-  ipcMain.handle(IPC.windowToggleFloating, () => notImplemented(IPC.windowToggleFloating))
-  ipcMain.handle(IPC.windowSetAlwaysOnTop, () => notImplemented(IPC.windowSetAlwaysOnTop))
-  ipcMain.handle(IPC.windowSetOpacity, () => notImplemented(IPC.windowSetOpacity))
+  // TASK-043：悬浮窗控制
+  ipcMain.handle(IPC.windowToggleFloating, () => {
+    const { visible } = toggleFloatingWindow()
+    return { ok: true, visible }
+  })
+
+  ipcMain.handle(IPC.windowSetAlwaysOnTop, (_event, payload: { value?: boolean }) => {
+    if (typeof payload?.value !== 'boolean') {
+      return { ok: false, code: 'INVALID_ARGUMENT' }
+    }
+    setFloatingAlwaysOnTop(payload.value)
+    return { ok: true }
+  })
+
+  ipcMain.handle(IPC.windowSetOpacity, (_event, payload: { value?: number }) => {
+    if (typeof payload?.value !== 'number') {
+      return { ok: false, code: 'INVALID_ARGUMENT' }
+    }
+    const applied = setFloatingOpacity(payload.value)
+    return { ok: true, opacity: applied }
+  })
 }

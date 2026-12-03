@@ -36,7 +36,9 @@ const DESKTOP_ROOT = resolve(__dirname, '../..')
  * 说明：Electron 主进程会自行拉起 Java 后端并完成端口/令牌协商，
  * 因此这里只需等待渲染进程能拿到 endpoint。
  */
-export async function launchApp(options: { dataDir?: string } = {}): Promise<LaunchedApp> {
+export async function launchApp(
+  options: { dataDir?: string; keepDataDir?: boolean } = {},
+): Promise<LaunchedApp> {
   const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), 'icp-e2e-'))
 
   // 关键：某些环境预设了 ELECTRON_RUN_AS_NODE=1，会让 Electron 以纯 Node 模式运行而无窗口。
@@ -90,10 +92,13 @@ export async function launchApp(options: { dataDir?: string } = {}): Promise<Lau
     } catch {
       // 已关闭
     }
-    try {
-      rmSync(dataDir, { recursive: true, force: true })
-    } catch {
-      // 清理失败不影响结论
+    // keepDataDir：模拟"重启应用"时保留数据目录（几何持久化用例需要）
+    if (!options.keepDataDir) {
+      try {
+        rmSync(dataDir, { recursive: true, force: true })
+      } catch {
+        // 清理失败不影响结论
+      }
     }
   }
 

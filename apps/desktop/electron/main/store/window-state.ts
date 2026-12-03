@@ -59,7 +59,17 @@ export function saveWindowState(state: WindowState): void {
   try {
     const file = stateFile()
     mkdirSync(join(file, '..'), { recursive: true })
-    writeFileSync(file, JSON.stringify(state, null, 2), 'utf-8')
+    // 必须与已有内容合并：`floating` 等其它窗口的几何不能因为主窗口保存而丢失
+    // （曾因此导致悬浮窗位置无法恢复，TASK-043 E2E 发现）。
+    let current: Record<string, unknown> = {}
+    if (existsSync(file)) {
+      try {
+        current = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
+      } catch {
+        current = {}
+      }
+    }
+    writeFileSync(file, JSON.stringify({ ...current, ...state }, null, 2), 'utf-8')
   } catch {
     // 写盘失败不影响运行；下次启动用默认几何
   }
@@ -110,5 +120,63 @@ export function createWindowStateSaver(delayMs = 300): (state: WindowState) => v
     if (typeof timer.unref === 'function') {
       timer.unref()
     }
+  }
+}
+
+/** 悬浮窗几何（TASK-043）。与主窗口分开存放，互不影响。 */
+export interface FloatingBounds {
+  width: number
+  height: number
+  x?: number
+  y?: number
+}
+
+/**
+ * 读取悬浮窗几何。
+ *
+ * 兼容旧文件：老版本 `window-state.json` 只有主窗口字段，此时返回 null（用默认位置）。
+ */
+export function loadFloatingBounds(): FloatingBounds | null {
+  const file = stateFile()
+  if (!existsSync(file)) {
+    return null
+  }
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf-8')) as { floating?: Partial<FloatingBounds> }
+    const floating = raw.floating
+    if (!floating || !isFiniteNumber(floating.width) || !isFiniteNumber(floating.height)) {
+      return null
+    }
+    const bounds: FloatingBounds = {
+      width: Math.round(floating.width),
+      height: Math.round(floating.height),
+    }
+    if (isFiniteNumber(floating.x) && isFiniteNumber(floating.y)) {
+      bounds.x = Math.round(floating.x)
+      bounds.y = Math.round(floating.y)
+    }
+    return bounds
+  } catch {
+    return null
+  }
+}
+
+/** 写入悬浮窗几何（保留主窗口字段）。 */
+export function saveFloatingBounds(bounds: FloatingBounds): void {
+  try {
+    const file = stateFile()
+    mkdirSync(join(file, '..'), { recursive: true })
+    let current: Record<string, unknown> = {}
+    if (existsSync(file)) {
+      try {
+        current = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
+      } catch {
+        current = {}
+      }
+    }
+    current.floating = bounds
+    writeFileSync(file, JSON.stringify(current, null, 2), 'utf-8')
+  } catch {
+    // 写盘失败不影响运行
   }
 }

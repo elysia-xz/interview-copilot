@@ -2816,3 +2816,62 @@ POST /chat/requests/unknown/cancel      → 404
 | R-103 | E2E 依赖已构建产物与 Electron 二进制 | `test:e2e` 会先 `build:server`+`build`；Electron 二进制缺失时给出明确提示（D-83 已记录） |
 | R-104 | 组件级测试用 `baseUrl` 而真实用 `apiBase`，曾导致漏测 | 已补回归用例；后续新增契约字段应同时改类型与测试 |
 | R-105 | E2E 串行执行约 33 s，随用例增长会变慢 | 保持 workers=1（Electron 全局资源冲突）；必要时按 spec 分组并行 |
+---
+---
+
+# 批次 40：TASK-043（悬浮窗窗口实现）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 40） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-043 |
+| 结论 | **通过**（单测 297 全绿；E2E 新增 2 例通过；并修复 2 个真实缺陷） |
+
+## B40.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `windows/floating-geometry.ts` | 纯函数：`clampSize`（380×260–900×720）、`defaultPosition`（右下角 24 px）、`sanitizeFloating`（越界丢弃坐标）、`nextToggleAction`（显示/隐藏状态机） |
+| `windows/floating-window.ts` | frameless、默认置顶（`floating` 层级）、520×420、可缩放可移动、关闭即隐藏、`page-title-updated` 拦截并固定标题「Interview Copilot — AI 辅助」、几何变化即持久化、退出前 `destroy` |
+| `store/window-state.ts` | 新增 `loadFloatingBounds`/`saveFloatingBounds`（`floating` 键），**保存主窗口时与已有内容合并** |
+| `ipc/window.ts` | `toggle-floating`（返回真实 `visible`）、`set-always-on-top`、`set-opacity`（0.6–1.0 夹取） |
+| `main/index.ts` | `before-quit` 先 `destroyFloatingWindow()` 再优雅关闭后端 |
+| `e2e/specs/floating.spec.ts` | E2E-WIN-001（toggle 显隐、关闭仅隐藏、尺寸 520×420）、E2E-WIN-002（几何写入+重启恢复） |
+
+## B40.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-84** | 悬浮窗与主窗口**标题相同**，无法区分 | 页面 `<title>` 会覆盖 `BrowserWindow` 的 `title` 选项 | 监听 `page-title-updated` → `preventDefault()` 并固定标题为「Interview Copilot — AI 辅助」 |
+| **D-85** | 悬浮窗几何**无法恢复**（重启后回到 520×420） | `saveWindowState()` 整体覆盖 `window-state.json`，把 `floating` 键冲掉 | 保存时与已有 JSON 合并；E2E 用 `keepDataDir` 模拟真实重启验证 |
+
+## B40.3 测试结果
+
+| 项 | 结果 |
+|---|---|
+| 前端单测 | **297 passed**（新增 17 例几何/状态机） |
+| E2E | **8 例全绿**（原 6 + 悬浮窗 2），悬浮窗用例 23 s |
+| 覆盖率 | 83.11 / 71.73 / 72.93 / 83.24（门禁 70/60） |
+| 后端 | 459 用例 + JaCoCo 门禁 |
+| `npm run verify` | **6/6 PASS** |
+
+关键断言：
+- `clampSize` 上下限与取整；`sanitizeState` 屏幕内保留 / 完全越界丢弃 / 第二屏不误判；
+- E2E 断言 `#/floating` 窗口存在、尺寸 `[520,420]`、`close()` 后窗口仍在、`window-state.json` 含 `floating: {640,500}` 且重启后恢复。
+
+## B40.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 拖拽手感与 `-webkit-app-region` 实测 | 需真人鼠标拖拽；E2E 只能验证窗口可移动/可缩放 |
+| 置顶层级在真实会议软件之上的表现 | 受 OS 与第三方软件影响，需手工验收（列入 TASK-063） |
+| 多显示器 DPI 缩放下几何精度 | 单屏环境，未验证 125%/150% 缩放 |
+
+## B40.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-106 | 置顶使用 `'floating'` 层级，极端情况下仍可能被更高层级窗口覆盖 | 属 OS 行为；提供 `set-always-on-top` 供用户关闭 |
+| R-107 | 悬浮窗渲染层尚未接入问答（当前加载现有 `FloatingView`） | 由 TASK-050/051 接入流式问答与快捷操作 |
+| R-108 | 关闭仅隐藏，用户可能误以为已退出 | 托盘/主窗口提供退出入口（TASK-047） |

@@ -6,6 +6,7 @@ import { APP_DATA_DIR_NAME, APP_DATA_DIR_NAME_DEV } from '@interview-copilot/sha
 
 import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
+import { destroyFloatingWindow } from './windows/floating-window'
 import { registerIpcHandlers } from './ipc'
 import { applyContentSecurityPolicy } from './security/csp'
 import { createMainWindow, focusMainWindow } from './windows/main-window'
@@ -95,6 +96,8 @@ if (!gotLock) {
   // 3) 优雅退出：只处理一次，避免重复弹窗/卡死
   let quitting = false
   app.on('before-quit', (event) => {
+  // 先销毁悬浮窗，避免退出时残留窗口/进程（TASK-043）
+  destroyFloatingWindow()
     if (quitting) {
       return
     }
