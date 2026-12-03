@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { get, post, patch, del } from '../services/http'
 import { mergeBySeq } from '../composables/useAutoScroll'
+import { buildAutoTitle, isDefaultTitle, DEFAULT_SESSION_TITLE } from '../services/session-title'
 import type { PageResult } from '@interview-copilot/shared'
 
 /** 会话与消息（TASK-010 骨架；TASK-026/030 接入 API 与 SSE；TASK-034 管理操作）。 */
@@ -51,6 +52,8 @@ export const useSessionStore = defineStore('session', () => {
   const loadingSessions = ref(false)
   const loadingMessages = ref(false)
   const lastError = ref<string | null>(null)
+  /** 用户手动改过标题的会话 id（仅 UI 状态，不持久化；TASK-039）。 */
+  const manuallyRenamed = ref<Set<number>>(new Set())
 
   const currentSession = computed(
     () => sessions.value.find((session) => session.id === currentSessionId.value) ?? null,
@@ -135,6 +138,40 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  /** 新建对话：清空当前会话，进入空态（TASK-039）。 */
+  function newChat(): void {
+    currentSessionId.value = null
+    messages.value = []
+    lastError.value = null
+  }
+
+  /**
+   * 首问后按需自动设置标题（TASK-039）。
+   *
+   * 条件：开关开启 + 当前标题仍是默认 + 用户未手动改名。
+   * 返回是否真的发起了 PATCH。
+   */
+  async function applyAutoTitle(
+    id: number,
+    question: string,
+    options: { autoTitleEnabled: boolean },
+  ): Promise<boolean> {
+    if (!options.autoTitleEnabled || manuallyRenamed.value.has(id)) {
+      return false
+    }
+    const session = sessions.value.find((item) => item.id === id)
+    if (!session || !isDefaultTitle(session.title)) {
+      return false
+    }
+    const title = buildAutoTitle(question)
+    if (title === DEFAULT_SESSION_TITLE || title === session.title) {
+      return false
+    }
+    const updated = await patch<SessionSummary>(`/chat/sessions/${id}`, { title })
+    replaceSession(updated)
+    return true
+  }
+
   /** 用服务端返回的最新对象替换列表中对应项。 */
   function replaceSession(updated: SessionSummary): void {
     sessions.value = sessions.value.map((session) =>
@@ -176,9 +213,11 @@ export const useSessionStore = defineStore('session', () => {
     return updateSession(id, { archived })
   }
 
-  /** 改名。 */
+  /** 改名（手动改名后不再被自动标题覆盖）。 */
   async function renameSession(id: number, title: string): Promise<SessionSummary> {
-    return updateSession(id, { title })
+    const updated = await updateSession(id, { title })
+    manuallyRenamed.value = new Set([...manuallyRenamed.value, id])
+    return updated
   }
 
   /** DELETE /chat/sessions/{id}（级联删除消息）。 */
@@ -221,6 +260,9 @@ export const useSessionStore = defineStore('session', () => {
     currentSession,
     selectSession,
     appendMessage,
+    newChat,
+    applyAutoTitle,
+    manuallyRenamed,
     setStreaming,
     loadSessions,
     createSession,

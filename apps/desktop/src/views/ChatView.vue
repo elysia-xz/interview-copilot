@@ -13,6 +13,7 @@ import { useSseChat } from '../composables/useSseChat'
 import { ElMessage } from 'element-plus'
 import { useSessionStore } from '../stores/session'
 import { useProviderStore } from '../stores/provider'
+import { useSettingsStore } from '../stores/settings'
 import { useUiStore } from '../stores/ui'
 
 /**
@@ -24,6 +25,7 @@ import { useUiStore } from '../stores/ui'
 const ui = useUiStore()
 const providerStore = useProviderStore()
 const sessionStore = useSessionStore()
+const settingsStore = useSettingsStore()
 const { streaming: _streaming } = storeToRefs(sessionStore)
 
 const chat = useSseChat()
@@ -123,10 +125,38 @@ async function onSend(question: string): Promise<void> {
       providerId: selection.value.providerId,
       modelKey: selection.value.modelKey,
     })
+    // 首问后按需自动标题（仅当仍是默认标题且用户未手动改名）
+    const newSessionId = chat.sessionId.value
+    if (newSessionId != null) {
+      await sessionStore.applyAutoTitle(newSessionId, question, {
+        autoTitleEnabled: settingsStore.getBoolean('chat.autoTitle'),
+      })
+      // 新会话需要出现在历史列表中（顶层）
+      await refreshSessionsIfNeeded(newSessionId)
+    }
   } catch (error) {
     ElMessage.error((error as Error).message)
   } finally {
     sessionStore.setStreaming(false)
+  }
+}
+
+/** 新建对话：清空当前会话与消息，回到空态（TASK-039）。 */
+function onNewChat(): void {
+  chat.reset()
+  sessionStore.newChat()
+}
+
+/** 新会话出现后刷新历史列表（失败不阻塞对话）。 */
+async function refreshSessionsIfNeeded(sessionId: number): Promise<void> {
+  const exists = sessionStore.sessions.some((item) => item.id === sessionId)
+  if (exists) {
+    return
+  }
+  try {
+    await sessionStore.loadSessions({ page: 1, size: 50 })
+  } catch {
+    // 历史列表刷新失败不影响当前对话
   }
 }
 
@@ -154,6 +184,7 @@ async function onRetry(): Promise<void> {
   <section class="chat-page">
     <header class="chat-page__header">
       <h2>问答</h2>
+      <el-button size="small" :disabled="chat.isStreaming.value" @click="onNewChat">新建对话</el-button>
       <span class="chat-page__hint">流式回答 · 批量渲染（{{ FLUSH_CHARS }} 字符 / {{ FLUSH_INTERVAL_MS }} ms）</span>
       <el-tag v-if="sessionStore.currentSessionId" size="small" type="info">
         会话 #{{ sessionStore.currentSessionId }}

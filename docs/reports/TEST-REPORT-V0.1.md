@@ -2568,3 +2568,62 @@ POST /chat/requests/unknown/cancel      → 404
 | R-91 | `resolvedDefault` 只按 `providerId+modelKey` 匹配，不校验供应商启用 | 后端 `enabledOnly=true` 已过滤，前端二次过滤 `enabled` |
 | R-92 | 未持久化"会话级模型偏好" | 每次请求显式携带，功能正确；持久化在 TASK-039 |
 | R-93 | 选择器值用字符串拼接 `providerId::modelKey` | 若 modelKey 含 `::` 会解析错误；已用 `split` + `join` 保守处理，且模型 key 实践中不含该串 |
+---
+---
+
+# 批次 36：TASK-039（会话自动标题与会话创建流程）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 36） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-039 |
+| 结论 | **通过**（237 前端用例全绿，新增 18 例；typecheck 0 error；verify 5/5） |
+
+## B36.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `services/session-title.ts` | `buildAutoTitle`（折叠空白 + **按码点截断 30**）、`isDefaultTitle`、`charLength`、`DEFAULT_SESSION_TITLE='新对话'` |
+| `stores/session.ts` | `newChat()` 清空当前会话；`applyAutoTitle(id, question, {autoTitleEnabled})` 条件性 PATCH；`manuallyRenamed` 集合（**仅 UI 状态，不落库**）；`renameSession` 手动改名后登记保护 |
+| `views/ChatView.vue` | 头部「新建对话」按钮；发送成功后按 `chat.autoTitle` 设置与标题状态决定是否自动改写；必要时刷新历史列表 |
+
+## B36.2 关键规则
+
+| 场景 | 行为 |
+|---|---|
+| `chat.autoTitle=true` + 标题仍是默认 | 用首问前 30 字符 PATCH 标题 |
+| `chat.autoTitle=false` | 不发 PATCH，保持「新对话」 |
+| 标题已是用户自定义 | 不覆盖 |
+| 用户手动改名后 | 登记 `manuallyRenamed`，后续不再自动覆盖 |
+| 空/全空白问题 | 返回默认标题，不发 PATCH |
+| emoji / 中文 | 按**码点**截断，不产生半个代理对 |
+| `sessionId=null` 由服务端自动建会话 | 前端只对已存在的会话 PATCH，不重复创建 |
+
+## B36.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 19 passed / Tests 237 passed**（新增 18 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 截断规则 | 9 | 短问题、恰好 30、超长截断、换行折叠、去首尾空白、空/空白/null、**emoji 按码点不产生乱码**、中英混排、`charLength` |
+| 默认标题判定 | 2 | 空/新对话/新会话视为默认（含首尾空格）、自定义标题不算默认 |
+| 创建与联动 | 7 | `newChat` 清空、开启自动标题 PATCH 内容正确、关闭时无 PATCH、自定义标题不覆盖、**手动改名后不再覆盖**、空问题无 PATCH、会话不存在不报错 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 237）。
+
+## B36.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 「新会话出现在历史列表顶部」的端到端 | `last_message_at` 由后端 `refreshCounters` 更新（TASK-026 已测）；前端在需要时刷新列表 |
+| Markdown 标记剥离 | 任务卡标为可选；当前保留原文（用户问题通常无 Markdown） |
+| 后端 `sessionId=null` 自动建会话的标题 | 后端 `ChatService.autoTitle` 取问题前 30 字（TASK-027 已测），与本任务前端规则一致 |
+
+## B36.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-94 | `manuallyRenamed` 为内存状态，重启后丢失 | 若重启后标题已是自定义文本，`isDefaultTitle` 判定仍会阻止覆盖（双重保护） |
+| R-95 | 前端 30 字与后端 30 字分别实现 | 两侧均有单测；规则一致（折叠空白 + 截断）；如未来需调整只改常量 |
+| R-96 | 自动标题失败（PATCH 报错）会冒泡到发送流程 | 已在 `onSend` 的 catch 中提示；对话内容已保存，不影响消息 |
