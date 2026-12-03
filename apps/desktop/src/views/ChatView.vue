@@ -6,6 +6,7 @@ import ChatInput from '../components/chat/ChatInput.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import SessionActions from '../components/history/SessionActions.vue'
 import ErrorNotice from '../components/common/ErrorNotice.vue'
+import ModelSelector from '../components/chat/ModelSelector.vue'
 import { present, type PresentedError } from '../composables/useErrorHandler'
 import { FLUSH_CHARS, FLUSH_INTERVAL_MS } from '../composables/useSseChat'
 import { useSseChat } from '../composables/useSseChat'
@@ -55,8 +56,7 @@ const listRef = ref<InstanceType<typeof MessageList> | null>(null)
 const authNoticeDismissed = ref(false)
 const authNoticeVisible = computed(() => !authNoticeDismissed.value)
 
-const noProvider = computed(() => providerStore.providers.length === 0)
-const enabledModels = computed(() => providerStore.providers.filter((provider) => provider.enabled))
+const noProvider = computed(() => !providerStore.hasAvailableModel)
 
 /** 当前选中的供应商/模型（简化：取第一个启用供应商的第一个模型）。 */
 const selection = ref<{ providerId: number; modelKey: string } | null>(null)
@@ -64,7 +64,7 @@ const selection = ref<{ providerId: number; modelKey: string } | null>(null)
 onMounted(async () => {
   if (providerStore.providers.length === 0) {
     try {
-      await providerStore.load()
+      await providerStore.load({ withDefaults: true })
     } catch {
       // 后端未就绪时保持空态
     }
@@ -72,16 +72,25 @@ onMounted(async () => {
   pickDefaultSelection()
 })
 
+/** 切换模型：仅更新本会话选择（历史消息的 provider/model 快照不受影响）。 */
+function onModelChange(next: { providerId: number; modelKey: string }): void {
+  selection.value = next
+}
+
+/**
+ * 默认选择优先级：会话已选 > 设置项默认 > 模型自带默认 > 第一个可用模型。
+ * 注意：**不静默改写设置**，仅使用并提示。
+ */
 function pickDefaultSelection(): void {
-  const provider = enabledModels.value[0]
-  if (!provider) {
-    selection.value = null
+  const current = sessionStore.currentSession
+  if (current?.providerId && current?.modelKey) {
+    selection.value = { providerId: current.providerId, modelKey: current.modelKey }
     return
   }
-  // 优先用该供应商的默认模型，其次第一个启用模型
-  const candidates = providerStore.modelsOf(provider.id)
-  const pick = candidates.find((model) => model.isDefault) ?? candidates[0]
-  selection.value = pick ? { providerId: provider.id, modelKey: pick.modelKey } : null
+  const fallback = providerStore.resolvedDefault
+  selection.value = fallback
+    ? { providerId: fallback.providerId, modelKey: fallback.modelKey }
+    : null
 }
 
 watch(
@@ -149,6 +158,12 @@ async function onRetry(): Promise<void> {
       <el-tag v-if="sessionStore.currentSessionId" size="small" type="info">
         会话 #{{ sessionStore.currentSessionId }}
       </el-tag>
+      <ModelSelector
+        :provider-id="selection?.providerId ?? null"
+        :model-key="selection?.modelKey ?? null"
+        :disabled="chat.isStreaming.value"
+        @change="onModelChange"
+      />
       <SessionActions
         v-if="sessionStore.currentSession"
         :session="sessionStore.currentSession"

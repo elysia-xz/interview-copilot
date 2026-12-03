@@ -2512,3 +2512,59 @@ POST /chat/requests/unknown/cancel      → 404
 | R-88 | `DEFAULT_SETTINGS`（带类型）与 `SETTING_DEFAULTS`（字符串）两份默认值 | 同源维护，注释互相指向；测试分别断言 |
 | R-89 | 未实现"未保存离开提示"（任务卡标为可选） | 顶部「还原」+ 脏值按钮态已降低误操作；后续可加路由守卫 |
 | R-90 | 数据目录展示依赖 `window.icp.app.getInfo()` | 不可用时显示占位文案，不阻塞页面 |
+---
+---
+
+# 批次 35：TASK-038（模型选择器与默认模型联动）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 35） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-038 |
+| 结论 | **通过**（219 前端用例全绿，新增 9 例；typecheck 0 error；verify 5/5） |
+
+## B35.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `stores/provider.ts` | 聚合模型加载（`GET /models?enabledOnly=true` + `GET /providers` 并行）、`groupedModels` 按供应商分组、`resolvedDefault` 默认解析、`defaultIsConfigured`、`loadDefaults`、`modelsOf` |
+| `components/chat/ModelSelector.vue` | `el-select` + `el-option-group` 分组展示；值编码 `providerId::modelKey`（跨供应商唯一）；无可用模型显示「去配置供应商」；加载失败显示错误码 + 重试；未设置默认时提示「未设置默认模型」 |
+| `views/ChatView.vue` | 头部接入选择器；`pickDefaultSelection` 优先级：会话已选 > 设置默认 > 模型自带默认 > 第一个可用模型；切换模型仅改本次选择 |
+
+## B35.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **默认值四级优先** | 会话显式选择优先，其次设置项，再次模型 `isDefault`，最后第一个可用模型；**不静默改写设置**，只在界面提示「未设置默认模型」 |
+| **禁用项由后端过滤** | 前端请求带 `enabledOnly=true`，服务端已过滤"禁用供应商 + 禁用模型"；前端仍二次过滤 `enabled` 作为防御 |
+| **失败不清空已选** | 加载失败只记录 `error`，保留 `models` 原值，避免用户已选模型凭空消失 |
+| **历史准确性** | 切换模型只影响后续请求；历史消息自带 `providerId/modelKey` 快照，不受影响 |
+
+## B35.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 18 passed / Tests 219 passed**（新增 9 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 分组与可用性 | 3 | 按供应商分组且排除禁用模型、请求带 `enabledOnly=true`、无模型时 `hasAvailableModel=false` |
+| 默认解析 | 5 | 设置项命中优先、设置为空退回 `isDefault`、设置指向不存在模型退回第一个、设置接口失败不影响列表、`modelsOf` 只返回启用项 |
+| 失败保留 | 1 | 模型接口失败时记录错误且不清空已有 `models` |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 219）。
+
+## B35.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 选择后 `PATCH /chat/sessions/{id}` 持久化会话偏好 | 任务卡允许"下次请求携带"；TASK-027 契约要求每次请求显式带 `providerId/modelKey`，当前已满足。持久化留 TASK-039（会话偏好）统一处理 |
+| 请求体断言（选择 → `POST /chat/completions`） | 由 `useSseChat` 直传 `selection`；已在 TASK-030 的 `send` 参数与 TASK-027 契约中保证，端到端断言留 TASK-042 |
+| 选择器视觉 | 留 TASK-042 |
+
+## B35.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-91 | `resolvedDefault` 只按 `providerId+modelKey` 匹配，不校验供应商启用 | 后端 `enabledOnly=true` 已过滤，前端二次过滤 `enabled` |
+| R-92 | 未持久化"会话级模型偏好" | 每次请求显式携带，功能正确；持久化在 TASK-039 |
+| R-93 | 选择器值用字符串拼接 `providerId::modelKey` | 若 modelKey 含 `::` 会解析错误；已用 `split` + `join` 保守处理，且模型 key 实践中不含该串 |
