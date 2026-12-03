@@ -2875,3 +2875,61 @@ POST /chat/requests/unknown/cancel      → 404
 | R-106 | 置顶使用 `'floating'` 层级，极端情况下仍可能被更高层级窗口覆盖 | 属 OS 行为；提供 `set-always-on-top` 供用户关闭 |
 | R-107 | 悬浮窗渲染层尚未接入问答（当前加载现有 `FloatingView`） | 由 TASK-050/051 接入流式问答与快捷操作 |
 | R-108 | 关闭仅隐藏，用户可能误以为已退出 | 托盘/主窗口提供退出入口（TASK-047） |
+---
+---
+
+# 批次 41：TASK-044（悬浮窗页面与问答复用）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 41） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-044 |
+| 结论 | **通过**（前端 313 用例全绿；覆盖率 83.2/71.8/73.52/83.4；verify 6/6） |
+
+## B41.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `components/floating/FloatingToolbar.vue` | 产品名 + 「AI 辅助」徽标 + 生成中提示 + 「主窗口」按钮（`icp-no-drag`，避免被拖拽吞点击） |
+| `components/floating/FloatingInput.vue` | 2 行紧凑输入；Enter 发送 / Shift+Enter 换行 / IME 不误发；`focusInput()` 聚焦并全选 |
+| `components/floating/FloatingMessages.vue` | **只展示最近一组问答**（紧凑窗口避免长列表）；复用 `MarkdownRenderer`（代码高亮 + 代码块复制）；状态/错误/复制 |
+| `views/FloatingView.vue` | 编排：`useSseChat` 流式、错误归一化、无供应商引导、`quick_send` 聚焦、打开主窗口/跳配置页 |
+
+**会话策略（记录）**：悬浮窗发送时**不传 `sessionId`**，由后端自动建会话（标题取问题前 30 字）。目的：不污染主窗口当前会话，符合 PRD S2「悬浮窗速问」场景。
+
+## B41.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-86** | 启动后一段时间内 `quick_send` 快捷键无效 | `onMounted` 先 `await ensureProvidersLoaded()`（最多 20×250ms），订阅被延后 | 改为**先同步订阅**快捷键，再异步 bootstrap 供应商加载 |
+| **D-87** | 测试无法命中子组件按钮 | 视图内是**本地 import** 的子组件，`global.components` 覆盖不了 | 测试改用 `global.stubs`（按组件名替换） |
+| **D-88** | `FloatingToolbar` 模板用 `props.xxx` 但未声明 `const props` | 只写了 `defineProps()` 未赋值 | 补 `const props = defineProps<...>()` |
+
+## B41.3 测试结果
+
+`npm run test:desktop` → **313 passed**（新增 16 例）；`typecheck:web` → 0 error。
+
+| 文件 | 用例 | 覆盖 |
+|---|---|---|
+| `floating-view.test.ts` | 5 | 无供应商引导文案、发送后渲染问答、打开主窗口调用 IPC、**quick_send 只聚焦不发请求**、卸载取消订阅 |
+| `floating-components.test.ts` | 11 | Input：Enter 发送/Shift+Enter/IME/空白/流式停止/**focusInput 聚焦并全选**；Messages：空态、**只展示最近问答**、已停止标记、错误码、复制调用剪贴板 |
+
+覆盖率：**83.2 / 71.8 / 73.52 / 83.4**（门禁 70/60），回到 TASK-043 之前的水平。
+
+## B41.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 真实窗口内拖拽 | 需真人鼠标；CSS `icp-drag`/`icp-no-drag` 已就位（TASK-043 E2E 验证窗口可移动/缩放） |
+| 悬浮窗端到端（提问→流式→复制） | 单测覆盖了行为；完整 E2E 留 TASK-055（悬浮窗联调） |
+| 代码高亮在紧凑模式下的视觉 | 复用既有渲染器，视觉验收留 TASK-063 |
+| `quick_send` 真实快捷键触发 | 快捷键注册在 TASK-045/046；本任务只处理事件消费 |
+
+## B41.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-109 | 悬浮窗独立会话会新增会话记录（历史列表可见） | 符合"速问留痕"预期；如需不落库需产品决策（未在 V0.1 要求） |
+| R-110 | 悬浮窗只显示最近一对问答 | 空间所限；完整历史在主窗口 |
+| R-111 | `quick_send` 只聚焦不发送 | 刻意设计，避免误发到面试场景 |
