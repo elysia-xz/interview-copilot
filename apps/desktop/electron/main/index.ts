@@ -7,7 +7,9 @@ import { APP_DATA_DIR_NAME, APP_DATA_DIR_NAME_DEV } from '@interview-copilot/sha
 import { BackendManager } from './backend/backend-client'
 import { resolveJavaPaths } from './backend/java-process'
 import { destroyFloatingWindow } from './windows/floating-window'
+import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
 import { registerIpcHandlers } from './ipc'
+import { registerShortcutIpc } from './ipc/shortcut'
 import { applyContentSecurityPolicy } from './security/csp'
 import { createMainWindow, focusMainWindow } from './windows/main-window'
 
@@ -56,6 +58,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     applyContentSecurityPolicy(session.defaultSession, isDev)
     registerIpcHandlers(backend)
+    registerShortcutIpc()
     createMainWindow()
 
     log.info(`javaBin=${paths.javaBin}`)
@@ -84,6 +87,8 @@ if (!gotLock) {
         })
     } else {
       log.info(`backend ready on port ${backend.getEndpoint().apiBase}`)
+      // 快捷键需要 app ready 且设置已可从后端读取；失败不阻塞启动（TASK-045）
+      void registerShortcutsFromSettings(backend)
     }
   })
 
@@ -96,8 +101,10 @@ if (!gotLock) {
   // 3) 优雅退出：只处理一次，避免重复弹窗/卡死
   let quitting = false
   app.on('before-quit', (event) => {
-  // 先销毁悬浮窗，避免退出时残留窗口/进程（TASK-043）
-  destroyFloatingWindow()
+    // 先注销全局快捷键，避免退出后组合键仍被占用（TASK-045）
+    disposeShortcuts()
+    // 先销毁悬浮窗，避免退出时残留窗口/进程（TASK-043）
+    destroyFloatingWindow()
     if (quitting) {
       return
     }
@@ -112,4 +119,27 @@ if (!gotLock) {
         app.exit(0)
       })
   })
+}
+
+/**
+ * 从后端设置读取快捷键并注册（TASK-045）。
+ *
+ * 主进程只读取、不写入设置（ADR-012）；持久化由渲染层 `PUT /settings` 负责。
+ * 任何失败都只记录 WARN，不阻塞应用启动。
+ */
+async function registerShortcutsFromSettings(backend: BackendManager): Promise<void> {
+  try {
+    const endpoint = backend.getEndpoint()
+    const response = await fetch(`${endpoint.apiBase}/settings`, {
+      headers: { 'X-ICP-Token': endpoint.token },
+    })
+    if (!response.ok) {
+      throw new Error(`GET /settings ${response.status}`)
+    }
+    const envelope = (await response.json()) as { data?: Record<string, string> }
+    const items = applyShortcutSettings(envelope.data ?? {})
+    log.info(`shortcuts applied: ${items.map((item) => `${item.action}=${item.accelerator}(${item.registered})`).join(', ')}`)
+  } catch (error) {
+    log.warn(`shortcut registration skipped: ${(error as Error).message}`)
+  }
 }

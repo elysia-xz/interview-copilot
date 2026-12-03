@@ -3,7 +3,7 @@ import { clipboard, ipcMain } from 'electron'
 import { IPC, type OkResult } from '@interview-copilot/shared'
 
 import type { BackendManager } from '../backend/backend-client'
-import { notImplemented, registerAppIpc } from './app'
+import { registerAppIpc } from './app'
 import { registerBackendIpc } from './backend'
 import { registerWindowIpc } from './window'
 
@@ -18,8 +18,7 @@ export function registerIpcHandlers(manager: BackendManager): void {
   registerWindowIpc()
   registerBackendIpc(manager)
 
-  ipcMain.handle(IPC.shortcutList, () => notImplemented(IPC.shortcutList))
-  ipcMain.handle(IPC.shortcutUpdate, () => notImplemented(IPC.shortcutUpdate))
+  // 快捷键通道由 `ipc/shortcut.ts` 注册（TASK-045）；此处不再占位，避免重复 handle
 
   // 剪贴板能力简单且无副作用，直接实现（TASK-017 复制答案使用）
   ipcMain.handle(IPC.clipboardWriteText, (_event, payload: { text?: string }): OkResult => {

@@ -2933,3 +2933,63 @@ POST /chat/requests/unknown/cancel      → 404
 | R-109 | 悬浮窗独立会话会新增会话记录（历史列表可见） | 符合"速问留痕"预期；如需不落库需产品决策（未在 V0.1 要求） |
 | R-110 | 悬浮窗只显示最近一对问答 | 空间所限；完整历史在主窗口 |
 | R-111 | `quick_send` 只聚焦不发送 | 刻意设计，避免误发到面试场景 |
+---
+---
+
+# 批次 42：TASK-045（全局快捷键注册与触发事件）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 42） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-045 |
+| 结论 | **通过**（前端 330 用例；E2E 10/10；verify 7/7；修复 1 个致命缺陷） |
+
+## B42.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `main/shortcut-rules.ts` | 纯函数：`validateAccelerator`（修饰键白名单 + 按键白名单 + 重复/空片段/多主键校验）、`normalizeAccelerator`、`isKnownAction`、`outcomeFromRegister`、`effectOf` |
+| `main/shortcut-manager.ts` | `applyShortcutSettings`（从设置注册）、`listShortcuts`、`updateShortcut`（失败回滚到原快捷键）、`disposeShortcuts`（`unregisterAll`）、触发时执行动作并广播 `icp:event:shortcut-triggered` |
+| `main/ipc/shortcut.ts` | `icp:shortcut:list` / `icp:shortcut:update` |
+| `main/index.ts` | READY + 后端就绪后 `GET /settings` 读取并注册；`before-quit` 注销全部 |
+| `e2e/specs/shortcut.spec.ts` | E2E-SHORT-001/002 |
+
+## B42.2 实测缺陷与修复
+
+| # | 级别 | 现象 | 根因 | 修复 |
+|---|---|---|---|---|
+| **D-89** | **P0（启动崩溃）** | 应用启动后**主窗口完全不出现**（`firstWindow` 超时 30 s） | `ipc/index.ts` 里 TASK-009 的 `ipcMain.handle(IPC.shortcutList, ...)` 占位未被移除，与 TASK-045 新增的 `registerShortcutIpc()` **重复注册同一通道**，Electron 抛 `Attempted to register a second handler` 导致 `whenReady` 的 promise 链中断 | 移除 `ipc/index.ts` 中的占位 handle，统一由 `ipc/shortcut.ts` 注册 |
+
+该缺陷**只在真实启动时暴露**（单测与组件测试都不覆盖主进程 IPC 注册），由 E2E 捕获。
+
+## B42.3 测试结果
+
+| 项 | 结果 |
+|---|---|
+| 前端单测 | **330 passed**（新增 17 例 accelerator 校验/映射） |
+| E2E | **10/10 通过**（新增 E2E-SHORT-001/002，1.1 min 全量） |
+| 覆盖率 | 83.2 / 71.8 / 73.52 / 83.4 |
+| 后端 | 459 用例 + JaCoCo 门禁 |
+| `npm run verify` | 默认 **6/6**；`-- -IncludeE2E` **7/7** |
+
+关键证据：
+- 默认 accelerator 为 `CommandOrControl+Shift+Space` / `CommandOrControl+Shift+Enter`；
+- `list.registered` 与主进程 `globalShortcut.isRegistered()` **逐项一致**；
+- 传入 `NotAKey` 返回 `{ok:false}` 且 `list` 前后完全不变（回滚生效）。
+
+## B42.4 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| **真实按键触发**（按 Ctrl+Shift+Space 呼出） | Windows 全局热键需 OS 级按键注入；Playwright `page.keyboard` 只发往页面，不可靠。当前用 `globalShortcut.isRegistered()` 间接证明系统已占用该组合键。**真实按键属手工验收（TASK-063）** |
+| 快捷键冲突（被其它软件占用） | 未在 CI 中制造真实占用；`outcomeFromRegister(acc, false)` 的冲突分支由单测覆盖 |
+| 退出后组合键恢复系统行为 | 依赖真实按键验证，同上 |
+
+## B42.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-112 | 注册失败只 WARN 不阻塞启动 | 设置页（TASK-046）展示 `registered:false` 并提供修改入口 |
+| R-113 | 主进程直接读 `GET /settings`，与渲染层读设置存在两次请求 | 只读、低频（启动一次）；不违反 ADR-012（主进程不写业务设置） |
+| R-114 | 快捷键持久化依赖渲染层 `PUT /settings` | TASK-046 落地 UI 时一并实现 |
