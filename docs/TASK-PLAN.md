@@ -1293,7 +1293,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - `UT-GEMINI-001` — 分片解析、parts 合并、usage/finishReason 映射。
   - `UT-GEMINI-002` — 请求 URL/请求头/请求体组装与错误映射。
   - `IT-GEMINI-001` — `HttpServer` 桩流式全链路 + SAFETY/超时/取消路径。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 19」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-02）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～021；剩余 TASK-022～TASK-028。
+> **当前进度（2026-12-03）**：Sprint 0 完成 + Sprint 1 已完成 TASK-015～022（三协议适配器齐备）；剩余 TASK-023～TASK-028。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2785,7 +2785,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-019 | AI 适配器接口与运行时装配 | TASK-006、TASK-015 | 1.5d | FR-008 | DONE |
 | TASK-020 | OpenAI 兼容协议适配器（OpenAI/DeepSeek/自定义） | TASK-019 | 1.5d | FR-008 | DONE |
 | TASK-021 | Anthropic 协议适配器 | TASK-019 | 1d | FR-008 | DONE |
-| TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | TODO |
+| TASK-022 | Gemini 协议适配器 | TASK-019 | 1d | FR-008 | DONE |
 | TASK-023 | 供应商连通性测试与模型列表探针 | TASK-017、TASK-020、TASK-021、TASK-022 | 1d | FR-009 | TODO |
 | TASK-024 | 提示词模板、上下文装配与 Token 估算 | TASK-007、TASK-019 | 1.5d | FR-011 | TODO |
 | TASK-025 | 设置服务与默认设置项校验 | TASK-007 | 1d | FR-009 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 43 | Sprint 1 剩余（TASK-022 起） |
+| `TODO` | 42 | Sprint 1 剩余（TASK-023 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 21 | Sprint 0 全部 + TASK-015～021 |
+| `DONE` | 22 | Sprint 0 全部 + TASK-015～022 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

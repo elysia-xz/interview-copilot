@@ -1431,3 +1431,70 @@ cmdkey /list:InterviewCopilot:ai-provider:icp-migrate-4221e337
 |---|---|---|
 | R-42 | Anthropic `thinking` 块仅在 `thinking_delta` 时映射为 ReasoningDelta | 与基线 §8 一致；如需完整 thinking 开关（`thinking` 参数）留待后续 |
 | R-43 | 部分第三方 Anthropic 兼容网关可能不支持 `/v1/models` | 已映射 BAD_RESPONSE 并在 UI 提示手工添加模型 |
+---
+---
+
+# 批次 19：TASK-022（Gemini 协议适配器）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 19） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-022 |
+| 结论 | **通过**（271 后端用例全绿；三协议适配器齐备；真机装配验证） |
+
+## B19.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `GeminiSseParser` | 每块是**完整响应**而非 delta：`parts[].text`→TextDelta（支持一块多 parts）、`usageMetadata` 取**最后一次**、`finishReason` 映射（STOP→stop、MAX_TOKENS→length、SAFETY 等按 §7.6）、`promptFeedback.blockReason`→BAD_RESPONSE |
+| `GeminiRequestBuilder` | URL `{baseUrl}/models/{model}:streamGenerateContent?alt=sse`；**剥离 `models/` 前缀**并 URL 编码；body=`systemInstruction`+`contents`（assistant→model、连续同角色合并）+`generationConfig`；头 `x-goog-api-key`，禁止附加头覆盖鉴权 |
+| `GeminiErrorMapper` | 400+`API key`→AUTH_FAILED（Gemini 对无效 Key 用 400）、403→AUTH_FAILED、429/`RESOURCE_EXHAUSTED`→RATE_LIMITED、5xx/`UNAVAILABLE`→CONNECT_FAILED、408/504/`DEADLINE_EXCEEDED`→TIMEOUT、token 超限→CONTEXT_TOO_LONG |
+| `GeminiAdapter` | 流式（复用 TimeoutPolicy/看门狗/取消）；连接关闭未见 `finishReason` 且已有内容 → `AI_STREAM_INTERRUPTED`；`listModels` 剥离 `models/` 前缀 |
+
+## B19.2 关键语义（按 AI-INTEGRATION.md §7）
+
+| 场景 | 处理 |
+|---|---|
+| `finishReason=STOP` | `Completed("stop")` |
+| `finishReason=MAX_TOKENS` | `Completed("length")` |
+| `finishReason=SAFETY` 且**无内容** | 抛 `AI_PROVIDER_BAD_RESPONSE`（不可重试） |
+| `finishReason=SAFETY` 且**已有内容** | `Completed("stop")` + **WARN 日志** + `blocked()` 标记（不静默当成功） |
+| `promptFeedback.blockReason` | 抛 `AI_PROVIDER_BAD_RESPONSE` |
+| 无 `finishReason` 但连接关闭 | 有内容→`AI_STREAM_INTERRUPTED`；无内容→`Completed("stop")` |
+| Key 传递 | 仅 `x-goog-api-key` 头；**禁止 `?key=` 拼 URL**（避免代理/日志泄漏） |
+
+## B19.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 271, Failures: 0, Errors: 0, Skipped: 0**（新增 28 例）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `GeminiParsingTest`（UT-GEMINI-001/002） | 17 | 分片拼接、一块多 parts、usage 取最后一次且只上报一次、MAX_TOKENS→length、SAFETY 无内容抛错、SAFETY 有内容完成并 mark blocked、promptFeedback 拦截、无 finishReason 且已产内容→STREAM_INTERRUPTED、坏行容错；URL 剥离前缀且含 `alt=sse`、特殊字符编码、body 结构与角色映射、连续同角色合并、头含 `x-goog-api-key`、禁止覆盖鉴权头、错误映射（含 400+API key→AUTH、token 超限）且异常不含 Key |
+| `GeminiAdapterTest`（IT-GEMINI-001） | 11 | 桩流式（URL 含 `:streamGenerateContent` + `alt=sse`、路径无 `/models/models/`、头带 Key）、SAFETY 有/无内容两种路径、无效 Key 400→AUTH 且不泄漏、429+Retry-After 3s、**空闲超时 1.2s 内报 TIMEOUT**、**取消后 1.5s 内返回**、无 finishReason→STREAM_INTERRUPTED、`listModels` 剥离 `models/`、`testConnection` 只打 `/models`（流式请求=0） |
+
+## B19.4 运行时装配验证（真机 jar）
+
+```text
+GET /api/v1/health → 200（db=UP）
+日志：ai adapters registered: [OPENAI_COMPATIBLE, ANTHROPIC, GEMINI]
+```
+
+三种协议适配器全部被 `AiAdapterFactory` 识别（后续 TASK-023 即可按供应商协议分派）。
+
+> 注：`POST /providers/{id}/test` 当前返回 404 —— 该端点属 **TASK-023**，本任务按边界未提前实现。
+
+## B19.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实 Gemini 端点联调 | 需真实 Key 与外网；按任务要求使用本地 Mock，不索取真实 Key |
+| 供应商连通性测试端点 | TASK-023 |
+| 模型同步桥接到 provider 层 | TASK-023 |
+
+## B19.6 遗留
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R-44 | Gemini 2.5 思考模型的 `parts[].thought=true` 推理片段当前按普通文本输出 | 与 AI-INTEGRATION.md §7.4 设计补充一致（默认按普通文本，避免重复内容）；真实账号验证后再决定是否映射 ReasoningDelta |
+| R-45 | 安全拦截后已有内容时以 stop 结束 | 已在日志中 WARN 且 `blocked()` 可被上层读取，避免"静默成功"；消息状态细化在 TASK-027 |
