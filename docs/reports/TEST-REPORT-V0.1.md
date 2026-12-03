@@ -2455,3 +2455,60 @@ POST /chat/requests/unknown/cancel      → 404
 | R-85 | 文案表与后端 `ErrorCode` 枚举需人工同步 | 后端新增码时前端编译会因 `Record<ErrorCode,...>` 缺失而失败，形成"编译期提醒" |
 | R-86 | `scrubSensitive` 是基于形态的正则 | 只作为兜底；根本保证在服务端不返回密钥 |
 | R-87 | 全局 handler 会吞掉控制台详细堆栈 | 仍调用 `onError` 回调供上层记录；开发期可注入 console 输出 |
+---
+---
+
+# 批次 34：TASK-037（设置页与设置读写 UI）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 34） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-037 |
+| 结论 | **通过**（210 前端用例全绿，新增 17 例；typecheck 0 error；verify 5/5） |
+
+## B34.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `stores/settings.ts` | `load()`/`save()`/`revert()`；`dirtyKeys` 计算变更；**只提交变更键**；**失败回滚到已保存快照**；`validateSetting` 与后端规则一致 |
+| `views/SettingsView.vue` | 六个分区：通用（主题可选、语言只读 zh-CN）/ 对话（上下文条数、自动标题）/ 隐私（日志记录提示词，含**风险说明**）/ 悬浮窗（透明度、置顶）/ 快捷键（占位，TASK-046）/ 关于（版本、数据目录） |
+| 交互 | 顶部「保存 / 还原」；保存成功 toast、失败 `ErrorNotice`（含错误码 + 重试）；加载中骨架屏 |
+
+## B34.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-68** | store 内 `get` 与 `http.get` 重名，`get<Record<...>>` 报「Expected 0 type arguments」 | 局部函数名遮蔽了导入的 `get` | 导入时重命名 `get as httpGet` |
+| **D-69** | `el-radio-group`/`el-switch` 的 `model-value` 回调参数隐式 `any` | Element Plus 回调类型为 `string \| number \| boolean \| undefined` | 显式标注参数类型 |
+| **D-70** | 既有 `ui.test.ts` 断言 `DEFAULT_SETTINGS['ui.floating.opacity'] === 0.92`（number）被我的字符串化改动打破 | 我把 `DEFAULT_SETTINGS` 改成了字符串映射 | **不改既有断言、不降低标准**：恢复 `DEFAULT_SETTINGS` 为带类型值（8 键），另建 `SETTING_DEFAULTS`（12 键字符串）供 store 使用，两者同源维护 |
+
+## B34.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 17 passed / Tests 210 passed**（新增 17 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 前端校验（UT-SET-003） | 6 | 上下文条数 1/100 与 0/101/abc、透明度 0.6/1.0 与 0.5/1.1、主题三值、语言仅 zh-CN、四个布尔键、常量与后端一致 |
+| 加载与脏值 | 5 | 回显服务端值、缺键用默认补齐、`dirtyKeys` 只含变更键、改回原值不脏、`revert` 放弃 |
+| 保存与回滚 | 6 | **只提交变更键**、无变更不发请求、本地校验失败不发请求、400 回滚并保留错误、网络错误回滚、成功后快照更新且脏值清空 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 210）。
+
+## B34.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 主题即时预览 | TASK-048 |
+| 快捷键录制与冲突检测 | TASK-046 |
+| 悬浮窗透明度/置顶的实际生效 | TASK-050（Sprint 3） |
+| 打开数据目录/日志目录按钮 | TASK-050 |
+| 真实后端保存后重启验证 | 后端 `PUT /settings` 持久化已由 TASK-025 集成测试与运行时验证覆盖 |
+
+## B34.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-88 | `DEFAULT_SETTINGS`（带类型）与 `SETTING_DEFAULTS`（字符串）两份默认值 | 同源维护，注释互相指向；测试分别断言 |
+| R-89 | 未实现"未保存离开提示"（任务卡标为可选） | 顶部「还原」+ 脏值按钮态已降低误操作；后续可加路由守卫 |
+| R-90 | 数据目录展示依赖 `window.icp.app.getInfo()` | 不可用时显示占位文案，不阻塞页面 |

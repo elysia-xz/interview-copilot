@@ -1826,7 +1826,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-SET-003` — 设置 store 加载/合并/乐观更新回滚、前端校验规则。
   - `E2E-SET-001` — 设置修改→保存→重启保持（TASK-042 后自动化）。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 34」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～036；下一步 TASK-037。
+> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～037；下一步 TASK-038。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2805,7 +2805,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-034 | 会话置顶/归档/改名/删除/清空 | TASK-033 | 1d | FR-015 | DONE |
 | TASK-035 | 消息增量加载、自动滚动与"回到底部" | TASK-030 | 0.5d | FR-011 | DONE |
 | TASK-036 | 统一错误处理与中文文案映射 | TASK-029、TASK-026 | 1d | FR-011、FR-012 | DONE |
-| TASK-037 | 设置页与设置读写 UI | TASK-025、TASK-010 | 1d | FR-009 | TODO |
+| TASK-037 | 设置页与设置读写 UI | TASK-025、TASK-010 | 1d | FR-009 | DONE |
 | TASK-038 | 模型选择器与默认模型联动 | TASK-030、TASK-018 | 1d | FR-009、FR-011 | TODO |
 | TASK-039 | 会话自动标题与会话创建流程 | TASK-030、TASK-026 | 0.5d | FR-011、FR-015 | TODO |
 | TASK-040 | 前端单元测试与覆盖率门禁 | TASK-030、TASK-031、TASK-033、TASK-036 | 1d | FR-001、FR-011 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 28 | Sprint 2（TASK-037 起） |
+| `TODO` | 27 | Sprint 2（TASK-038 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 36 | Sprint 0 + Sprint 1 + TASK-029～036 |
+| `DONE` | 37 | Sprint 0 + Sprint 1 + TASK-029～037 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---
