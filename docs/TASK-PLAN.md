@@ -1663,7 +1663,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试用例**：
   - `UT-COPY-001` — 主通道/降级通道/双失败分支与反馈状态机。
   - `E2E-CHAT-002` — 真实 Electron 中复制答案到剪贴板并校验内容。
-- **当前状态**：TODO
+- **当前状态**：DONE（2026-12-03；证据见 docs/reports/TEST-REPORT-V0.1.md「批次 29」）
 
 ---
 
@@ -2753,7 +2753,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 > **说明**：本表为 V0.1 任务状态的唯一汇总入口。任何任务状态变更必须同时更新本表与对应任务卡；禁止在未完成 DoD 时标记 `DONE`。
 >
-> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～031；下一步 TASK-032。
+> **当前进度（2026-12-03）**：Sprint 0、Sprint 1 完成 + Sprint 2 已完成 TASK-029～032；下一步 TASK-033。
 
 ### 10.1 Sprint 0（TASK-001–TASK-014）
 
@@ -2800,7 +2800,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-029 | 前端 HTTP 客户端与 SSE 解析器 | TASK-010、TASK-027 | 1d | FR-012 | DONE |
 | TASK-030 | 流式问答状态机与问答页主界面（useSseChat/ChatView） | TASK-029 | 1.5d | FR-011、FR-012 | DONE |
 | TASK-031 | Markdown 渲染、代码高亮与 XSS 清洗 | TASK-030 | 1d | FR-016 | DONE |
-| TASK-032 | 答案复制（主/降级通道）与操作反馈 | TASK-030 | 0.5d | FR-017 | TODO |
+| TASK-032 | 答案复制（主/降级通道）与操作反馈 | TASK-030 | 0.5d | FR-017 | DONE |
 | TASK-033 | 历史会话列表与搜索 | TASK-026、TASK-030 | 1d | FR-015 | TODO |
 | TASK-034 | 会话置顶/归档/改名/删除/清空 | TASK-033 | 1d | FR-015 | TODO |
 | TASK-035 | 消息增量加载、自动滚动与"回到底部" | TASK-030 | 0.5d | FR-011 | TODO |
@@ -2848,10 +2848,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| `TODO` | 33 | Sprint 2（TASK-032 起） |
+| `TODO` | 32 | Sprint 2（TASK-033 起） |
 | `IN_PROGRESS` | 0 | — |
 | `BLOCKED` | 0 | — |
-| `DONE` | 31 | Sprint 0 + Sprint 1 + TASK-029～031 |
+| `DONE` | 32 | Sprint 0 + Sprint 1 + TASK-029～032 |
 | **合计** | **64** | 与基线 §12 任务范围一致（001–064，无缺号、无越界） |
 
 ---

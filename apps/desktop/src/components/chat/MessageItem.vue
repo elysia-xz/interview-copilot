@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
 import type { ChatMessage } from '../../composables/useSseChat'
 import MarkdownRenderer from './MarkdownRenderer.vue'
+import { createCopyFeedback } from '../../services/clipboard'
 
 /** 单条消息气泡（TASK-030；Markdown 渲染在 TASK-031 接入）。 */
 const props = defineProps<{
   message: ChatMessage
 }>()
+
+/** 复制反馈（TASK-032）：只复制正文，不含 reasoning 与 UI 标记。 */
+const copyState = ref<{ copied: boolean; error: string | null }>({ copied: false, error: null })
+const feedback = createCopyFeedback((state) => {
+  copyState.value = state
+})
+
+onBeforeUnmount(() => feedback.dispose())
+
+async function onCopy(): Promise<void> {
+  await feedback.run(props.message.content)
+}
 
 const statusText: Record<string, string> = {
   PENDING: '等待中',
@@ -42,6 +56,13 @@ const statusText: Record<string, string> = {
       <div v-if="props.message.errorCode" class="error">
         <span class="error__code">{{ props.message.errorCode }}</span>
         <span class="error__message">{{ props.message.errorMessage }}</span>
+      </div>
+
+      <div v-if="props.message.role === 'assistant' && props.message.content" class="actions">
+        <el-button link size="small" @click="onCopy">
+          {{ copyState.copied ? '已复制' : '复制' }}
+        </el-button>
+        <span v-if="copyState.error" class="actions__error">{{ copyState.error }}</span>
       </div>
 
       <footer class="meta">
@@ -142,6 +163,18 @@ const statusText: Record<string, string> = {
 
 .error__code {
   font-family: ui-monospace, monospace;
+}
+
+.actions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions__error {
+  font-size: 11px;
+  color: var(--el-color-danger);
 }
 
 .meta {

@@ -2151,3 +2151,64 @@ POST /chat/requests/unknown/cancel      → 404
 | R-70 | 只注册 10 种常用语言，其它语言不高亮（仍显示代码） | 体积与覆盖率折中；需要时在 `LANGUAGES` 增补 |
 | R-71 | `DOMPurify` 在无 DOM 环境不可用时退化为纯文本 | 已实现兜底，绝不返回未清洗 HTML |
 | R-72 | 节流 80 ms 依赖定时器，组件卸载需 `dispose` | `onBeforeUnmount` 已调用；测试覆盖 dispose 分支 |
+---
+---
+
+# 批次 29：TASK-032（答案复制与操作反馈）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 29） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-032 |
+| 结论 | **通过**（128 前端用例全绿，新增 13 例；typecheck 0 error；verify 5/5） |
+
+## B29.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `services/clipboard.ts` | `copyText`：**主通道** `window.icp.clipboard.writeText`（Electron）→ 失败/`ok:false`/抛异常时**降级** `navigator.clipboard.writeText` → 双失败返回中文提示，不抛异常 |
+| `createCopyFeedback` | 反馈状态机：成功显示「已复制」2 s 后复原；失败显示提示 2 s 后清除；连续复制重置计时器 |
+| `extractCodeText` | 从 `<pre><code>` 取 `textContent`，天然不含语言标签与行号 |
+| `MarkdownRenderer.vue` | 每个代码块注入「复制代码」按钮（hover 显示，成功变「已复制」2 s） |
+| `MessageItem.vue` | assistant 消息底部「复制」按钮 + 失败提示 |
+
+**复制内容定稿**（任务卡要求记录）：复制的是**消息正文**（Markdown 原文），**不含** reasoning 内容、不含状态/用量等 UI 标记。
+
+**复用既有能力**：主进程 `icp:clipboard:write-text` handler 与 `IPC.clipboardWriteText` 通道在 Sprint 0 已实现，本任务未重复实现，仅在渲染层接入。
+
+## B29.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| — | 本任务无新增实现缺陷 | 双通道与状态机一次通过 | — |
+
+> 说明：编写过程中主动处理了两处边界——① 主通道返回 `{ok:false}`（非异常）也要降级；② 连续复制需重置计时器，否则第二次复制会在第一次的 2 s 到点时提前复原。
+
+## B29.3 测试结果
+
+`npm run test`（desktop）→ **Test Files 12 passed / Tests 128 passed**（新增 13 例）；`typecheck:web` → 0 error。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| 双通道 | 7 | 优先 Electron、`ok:false` 降级、抛异常降级、双失败中文提示（含 `Ctrl+C`）、preload 缺失直接用 navigator、空内容不调通道、双通道都不存在 |
+| 反馈状态机 | 4 | 成功后 2 s 复原、失败提示 2 s 清除、**连续复制重置计时器**、`reset` 立即复位 |
+| 代码块提取 | 2 | 只取代码内容不含 `language-java`、无 `code` 子元素时回退 |
+
+门禁：`npm run verify` → 5/5 PASS（后端 459 / 前端 128）。
+
+## B29.4 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实系统剪贴板手工验证（点按钮 → Ctrl+V） | 需完整 Electron 窗口；单测已用 mock 断言调用参数与结果 |
+| 代码块按钮的 hover 视觉 | 需真实渲染；CSS 已写入，视觉验收留 TASK-042 |
+| 外链点击 `shell.openExternal` | TASK-052 |
+
+## B29.5 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-73 | 复制内容为 Markdown 原文而非渲染后纯文本 | 符合"可再次粘贴到编辑器"的使用习惯；如需纯文本可在 `copyText` 前做 `renderMarkdown` 去标签 |
+| R-74 | 代码块复制按钮由 DOM API 注入（非 Vue 模板） | 因内容来自 `v-html`，无法用模板渲染；已用事件监听 + 幂等标记避免重复注入 |
+| R-75 | 剪贴板内容不进日志 | 模块内无任何日志调用，已满足隐私要求 |
