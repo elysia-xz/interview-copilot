@@ -1,22 +1,34 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { get } from '../services/http'
+import {
+  createModel,
+  createProvider,
+  deleteModel,
+  deleteProvider,
+  listProviderModels,
+  syncModels,
+  testProvider,
+  updateModel,
+  updateProvider,
+  type ModelInput,
+  type ProviderDto,
+  type ProviderCreateInput,
+  type ProviderUpdateInput,
+} from '../services/provider-api'
 import { ApiError } from '../services/http'
 
 /**
  * 供应商与模型（TASK-010 骨架；TASK-017/018 接入；TASK-038 增加聚合模型与默认模型联动）。
  */
 
-export interface ProviderSummary {
-  id: number
-  code: string
-  name: string
-  protocol: string
-  baseUrl: string
-  enabled: boolean
-  hasCredential: boolean
-  keyHint?: string
-}
+/**
+ * 供应商摘要。
+ *
+ * 直接复用 API 层类型，避免"store 类型缺字段、视图要另行转换"的重复定义
+ * （TASK-049 曾因 store 类型缺 `isBuiltin` 导致视图赋值报错）。
+ */
+export type ProviderSummary = ProviderDto
 
 /** 聚合模型视图（`GET /models` 返回，带供应商信息）。 */
 export interface AggregatedModel {
@@ -180,3 +192,54 @@ export const useProviderStore = defineStore('provider', () => {
     setModels,
   }
 })
+
+/**
+ * 供应商/模型管理动作（TASK-049）。
+ *
+ * 复用 `provider-api` 的类型化封装；所有写操作后刷新列表，
+ * 保证界面与后端一致（不做乐观更新，避免"看起来成功"）。
+ */
+export function useProviderAdmin() {
+  const store = useProviderStore()
+  const busy = ref(false)
+  const lastError = ref<ApiError | null>(null)
+
+  async function reload(): Promise<void> {
+    await store.load()
+  }
+
+  async function run<T>(action: () => Promise<T>): Promise<T | null> {
+    busy.value = true
+    lastError.value = null
+    try {
+      const result = await action()
+      await reload()
+      return result
+    } catch (error) {
+      lastError.value =
+        error instanceof ApiError ? error : new ApiError('COMMON_NETWORK_ERROR', '操作失败')
+      return null
+    } finally {
+      busy.value = false
+    }
+  }
+
+  return {
+    store,
+    busy,
+    lastError,
+    reload,
+    run,
+    createProvider: (input: ProviderCreateInput) => run(() => createProvider(input)),
+    updateProvider: (id: number, input: ProviderUpdateInput) =>
+      run(() => updateProvider(id, input)),
+    deleteProvider: (id: number) => run(() => deleteProvider(id)),
+    testProvider: (id: number) => run(() => testProvider(id)),
+    createModel: (providerId: number, input: ModelInput) =>
+      run(() => createModel(providerId, input)),
+    updateModel: (id: number, input: Partial<ModelInput>) => run(() => updateModel(id, input)),
+    deleteModel: (id: number) => run(() => deleteModel(id)),
+    syncModels: (providerId: number) => run(() => syncModels(providerId)),
+    listProviderModels,
+  }
+}

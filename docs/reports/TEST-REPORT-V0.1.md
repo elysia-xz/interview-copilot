@@ -3193,3 +3193,79 @@ E2E 新增 3 例：
 | R-121 | 启动时最多等待 5 s 加载设置 | 与供应商加载一致；超时仍可用（退回 system） |
 | R-122 | 主题切换失败只提示不重试 | 用户可再次点击；避免自动重试造成反复闪烁 |
 | R-123 | `:root.dark` 与 `:root[data-theme='dark']` 两处定义 | 值相同且有注释说明；后续若改色需同步（已记入技术债） |
+---
+---
+
+# 批次 46：TASK-049（供应商与模型管理 UI）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 46） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-049 |
+| 结论 | **通过**（前端 393 用例；E2E 17/17；verify 7/7） |
+
+## B46.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `services/provider-api.ts` | 类型化端点封装（`/providers`、`/providers/{id}/test`、`/providers/{id}/models[/sync]`、`/models/{id}`）+ `validateProviderForm`/`validateModelForm`/`keyMaskLabel` |
+| `components/provider/ProviderList.vue` | 左侧列表：名称/协议/模型数/Key 掩码/内置与停用标签 |
+| `components/provider/ProviderForm.vue` | 新增/编辑；`code` 创建后不可改；Key `type=password` 且**永不回填**，留空=不更换 |
+| `components/provider/ModelList.vue` | 模型列表、默认标记、无默认时警告、「设为默认/编辑/删除」 |
+| `components/provider/ModelForm.vue` | modelKey/显示名/上下文/最大输出/温度/流式/推理/启用/默认 |
+| `views/ProvidersView.vue` | 列表 + 详情：连通性测试、模型同步、供应商 CRUD、模型 CRUD、错误横幅 |
+| `stores/provider.ts` | 新增 `useProviderAdmin()`（busy/lastError/写操作后刷新）；`ProviderSummary` 统一为 `ProviderDto` |
+
+## B46.2 关键设计
+
+| 点 | 说明 |
+|---|---|
+| **Key 只写不读** | 表单不回填明文；页面仅 `keyHint` 末四位；单测断言页面文本**不含** Key 值 |
+| **留空=不更换** | 提交载荷在 Key 为空时**不带 `apiKey` 字段**（而非传空串），避免后端误清空 |
+| **删除不做乐观更新** | 写操作成功后一律重新拉取列表，宁可多一次请求，也不要"界面显示成功但后端没变" |
+| **类型单一来源** | store 的 `ProviderSummary` 直接复用 `ProviderDto`，避免两处定义漂移（本次即因缺 `isBuiltin` 报错） |
+| **校验与后端对齐** | code 正则、长度、baseUrl 协议、温度 0–2 全部与后端 Bean Validation 一致，错误定位到字段 |
+
+## B46.3 实测问题与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-97** | 视图赋值报错：`isBuiltin` 不存在 | store 自定义 `ProviderSummary` 字段少于 API 返回 | store 类型统一为 `ProviderDto` |
+| **D-98** | E2E 命中 2 个「供应商」按钮/标题 | 侧栏导航按钮与页面标题同名 | 用 `getByRole('navigation')` 与 `.page-header h2` 限定 |
+| **D-99** | E2E `fill` 命中只读 combobox | `el-select` 内部也是 `input`，按索引取到它 | 改用占位符/`type=password` 精确定位 |
+| **D-100** | E2E「新增」按钮命中 2 个 | 侧栏「新增」与模型区「新增模型」共存 | 用 `.provider-list` / `.provider-form` 作用域限定 |
+
+## B46.4 测试结果
+
+`npm run test:desktop` → **393 passed**（新增 24 例），覆盖率 **80.31 / 70.33 / 68.06 / 81.31**（门禁 70/60，因新增大量 UI 代码而下降，仍达标）。
+
+| 分组 | 用例 | 覆盖 |
+|---|---|---|
+| Key 掩码 | 3 | 末四位、未配置、有凭据无 hint 不编造 |
+| 表单校验 | 8 | code 缺失/长度/字符集、编辑不要求 code、名称必填与长度、baseUrl 协议、协议枚举、温度范围 |
+| ProviderForm | 5 | **编辑时密码框为空且占位为「留空表示不更换」**、**不填 Key 时载荷无 `apiKey`**、校验失败不发 submit、填 Key 时含 `apiKey`、取消事件 |
+| ModelList | 5 | 无默认警告、有默认不警告、设为默认 emit、删除 emit、空列表引导 |
+| ProviderList | 4 | 名称/协议/模型数/掩码/内置、停用标签、点击 select、空列表 |
+
+E2E 新增 2 例：
+- **E2E-PROV-001**：新增供应商（本地桩 baseUrl）→ 列表出现且显示「末四位 1234」→ **正文不含 Key 明文** → 测试连通性成功 → 同步模型出现 `e2e-model`；
+- **E2E-PROV-002**：内置供应商存在 → 删除弹确认框（含「不会」重建说明）→ 取消后数量不变。
+
+## B46.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 真实供应商连通性测试 | **按用户指示不做真实 API 联调**；全部使用本地 `HttpServer` 桩（`startStubAi`），结果**不代表真实供应商可用** |
+| 凭据降级/不可用横幅 | 后端**未提供**凭据状态端点（TASK-016 未暴露），按任务卡「不私增 API」要求**未新增**；界面暂无该横幅，已记入遗留风险 |
+| 模型默认唯一性的并发场景 | 由后端保证（TASK-018 已测）；界面只展示 |
+| 内置供应商删除后"不重建"的验证 | 需重启 + 种子逻辑（TASK-017 已测）；界面只做提示 |
+
+## B46.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-124 | **凭据降级状态在界面不可见** | 后端无对应端点，v0.1 不新增接口；列入 TASK-063 手工验收与后续版本 |
+| R-125 | 写操作后全量刷新，供应商多时略慢 | 数量级小（≤10）；如变慢可改增量更新 |
+| R-126 | 模型表单未做"上下文/最大输出"上限校验 | 后端仅要求正数；与后端一致，未额外收紧 |
+| R-127 | E2E 依赖本地桩，不能证明真实供应商兼容 | 最终报告须如实披露（已在下文与 PROJECT-STATUS 记录） |
