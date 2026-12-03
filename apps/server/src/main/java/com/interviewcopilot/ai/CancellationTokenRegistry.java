@@ -30,6 +30,18 @@ public class CancellationTokenRegistry {
         return tokens.computeIfAbsent(requestId, CancellationToken::new);
     }
 
+    /**
+     * 原子注册：已存在同 requestId 时返回 {@code null}（供"重复请求 409"判定）。
+     *
+     * <p>与 {@link #register} 的区别：{@code register} 是幂等取用，本方法用于**占位**。
+     */
+    public CancellationToken tryRegister(String requestId) {
+        requireRequestId(requestId);
+        CancellationToken token = new CancellationToken(requestId);
+        CancellationToken existing = tokens.putIfAbsent(requestId, token);
+        return existing == null ? token : null;
+    }
+
     /** 查询令牌（可能为 {@code null}）。 */
     public CancellationToken get(String requestId) {
         return requestId == null ? null : tokens.get(requestId);

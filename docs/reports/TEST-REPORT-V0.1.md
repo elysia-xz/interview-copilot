@@ -1828,3 +1828,74 @@ GET  /chat/sessions?size=101                 → 400
 | R-55 | 旧方法 `page`/`countByArchived` 标 `@Deprecated` 保留 | 仅为兼容既有测试；新代码统一用 `search`，后续清理可一并移除 |
 | R-56 | `message_count` 通过重算子查询刷新（每次写消息一次） | 单会话消息量有限，成本可接受；如成瓶颈可改为增量 +1 |
 | R-57 | 清空消息后 seq 重置为 1 | 与 API.md §5.7.2 设计补充一致；若未来需要"删除后可追溯"，改保留单调递增 |
+---
+---
+
+# 批次 24：TASK-027（SSE 流式问答服务端）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 24） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-027 |
+| 结论 | **通过**（410 后端用例全绿，连跑 3 次稳定；端到端覆盖正常流/取消/错误/非流式） |
+
+## B24.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `POST /chat/completions` | `stream=true` → SSE；`stream=false` → 普通 JSON `{message:{...}}` |
+| `POST /chat/requests/{requestId}/cancel` | 协作式取消；未注册 → 404，已结束 → `cancelled=false` |
+| `SseStreamWriter` | `event:`/`data:`/空行、UTF-8 显式编码、每事件 flush、`: ping` 心跳、写失败抛 `ClientDisconnectedException` |
+| `ChatService` | 编排：preflight 校验 → 会话解析/自动建会话 → 上下文装配 → 消息落库 → 适配器流式 → 回填与用量 |
+| `UsageRecorder` | 写 `ai_call_log`（**不含**提示词/回答内容），真实 usage → `usage_estimated=0`，估算 → 1 |
+
+**事件顺序**（API.md §6.3）：`start`（必发第一）→ `delta`/`reasoning`（可交错）→ `usage`（0..1）→ `done`；错误路径只发 `error` 且**不发 `done`**。心跳 15 s 注释行。
+
+## B24.2 实测缺陷与修复（含 2 个设计级问题）
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-51** | 供应商禁用/无凭据/重复 requestId 在流式请求中返回 **500** | 这些校验发生在 SSE 响应已开始之后，异常无法再被全局异常处理器映射 | 新增 **`ChatService.preflight()`**：在写出响应头**之前**完成 requestId 占位、会话存在性、供应商/模型/凭据校验；失败则释放占位并抛标准业务异常 |
+| **D-52** | 服务端返回的响应没有 SSE Content-Type（测试报 "Async not started"） | 控制器返回 `ResponseEntity<?>`，Spring 因泛型通配符无法识别 `StreamingResponseBody` | 改为直接写 `HttpServletResponse`（显式设头 + `flushBuffer()` + 写流），同时简化了测试模型 |
+| **D-53** | 取消后 `done` 仍为 `stop` | 适配器取消时是"正常返回"（不发 Completed），`AiStreamService` 无法区分 | `ChatService` 直接监听 `CancellationToken.onCancel`，以令牌状态判定 `cancelled` |
+| **D-54** | 已发 `start` 后上游 401，仍抛出异常导致 500 | catch 分支无条件 `throw error` | 补 `return`：错误已通过 `error` 事件投递，不能再抛 |
+| **D-55** | 新增端到端测试污染既有会话列表断言 | 该测试类不能用 `@Transactional`（SSE 需读到已提交数据），会话残留 | `tearDown` 显式清理 `chat_message`/`chat_session`/`ai_call_log` |
+
+## B24.3 测试结果
+
+`mvnw.cmd -B test` → **Tests run: 410, Failures: 0, Errors: 0, Skipped: 0**（新增 30 例；连跑 3 次一致）
+
+| 测试类 | 用例 | 覆盖 |
+|---|---|---|
+| `SseStreamWriterTest`（UT-SSE-001） | 7 | 事件名+JSON、UTF-8 中文、多事件空行分隔、心跳为纯注释、close 幂等且停写、写失败→`ClientDisconnectedException`、不可序列化负载降级 |
+| `UsageRecorderTest`（UT-SSE-003） | 5 | 真实 usage→estimated=0、估算→1、null→0+estimated、insert 失败不传播、负延迟归零 |
+| `ChatRequestRulesTest` | 5 | 自动标题 30 字截断/短问保留/空白折叠/空值、stream 缺省 true |
+| `ChatCompletionEndpointTest`（IT-SSE-001） | 13 | **事件顺序 start→reasoning→delta→usage→done**、响应头三件套、消息落库（user/assistant 均 COMPLETED、内容正确）、`ai_call_log` 含 usage 且 estimated=0、自动建会话标题、复用已有会话、**取消→done(cancelled) 且保留部分内容**、取消未知 404、**上游 401→error 不发 done** 且消息 FAILED、**进行中 requestId 重复 409**、供应商禁用 409、无凭据 409、缺 question 400、非流式 JSON、需令牌 |
+
+门禁：`npm run verify` → 5/5 PASS。
+
+## B24.4 运行时验证（真实 jar）
+
+```text
+GET  /providers                        → 5 条
+POST /chat/completions（modelKey 不存在）→ 404 AI_PROVIDER_NOT_FOUND（流式/非流式一致，非 500）
+POST /chat/requests/unknown/cancel      → 404
+日志检索 sk-/AIza-                      → 0 命中
+```
+
+## B24.5 未执行项（NOT RUN）
+
+| 项 | 原因 |
+|---|---|
+| 真实供应商流式联调 | 需真实 Key；全部为本地桩（`HttpServer`），**不代表真实 API 验证** |
+| 15 s 心跳的实时观测 | 单测验证 ping 格式；真实 15 s 间隔未在自动化中等待（体量大且无额外价值） |
+| 客户端真实断网/杀进程 | MockMvc 模拟写失败；真实 TCP 断开在 TASK-028/手工验收覆盖 |
+
+## B24.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-58 | 流式写为阻塞式（占用请求线程） | Java 21 虚拟线程已启用，单机场景可接受；如需更高并发可改异步 Servlet |
+| R-59 | 内容在结束时一次性落库，进程崩溃会丢失本次回答 | 与"逐 delta 写放大"权衡后的选择；SSE 已实时推给前端，且 `chat_message` 状态机可识别 STREAMING 残留 |
+| R-60 | 心跳线程为 daemon 且每请求新建调度器 | 请求结束即 `shutdownNow`；高频场景可改为共享调度器 |

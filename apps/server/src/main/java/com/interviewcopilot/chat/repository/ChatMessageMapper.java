@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import com.interviewcopilot.chat.entity.ChatMessage;
 
@@ -46,6 +47,41 @@ public interface ChatMessageMapper {
             ) ORDER BY seq ASC
             """)
     List<ChatMessage> listRecentCompleted(@Param("sessionId") long sessionId, @Param("limit") int limit);
+
+    /** 更新消息状态（PENDING→STREAMING 等）。 */
+    @Update("""
+            UPDATE chat_message SET status = #{status} WHERE id = #{id}
+            """)
+    int updateStatus(@Param("id") long id, @Param("status") String status);
+
+    /**
+     * 流结束后的统一回填：内容、推理、状态、用量、时延与错误信息。
+     *
+     * <p>采用"结束时一次性写入"而不是每个 delta 都 update：
+     * SQLite 单写者，逐 delta 写会显著放大写放大与锁竞争。
+     */
+    @Update("""
+            UPDATE chat_message
+               SET content = #{content},
+                   reasoning_content = #{reasoningContent},
+                   status = #{status},
+                   prompt_tokens = #{promptTokens},
+                   completion_tokens = #{completionTokens},
+                   latency_ms = #{latencyMs},
+                   error_code = #{errorCode},
+                   error_message = #{errorMessage}
+             WHERE id = #{id}
+            """)
+    int updateResult(
+            @Param("id") long id,
+            @Param("content") String content,
+            @Param("reasoningContent") String reasoningContent,
+            @Param("status") String status,
+            @Param("promptTokens") Integer promptTokens,
+            @Param("completionTokens") Integer completionTokens,
+            @Param("latencyMs") Integer latencyMs,
+            @Param("errorCode") String errorCode,
+            @Param("errorMessage") String errorMessage);
 
     /** 会话内下一个 seq（单写者 + 事务内调用，避免重复）。 */
     @Select("SELECT COALESCE(MAX(seq), 0) + 1 FROM chat_message WHERE session_id = #{sessionId}")
