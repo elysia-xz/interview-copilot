@@ -8,11 +8,19 @@ import type { PresentedError } from '../../composables/useErrorHandler'
  * 展示三要素：**中文文案 + 错误码 + 重试按钮**；
  * traceId 与字段明细收在折叠区，便于用户报障而不干扰阅读。
  */
-const props = defineProps<{
-  error: PresentedError | null
-  /** 是否显示重试按钮（仅 retryable 时生效）。 */
-  showRetry?: boolean
-}>()
+/**
+ * 注意：Boolean 类型的 prop 在 Vue 中**缺省会被强制为 false**，
+ * 因此不能用 `props.showRetry ?? true` 表达"默认显示"——必须用 withDefaults 给默认值。
+ * （曾因此导致「重试」按钮永远不显示，TASK-040 单测发现并修复。）
+ */
+const props = withDefaults(
+  defineProps<{
+    error: PresentedError | null
+    /** 是否显示重试按钮（仅 retryable 时生效）。 */
+    showRetry?: boolean
+  }>(),
+  { showRetry: true },
+)
 
 const emit = defineEmits<{
   retry: []

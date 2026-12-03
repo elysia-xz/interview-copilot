@@ -2627,3 +2627,66 @@ POST /chat/requests/unknown/cancel      → 404
 | R-94 | `manuallyRenamed` 为内存状态，重启后丢失 | 若重启后标题已是自定义文本，`isDefaultTitle` 判定仍会阻止覆盖（双重保护） |
 | R-95 | 前端 30 字与后端 30 字分别实现 | 两侧均有单测；规则一致（折叠空白 + 截断）；如未来需调整只改常量 |
 | R-96 | 自动标题失败（PATCH 报错）会冒泡到发送流程 | 已在 `onSend` 的 catch 中提示；对话内容已保存，不影响消息 |
+---
+---
+
+# 批次 37：TASK-040（前端单元测试与覆盖率门禁）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 37） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-040 |
+| 结论 | **通过**（前端 257 用例；覆盖率 77.78/68.11/66.21/78.11；后端 86.61%/70.44%；verify 6/6 PASS） |
+
+## B37.1 交付内容
+
+| 组件 | 说明 |
+|---|---|
+| `vitest.config.mts` | v8 coverage；`include: src/**/*.{ts,vue}`；排除入口/类型/`views`/`layouts`；门槛 lines 70 / branches 60 / functions 60 / statements 60（来源 TEST-PLAN G-02） |
+| `test/components.test.ts` | **新增 20 例组件级单测**：ChatInput（Enter/Shift+Enter/IME/空白/停止）、MessageItem（状态文案/错误码/用量时延/复制/角色）、ErrorNotice（三要素/不可重试/详情折叠/traceId/事件）、SessionListItem（今天/昨天/无时间/置顶归档/点击）、ModelSelector（空态/分组） |
+| `apps/server/pom.xml` | JaCoCo `check` 绑定 `verify`：LINE ≥0.70、BRANCH ≥0.60（TEST-PLAN G-01） |
+| 脚本 | 根 `test:coverage`（前端→后端串行）、`test:coverage:desktop`、`test:coverage:server`；desktop `test:coverage`；`verify.ps1` 新增 `coverage` 步骤 |
+
+## B37.2 实测缺陷与修复
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| **D-71（真实组件缺陷）** | `ErrorNotice` 的「重试」按钮**永远不显示** | Vue 中 **Boolean 类型 prop 缺省会被强制为 `false`**，`props.showRetry ?? true` 恒为 false | 改为 `withDefaults(defineProps<...>(), { showRetry: true })`，并加注释说明该坑 |
+| **D-72** | 组件单测全部 `ReferenceError: ref is not defined` | 组件依赖 `unplugin-auto-import` 注入 `ref/computed`，测试配置未启用该插件 | vitest 配置加入 `AutoImport({ imports: ['vue','vue-router','pinia'] })` |
+| **D-73** | 启用 `Components` + `ElementPlusResolver` 后报 `Unknown file extension ".css"` | 解析器会 import `element-plus/theme-chalk/base.css`，Node 环境无法加载 | **不启用**该插件；测试中通过 `global.components` 注册轻量桩（`ElButton`/`ElTag`/`ElSelect` 等） |
+| **D-74** | `verify.ps1` 被写入后 PowerShell 解析报大量语法错误 | 我用 **无 BOM 的 UTF-8** 写回，PS 5.1 按 ANSI 解析导致中文与引号损坏 | 恢复原文件并用 **UTF-8 with BOM** 写回，并用 `Parser::ParseFile` 校验 0 错误 |
+
+## B37.3 覆盖率结果
+
+| 范围 | 行 | 分支 | 函数 | 语句 | 门槛 |
+|---|---|---|---|---|---|
+| 前端（v8） | **77.78%** | **68.11%** | 66.21% | 78.11% | 70 / 60 / 60 / 60 ✅ |
+| 后端（JaCoCo） | **86.61%**（3099/3578） | **70.44%**（1163/1651） | — | — | 70 / 60 ✅ |
+
+高覆盖模块：`useAutoScroll` 100%、`session-title` 100%、`provider` 98%、`clipboard` 96%、`debounce` 96%、`sse-parser` 95%、`http` 89%。
+
+## B37.4 测试结果
+
+| 项 | 结果 |
+|---|---|
+| `npm run test:desktop` | **257 passed**（新增 20 例组件测试） |
+| 稳定性 | 连跑 3 次：257/257 且覆盖率数字完全一致（77.78 / 68.11 / 66.21 / 78.11） |
+| `mvnw verify`（后端） | 459 用例 + `All coverage checks have been met` |
+| `npm run verify` | **6/6 PASS**（lint / test:server / test:desktop / **coverage** / build:server / build） |
+
+## B37.5 未执行项 / 覆盖范围说明
+
+| 项 | 说明 |
+|---|---|
+| `src/views/**`、`src/layouts/**` | **不计入单元覆盖率**：页面编排层无独立算法逻辑，由 TASK-042 的 Electron E2E 覆盖。此为**显式声明的范围划分**，非临时下调门槛 |
+| 覆盖率不达标时的失败验证 | 首次配置时真实触发过（57.79% < 70% 导致 exit 1），失败信息明确指出指标与阈值；已在修复过程中实际验证 |
+| TEST-PLAN §13 门槛登记 | 门槛沿用 TEST-PLAN G-01/G-02 既有数值，未调整，故无需登记变更 |
+
+## B37.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-97 | 组件测试使用轻量桩替代 Element Plus | 桩只用于隔离样式与第三方行为；交互逻辑（键盘/状态/事件）为组件自身代码，覆盖有效 |
+| R-98 | 覆盖率产物在 `coverage/` 与 `target/`（已 gitignore） | 已确认 `.gitignore` 含 `coverage/`、`target/` |
+| R-99 | 新增 devDependency `@vitest/coverage-v8@5.1.2` | 仅测试期使用，不进入运行时产物；与 vitest 5.1.2 版本对齐 |

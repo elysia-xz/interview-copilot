@@ -7,12 +7,13 @@
       1. lint          npm run lint
       2. test:server   npm run test:server（Maven 测试）
       3. test:desktop  npm run test:desktop（Vitest）
+3.1 coverage     npm run test:coverage（前端 v8 + 后端 JaCoCo 门禁）
       4. build:server  npm run build:server（jar + 复制到 build/server）
       5. build         npm run build（electron-vite 三端构建）
 
     参数：
       -SkipTests   跳过步骤 2、3
-      -Only <name> 只执行指定步骤（lint|test:server|test:desktop|build:server|build）
+      -Only <name> 只执行指定步骤（lint|test:server|test:desktop|coverage|build:server|build）
 
     兼容 Windows PowerShell 5.1；不修改系统。
 
@@ -44,6 +45,7 @@ $steps = @(
     @{ Name = 'lint'; Command = 'npm.cmd run lint' },
     @{ Name = 'test:server'; Command = 'npm.cmd run test:server' },
     @{ Name = 'test:desktop'; Command = 'npm.cmd run test:desktop' },
+    @{ Name = 'coverage'; Command = 'npm.cmd run test:coverage' },
     @{ Name = 'build:server'; Command = 'npm.cmd run build:server' },
     @{ Name = 'build'; Command = 'npm.cmd run build' }
 )

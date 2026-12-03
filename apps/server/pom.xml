@@ -101,6 +101,37 @@
               <goal>report</goal>
             </goals>
           </execution>
+          <!--
+            TASK-040 覆盖率门禁：来源 docs/TEST-PLAN.md G-01
+            （行覆盖率 ≥70%，分支覆盖率 ≥60%）。绑定 verify 阶段，
+            不达标时构建失败并非 0 退出。
+          -->
+          <execution>
+            <id>check-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.70</minimum>
+                    </limit>
+                    <limit>
+                      <counter>BRANCH</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.60</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

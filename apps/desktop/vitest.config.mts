@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 
 import vue from '@vitejs/plugin-vue'
+import AutoImport from 'unplugin-auto-import/vite'
 import { defineConfig } from 'vitest/config'
 
 /**
@@ -10,7 +11,14 @@ import { defineConfig } from 'vitest/config'
  * 不做独立构建产物；需注册 @vitejs/plugin-vue 以处理路由懒加载的 .vue 文件。
  */
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    // 组件依赖 unplugin-auto-import 注入的 ref/computed/vue-router API；
+    // 测试环境若不启用该插件会报 "ref is not defined"（TASK-040）。
+    // 注意：**不启用** Components + ElementPlusResolver —— 它会 import element-plus 的 .css，
+    // Node 环境无法加载（Unknown file extension ".css"），组件在测试中用桩替代。
+    AutoImport({ imports: ['vue', 'vue-router', 'pinia'], dts: false }),
+  ],
   resolve: {
     alias: {
       '@interview-copilot/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
@@ -21,5 +29,30 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['test/**/*.test.ts'],
     reporters: 'default',
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'text', 'html', 'json-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,vue}'],
+      exclude: [
+        'src/main.ts',
+        'src/types/**',
+        'src/**/*.d.ts',
+        'src/App.vue',
+        // 页面编排层（views/layouts）是"接线 + 布局"，没有可独立验证的算法逻辑，
+        // 由 TASK-042 的 Electron E2E 覆盖；单元覆盖率门槛针对逻辑模块
+        // （services / stores / composables / components）。
+        'src/views/**',
+        'src/layouts/**',
+      ],
+      // 门槛来源：docs/TEST-PLAN.md G-02（行 ≥70%，分支 ≥60%）
+      // functions/statements 取同等保守值 60%，避免用未定义的指标误伤
+      thresholds: {
+        lines: 70,
+        branches: 60,
+        functions: 60,
+        statements: 60,
+      },
+    },
   },
 })
