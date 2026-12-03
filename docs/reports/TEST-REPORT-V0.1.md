@@ -3763,3 +3763,75 @@ P0 缺陷：**0 项**。P1 缺陷：1 项（D-114，已修复）。
 | 空态/离线态 | ✅ 单测 + E2E |
 | 性能基线（首屏 25 KB / 启动 4.0 s） | ✅ 已记录 |
 | **M3「桌面体验完整」** | **达成**（遗留项见 §12 与 R-146/R-147） |
+---
+---
+
+# 批次 54：TASK-057（完整构建流水线与版本一致性）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 54） |
+| 执行日期 | 2026-12-03 |
+| 覆盖任务 | TASK-057 |
+| 结论 | **通过**（干净构建两次成功；版本三处一致；校验和已生成） |
+
+## B54.1 交付内容
+
+| 项 | 说明 |
+|---|---|
+| `scripts/check-version-consistency.ps1` | 校验 `package.json`（根/desktop）与 `pom.xml` 的 version 一致，并解析 `artifactName` 得到预期文件名；不一致**非 0 退出**并给修复提示 |
+| `scripts/build-installer.ps1` | 新增 `-Clean`（清理 `build/ dist/ out/ apps/desktop/out apps/server/target`）、版本校验前置、jar/JRE/安装包体积记录、**产物内容检查**（禁止 `*.map`/`.env`）、总耗时统计 |
+| `scripts/verify.ps1` | 新增 `version` 步骤（快速、无副作用），位于 `lint` 之后 |
+
+## B54.2 干净构建结果（第一次）
+
+| 步骤 | 耗时 | 结果 |
+|---|---|---|
+| 版本一致性 | <1 s | PASS（三处均 `0.1.0`，预期产物名 `InterviewCopilot-0.1.0-x64-setup.exe`） |
+| build:server | 12.4 s | PASS |
+| build:jre | 10.5 s | PASS（jlink 裁剪后 `java.exe` 48.9 MB） |
+| electron-vite build | 2.4 s | PASS |
+| electron-builder (nsis) | 49.9 s | PASS |
+| **总计** | **76.2 s** | exit 0 |
+
+| 产物 | 体积 |
+|---|---|
+| `InterviewCopilot-0.1.0-x64-setup.exe` | **196.2 MB**（205,766,505 B） |
+| `app.jar` | 42.23 MB |
+| `jre/`（目录合计） | 48.9 MB |
+
+SHA256（第一次）：`93d957da360c8f01ac406b8094685fde1fc1ae4113780c7b8c7e7db19e5e0e66`
+
+## B54.3 可复现性（第二次干净构建）
+
+| 项 | 第一次 | 第二次 | 结论 |
+|---|---|---|---|
+| 产物名 | `InterviewCopilot-0.1.0-x64-setup.exe` | 同名 | ✅ 一致 |
+| 体积 | 196.2 MB | 196.2 MB | ✅ 一致 |
+| 步骤/退出码 | 全 PASS / 0 | 全 PASS / 0 | ✅ 一致 |
+| 总耗时 | 76.2 s | 79.2 s | 正常波动 |
+| SHA256 | `93d957da…5e0e66` | `22287853…af7f8f3` | **不同（预期）** |
+
+**字节级差异说明**：NSIS 安装包内嵌构建时间戳与 `app.asar` 的文件序，因此两次构建哈希不同。V0.1 不以"字节级可复现"（reproducible build）为验收目标——这需要固定 `SOURCE_DATE_EPOCH`、归一化文件时间戳并禁用 asar 归档时间，属额外工程量；**命名/版本/体积/步骤一致**已满足发布要求。该差异已登记为已知项（R-148）。
+
+## B54.4 产物内容检查
+
+- `apps/desktop/out` 全量扫描 `*.map` / `.env` / `.env*` → **0 个**；
+- 安装包内不含源码目录（`files` 仅 `out/**` 与 `package.json`），后端以 `resources/server/app.jar` 提供；
+- 未配置代码签名（ADR-011），`builder-debug.yml` 中无 `certificateFile`。
+
+## B54.5 未执行项（NOT RUN）
+
+| 项 | 说明 |
+|---|---|
+| 构建失败场景的可操作提示实测 | 脚本已对版本不一致给出修复提示；**未**逐一实测"Java 版本不符/端口占用"等分支（会破坏当前环境），留作已知缺口 |
+| 与 TASK-054 体积预算的联动 | 安装包体积只记录不阻塞（按任务卡约定，阻塞条件由 TASK-064 检查单决定） |
+| 安装包内 `app.asar` 明文密钥扫描 | 在 TASK-058 执行（含解包扫描） |
+
+## B54.6 遗留风险
+
+| # | 风险 | 处置 |
+|---|---|---|
+| R-148 | 两次构建 SHA256 不同 | 属预期（时间戳）；已在报告中说明，不作为缺陷 |
+| R-149 | 安装包 196 MB 偏大（Electron + JRE + jar） | 已记录；进一步优化需换 JRE 裁剪策略或按需下载（架构变更，不在 V0.1） |
+| R-150 | 构建失败提示分支未逐项实测 | 已有通用异常包装；具体分支留待 TASK-063 手工验收 |

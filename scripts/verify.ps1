@@ -13,7 +13,7 @@
 
     参数：
       -SkipTests   跳过步骤 2、3
-      -Only <name> 只执行指定步骤（lint|test:server|test:desktop|coverage|build:server|build|bundle）
+      -Only <name> 只执行指定步骤（lint|version|test:server|test:desktop|coverage|build:server|build|bundle）
 
     兼容 Windows PowerShell 5.1；不修改系统。
 
@@ -44,6 +44,7 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 # 步骤表：顺序即执行顺序
 $steps = @(
     @{ Name = 'lint'; Command = 'npm.cmd run lint' },
+    @{ Name = 'version'; Command = 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-version-consistency.ps1' },
     @{ Name = 'test:server'; Command = 'npm.cmd run test:server' },
     @{ Name = 'test:desktop'; Command = 'npm.cmd run test:desktop' },
     @{ Name = 'coverage'; Command = 'npm.cmd run test:coverage' },

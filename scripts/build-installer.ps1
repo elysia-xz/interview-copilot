@@ -19,10 +19,13 @@
 [CmdletBinding()]
 param(
     [switch]$SkipServer,
-    [switch]$SkipJre
+    [switch]$SkipJre,
+    # 干净构建：先清理 build/ dist/ out/ target/，用于验证"从零可复现"（TASK-057）
+    [switch]$Clean
 )
 
 $ErrorActionPreference = 'Stop'
+$TotalWatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 # 兼容 PS 5.1：$PSScriptRoot 在 param 默认值中可能为空，这里显式解析仓库根目录
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
@@ -58,6 +61,33 @@ if ($rootPkg.version -ne $desktopPkg.version -or $rootPkg.version -ne $pomVersio
 $version = $rootPkg.version
 Write-Host ("版本号一致：{0}" -f $version) -ForegroundColor Green
 
+# 版本一致性独立脚本化（同时被 verify 使用），避免两处规则漂移
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-version-consistency.ps1')
+if ($LASTEXITCODE -ne 0) {
+    throw '版本一致性校验失败（见上方输出）'
+}
+
+function Remove-BuildArtifacts {
+    $targets = @(
+        (Join-Path $RepoRoot 'build'),
+        (Join-Path $RepoRoot 'dist'),
+        (Join-Path $RepoRoot 'out'),
+        (Join-Path $RepoRoot 'apps\desktop\out'),
+        (Join-Path $RepoRoot 'apps\server\target')
+    )
+    foreach ($target in $targets) {
+        if (-not (Test-Path $target)) { continue }
+        # 只删除仓库内的已知构建目录，路径来自上面的固定列表
+        Write-Host ("[clean] 删除 {0}" -f $target) -ForegroundColor DarkYellow
+        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($Clean) {
+    Write-Host '=== 干净构建：清理既有产物 ===' -ForegroundColor Cyan
+    Remove-BuildArtifacts
+}
+
 # 网络受限环境下使用镜像下载 Electron / NSIS / winCodeSign（只改下载源，不改版本与校验）
 if ([string]::IsNullOrWhiteSpace($env:ELECTRON_MIRROR)) {
     $env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
@@ -85,6 +115,17 @@ Invoke-Step 'electron-builder (nsis)' {
     try { & cmd.exe /c 'npx.cmd electron-builder --win nsis --config electron-builder.yml 2>&1' } finally { Pop-Location }
 }
 
+# 产物体积记录（与 TASK-054 体积预算联动：这里只记录，不阻塞）
+$jarPath = Join-Path $RepoRoot 'build\server\app.jar'
+$jreDir = Join-Path $RepoRoot 'build\jre'
+if (Test-Path $jarPath) {
+    Write-Host ("jar 体积: {0} MB" -f [math]::Round((Get-Item $jarPath).Length / 1MB, 2))
+}
+if (Test-Path $jreDir) {
+    $jreBytes = (Get-ChildItem $jreDir -Recurse -File | Measure-Object -Property Length -Sum).Sum
+    Write-Host ("JRE 体积: {0} MB" -f [math]::Round($jreBytes / 1MB, 1))
+}
+
 $artifact = Join-Path $RepoRoot ("dist\InterviewCopilot-{0}-x64-setup.exe" -f $version)
 if (-not (Test-Path $artifact)) {
     $found = Get-ChildItem (Join-Path $RepoRoot 'dist') -Filter '*.exe' -ErrorAction SilentlyContinue
@@ -102,10 +143,22 @@ $sumFile = Join-Path (Join-Path $RepoRoot 'dist') 'SHA256SUMS.txt'
 $sumLine = "{0}  {1}" -f $hash.ToLower(), (Split-Path $artifact -Leaf)
 [System.IO.File]::WriteAllText($sumFile, $sumLine + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
+# 产物内容检查（TASK-057）：不发布 sourcemap 与任何环境/密钥文件
+$suspicious = @()
+$outDir = Join-Path $RepoRoot 'apps\desktop\out'
+if (Test-Path $outDir) {
+    $suspicious += Get-ChildItem $outDir -Recurse -File -Include *.map,*.env,.env -ErrorAction SilentlyContinue
+}
+if ($suspicious.Count -gt 0) {
+    throw ("产物中发现不应发布的文件：{0}" -f (($suspicious | ForEach-Object { $_.Name }) -join ', '))
+}
+
 Write-Host ''
 Write-Host '================ 打包完成 ================' -ForegroundColor Green
 Write-Host ("安装包: {0} ({1} MB)" -f $artifact, $sizeMb)
 Write-Host ("SHA256: {0}" -f $hash)
 Write-Host ("校验文件: {0}" -f $sumFile)
 Write-Host '注意：安装包未签名（ADR-011），首次运行会被 SmartScreen 拦截，属预期行为。' -ForegroundColor Yellow
+$TotalWatch.Stop()
+Write-Host ("总耗时: {0:N1}s" -f $TotalWatch.Elapsed.TotalSeconds)
 exit 0
