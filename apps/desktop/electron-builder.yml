@@ -38,6 +38,11 @@ extraResources:
   - from: ../../build/jre
     to: runtime
 
+# 用户说明随安装包提供（TASK-062）：extraFiles 复制到安装目录根部，紧邻主程序
+extraFiles:
+  - from: resources/使用说明.txt
+    to: 使用说明.txt
+
 win:
   target:
     - target: nsis
