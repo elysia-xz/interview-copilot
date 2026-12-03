@@ -82,8 +82,44 @@ export default defineConfig({
       injectProductionCsp(),
     ],
     build: {
+      // 体积预算（TASK-054）：见 scripts/check-bundle-size.mjs
+      chunkSizeWarningLimit: 900,
       rollupOptions: {
         input: { index: resolve(__dirname, 'src/index.html') },
+        output: {
+          /**
+           * 厂商包拆分（TASK-054）。
+           *
+           * 目的：让"稳定、几乎不变"的第三方库与业务代码分离，命中缓存；
+           * 同时把体积最大的 markdown 渲染链（markdown-it + highlight.js + DOMPurify）
+           * 单独成块 —— 它只在展示回答时才需要，首屏不必加载。
+           *
+           * 注意：不追求"块数越多越好"，过多小 chunk 反而增加请求开销（本地 file:// 无网络，
+           * 但仍影响解析与 GC），因此只按大依赖分三组。
+           */
+          manualChunks(id) {
+            if (!id.includes('node_modules')) {
+              return undefined
+            }
+            if (
+              id.includes('markdown-it') ||
+              id.includes('highlight.js') ||
+              id.includes('dompurify') ||
+              id.includes('linkify-it') ||
+              id.includes('mdurl') ||
+              id.includes('uc.micro')
+            ) {
+              return 'vendor-markdown'
+            }
+            if (id.includes('element-plus') || id.includes('@element-plus')) {
+              return 'vendor-element'
+            }
+            if (id.includes('/vue/') || id.includes('vue-router') || id.includes('pinia') || id.includes('@vue/')) {
+              return 'vendor-vue'
+            }
+            return 'vendor-misc'
+          },
+        },
       },
     },
   },

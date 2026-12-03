@@ -13,7 +13,7 @@
 
     参数：
       -SkipTests   跳过步骤 2、3
-      -Only <name> 只执行指定步骤（lint|test:server|test:desktop|coverage|build:server|build）
+      -Only <name> 只执行指定步骤（lint|test:server|test:desktop|coverage|build:server|build|bundle）
 
     兼容 Windows PowerShell 5.1；不修改系统。
 
@@ -49,7 +49,8 @@ $steps = @(
     @{ Name = 'coverage'; Command = 'npm.cmd run test:coverage' },
     @{ Name = 'test:e2e'; Command = 'npm.cmd run test:e2e' },
     @{ Name = 'build:server'; Command = 'npm.cmd run build:server' },
-    @{ Name = 'build'; Command = 'npm.cmd run build' }
+    @{ Name = 'build'; Command = 'npm.cmd run build' },
+    @{ Name = 'bundle'; Command = 'node scripts/check-bundle-size.mjs' }
 )
 
 # E2E 属“发布前可选”步骤：默认不执行，保持日常 verify 快速；发布前用 -IncludeE2E
