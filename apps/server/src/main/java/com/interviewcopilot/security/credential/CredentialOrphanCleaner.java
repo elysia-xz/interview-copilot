@@ -40,6 +40,25 @@ public class CredentialOrphanCleaner {
      * @return 被删除的孤儿 target 数量
      */
     public int cleanOrphans() {
+        return cleanOrphans(true);
+    }
+
+    /**
+     * 执行一次清理（显式指定是否真的删除）。
+     *
+     * <p><b>为什么需要 {@code delete=false} 的干跑模式（D-124）</b>：Windows 凭据库里
+     * {@code InterviewCopilot:ai-provider:*} 是**按用户全局**存在的，而数据库是按数据目录隔离的。
+     * {@code @SpringBootTest} 会用临时数据目录启动完整 Spring 上下文，此时库里没有任何供应商，
+     * 若按"不在本库即孤儿"删除，就会把用户**真实安装环境**里的凭据全部删掉
+     * （表现为"密钥莫名其妙消失、每次跑测试后都要重配"）。
+     *
+     * <p>因此默认只**记录候选**不删除；删除必须由配置显式开启，且仅应在确认
+     * 当前数据目录就是该凭据库的唯一归属者时启用。
+     *
+     * @param delete {@code true} 才真正调用 {@code CredDeleteW}
+     * @return 实际删除的数量（干跑模式恒为 0）
+     */
+    public int cleanOrphans(boolean delete) {
         if (!windowsBackend.windowsStoreAvailable()) {
             return 0;
         }
@@ -73,6 +92,12 @@ public class CredentialOrphanCleaner {
                 continue; // 不符合命名规则的条目不动
             }
             if (knownCodes.contains(code)) {
+                continue;
+            }
+            if (!delete) {
+                // 干跑：只记录，绝不删除（见方法注释 D-124）
+                log.info("orphan credential candidate (dry-run, not deleted): provider code no longer exists");
+                removed++;
                 continue;
             }
             boolean deleted = windowsBackend.deleteTargetQuietly(target);

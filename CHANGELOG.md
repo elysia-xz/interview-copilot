@@ -13,7 +13,10 @@
 ### Fixed（修复）
 
 - **SSE 端点错误无法读到真实原因**（D-122）：供应商未配置 API Key 等可预期错误发生时，界面只显示 `COMMON_INTERNAL_ERROR / 请求失败（HTTP 500）`。原因是 SSE 客户端只声明 `Accept: text/event-stream`，后端返回 JSON 错误信封时内容协商失败、退化为容器级 500 空响应体。现由后端在写出 SSE 响应头前**直接写 JSON 错误信封**，前端同时接受 `application/json`；界面会准确显示如「该供应商尚未配置 API Key」与错误码 `CONFIG_KEY_UNAVAILABLE`。
-- **单元测试偶发 worker 崩溃**（D-123）：Windows + Node 24 下 jsdom 偶发 `0xC0000005`，表现为 `Worker exited unexpectedly`。测试改用 `forks` 池并限制并发，连续多轮全绿。
+- **API Key 会被测试运行清空**（D-124，数据丢失）：启动时的"孤儿凭据清理"会枚举**全局** Windows 凭据库，
+  删除"当前数据库里不存在的供应商"凭据；而后端测试用临时数据目录启动、供应商列表为空，
+  于是把真实安装环境保存的 Key 一并删除（表现为"密钥莫名消失、每次跑完测试都要重配"）。
+  现改为**默认干跑**（只记录不删除），真正清理需显式设置 `icp.credential.orphan-cleanup-delete=true`。- **单元测试偶发 worker 崩溃**（D-123）：Windows + Node 24 下 jsdom 偶发 `0xC0000005`，表现为 `Worker exited unexpectedly`。测试改用 `forks` 池并限制并发，连续多轮全绿。
 
 ---
 

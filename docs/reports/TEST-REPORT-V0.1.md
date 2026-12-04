@@ -4280,7 +4280,24 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 安装包已用修复后的 jar 重新构建并安装验证：
 `InterviewCopilot-0.1.0-x64-setup.exe`，SHA-256 `9a8c4f470bbc1a6023010d94579b74cf8689b7a6802f2182872cf8815bb56003`。
 
-## B61.5 未验证 / 遗留
+## B61.5 追加发现并修复的严重缺陷（D-124）
+
+**这是导致"密钥反复消失"的真正原因，属于 P1 数据丢失缺陷。**
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 用户配置好的 API Key 会在某些操作后消失（表现为立刻提示"该供应商尚未配置 API Key"） |
+| 根因 | `CredentialStartupCheck` 在**每次** Spring 启动时触发 `CredentialOrphanCleaner.cleanOrphans()`；该方法枚举 **Windows 凭据库中全局**的 `InterviewCopilot:ai-provider:*` 条目，删除"当前数据库里不存在的 code"。而 `@SpringBootTest` 用**临时数据目录**启动完整上下文，供应商列表为空 → **把用户真实安装环境的凭据全部删除**。即：**每跑一次 `npm run verify`（含后端测试）就会抹掉真实 Key** |
+| 为何此前没发现 | 单测用 mock，不会读写真实 CredMan；E2E 用独立 `ICP_DATA_DIR` 但**启动前会先建 provider**，恰好不触发；只有"测试库为空 + 用户库有真实凭据"同时成立时才爆发——正是本轮用户的处境 |
+| 修复 | 清理改为**默认干跑**（只记录候选、不删除），真正删除必须显式开启 `icp.credential.orphan-cleanup-delete=true`；方法增加 `cleanOrphans(boolean delete)` 重载 |
+| 回归测试 | `CredentialOrphanCleanerTest.dryRunModeNeverDeletes`（断言 `deleteTargetQuietly` **从未**被调用）、`dryRunLeavesKnownProvidersAlone` |
+| **决定性验证** | 先写入真实 Key → 执行完整 `npm run verify`（含后端测试）→ 再用 `cmdkey /list` 检查：**凭据仍存在** ✅（修复前必然被删） |
+| 安装版验证 | 重新打包安装后真实问答 **784 字符**（索引下推）正常返回 |
+
+> 该缺陷同时解释了 2026-12-04 08:48 用户首次报障时的状态：Key 在我此前的测试运行中被清理掉了，
+> 而非用户操作失误或产品配置问题。
+
+## B61.6 未验证 / 遗留
 
 | 项 | 说明 |
 |---|---|
