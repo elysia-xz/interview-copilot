@@ -37,6 +37,13 @@ public enum ErrorCode {
     CONFIG_CREDENTIAL_DELETE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "密钥删除失败"),
 
     /** 启动期错误：应用拒绝启动，通常不产生 HTTP 响应。 */
+    // ---- V0.2 个人资料 / 岗位 / 面试（ADR-021/023）----
+    DOC_UNSUPPORTED_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "不支持的文件类型"),
+    DOC_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "文件超出大小限制"),
+    PROFILE_RESUME_NOT_FOUND(HttpStatus.NOT_FOUND, "简历不存在"),
+    PROFILE_PARSE_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "文档解析失败"),
+    JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "岗位不存在"),
+
     DB_MIGRATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "数据库迁移失败");
 
     private final int httpStatus;

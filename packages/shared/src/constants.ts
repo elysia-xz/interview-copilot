@@ -177,6 +177,31 @@ export const ERROR_CODE_MESSAGES: Record<ErrorCode, ErrorCodeMeta> = {
     action: '请稍后重试',
     retryable: true,
   },
+    DOC_UNSUPPORTED_TYPE: {
+      message: '不支持的文件类型',
+      action: '请上传 PDF、DOCX 或 TXT 文件，或直接粘贴文本',
+      retryable: false,
+    },
+    DOC_TOO_LARGE: {
+      message: '文件超出大小限制',
+      action: '单个文件请控制在 5 MB 以内，或粘贴关键内容',
+      retryable: false,
+    },
+    PROFILE_RESUME_NOT_FOUND: {
+      message: '简历不存在或已被删除',
+      action: '请在「个人资料」中重新选择或导入简历',
+      retryable: false,
+    },
+    PROFILE_PARSE_FAILED: {
+      message: '文档解析失败',
+      action: '若是扫描件或加密文档，请改为粘贴文本',
+      retryable: false,
+    },
+    JOB_NOT_FOUND: {
+      message: '岗位不存在或已被删除',
+      action: '请在「岗位」中重新选择或导入 JD',
+      retryable: false,
+    },
   DB_MIGRATION_FAILED: {
     message: '本地数据库升级失败',
     action: '请查看日志并联系支持，勿手动删除数据目录',

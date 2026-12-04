@@ -34,11 +34,17 @@ class ErrorCodeTest {
             Map.entry(ErrorCode.CONFIG_KEY_UNAVAILABLE, 409),
             Map.entry(ErrorCode.CONFIG_CREDENTIAL_WRITE_FAILED, 500),
             Map.entry(ErrorCode.CONFIG_CREDENTIAL_DELETE_FAILED, 500),
+            // V0.2（ADR-021/023）：文档导入与个人资料 / 岗位
+            Map.entry(ErrorCode.DOC_UNSUPPORTED_TYPE, 415),
+            Map.entry(ErrorCode.DOC_TOO_LARGE, 413),
+            Map.entry(ErrorCode.PROFILE_RESUME_NOT_FOUND, 404),
+            Map.entry(ErrorCode.PROFILE_PARSE_FAILED, 422),
+            Map.entry(ErrorCode.JOB_NOT_FOUND, 404),
             Map.entry(ErrorCode.DB_MIGRATION_FAILED, 500));
 
     @Test
-    void hasExactly22Codes() {
-        assertThat(ErrorCode.values()).hasSize(22);
+    void hasExactly27Codes() {
+        assertThat(ErrorCode.values()).hasSize(27);
     }
 
     @Test

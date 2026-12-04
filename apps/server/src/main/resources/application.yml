@@ -44,6 +44,11 @@ server:
   servlet:
     # 统一前缀：Controller 只声明 /health 等相对路径，避免重复拼接
     context-path: /api/v1
+    # V0.2 TASK-066：上传体积上限（S4 第一层；业务层 UploadGuard 再校验一次）
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+      file-size-threshold: 0
   error:
     # 关闭默认 /error 白页，异常统一走 GlobalExceptionHandler
     whitelabel:

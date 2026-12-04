@@ -138,4 +138,19 @@ class GlobalExceptionHandlerTest {
         record Payload(@NotBlank(message = "名称不能为空") String name) {
         }
     }
+    /**
+     * D-128 回归：上传超限必须映射为 413 + DOC_TOO_LARGE，而不是 500 内部错误。
+     *
+     * <p>该异常由 Spring 在进入 Controller 之前抛出，属于"最容易被漏映射"的一类。
+     */
+    @Test
+    void maxUploadSizeMapsToDocTooLarge() {
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        var response = handler.handleUploadTooLarge(
+                new org.springframework.web.multipart.MaxUploadSizeExceededException(5 * 1024 * 1024L));
+
+        org.assertj.core.api.Assertions.assertThat(response.getStatusCode().value()).isEqualTo(413);
+        org.assertj.core.api.Assertions.assertThat(response.getBody()).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(response.getBody().error().code()).isEqualTo("DOC_TOO_LARGE");
+    }
 }

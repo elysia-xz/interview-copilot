@@ -65,6 +65,31 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(error, currentTraceId()));
     }
 
+    /**
+     * 上传超过 {@code spring.servlet.multipart.max-file-size} 时的映射（TASK-066，S4）。
+     *
+     * <p>防御点：Spring 在进入 Controller 之前就抛出该异常，若没有专门映射会落到
+     * {@code handleUnexpected} 变成 500 —— 用户只会看到"内部错误"，无法知道是文件太大。
+     */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        log.warn("upload too large traceId={}", currentTraceId());
+        ApiError error = ApiError.of(
+                ErrorCode.DOC_TOO_LARGE.name(), "文件超出大小限制（上限 5 MB），请压缩或粘贴关键内容");
+        return ResponseEntity.status(ErrorCode.DOC_TOO_LARGE.httpStatus())
+                .body(ApiResponse.fail(error, currentTraceId()));
+    }
+
+    /** multipart 请求缺少文件部分（例如表单字段名不是 file）。 */
+    @ExceptionHandler({org.springframework.web.multipart.MultipartException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMultipart(Exception ex) {
+        log.warn("multipart request invalid: {} traceId={}", ex.getClass().getSimpleName(), currentTraceId());
+        ApiError error = ApiError.of(ErrorCode.COMMON_VALIDATION_FAILED.name(), "请选择要上传的文件");
+        return ResponseEntity.status(ErrorCode.COMMON_VALIDATION_FAILED.httpStatus())
+                .body(ApiResponse.fail(error, currentTraceId()));
+    }
     @ExceptionHandler(NoHandlerFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotFound(NoHandlerFoundException ex) {
         ApiError error = ApiError.of(ErrorCode.COMMON_NOT_FOUND.name(), ErrorCode.COMMON_NOT_FOUND.defaultMessage());

@@ -65,7 +65,17 @@ describe('shared constants match baseline', () => {
   })
 
   it('error codes and sse events', () => {
-    expect(ERROR_CODES).toHaveLength(22)
+    // V0.1 的 22 项 + V0.2 新增 5 项（ADR-021/023）；数量变化必须是有意的契约变更
+    expect(ERROR_CODES).toHaveLength(27)
+    expect(ERROR_CODES).toEqual(
+      expect.arrayContaining([
+        'DOC_UNSUPPORTED_TYPE',
+        'DOC_TOO_LARGE',
+        'PROFILE_RESUME_NOT_FOUND',
+        'PROFILE_PARSE_FAILED',
+        'JOB_NOT_FOUND',
+      ]),
+    )
     expect(ERROR_CODES).toContain('SECURITY_UNAUTHORIZED')
     expect(ERROR_CODES).toContain('DB_MIGRATION_FAILED')
     expect(SSE_EVENTS).toEqual(['start', 'delta', 'reasoning', 'usage', 'done', 'error'])

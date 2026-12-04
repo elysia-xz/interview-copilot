@@ -4360,3 +4360,66 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 |---|---|
 | 回退路径的**打包环境**实测 | 打包环境 FTS5 可用，回退分支只在单测（mock）中覆盖；真实"不支持 FTS5"的环境无法在本机构造 |
 | 大数据量检索性能 | 属 TASK-076 |
+---
+---
+
+# 批次 63：TASK-066（文档导入与解析 + 上传安全）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 63） |
+| 执行日期 | 2026-12-04 |
+| 覆盖任务 | TASK-066 |
+| 结论 | **通过**（后端 497 passed；打包环境 6 项上传安全全部符合预期） |
+
+## B63.1 交付内容
+
+| 文件 | 说明 |
+|---|---|
+| `pom.xml` | 引入 PDFBox `3.0.5` + POI `5.4.1`（D2 已批准，实测 +19.3 MB） |
+| `document/DocumentType.java` | 扩展名判定 + 魔数校验；`.doc` 明确拒绝 |
+| `document/DocumentTextExtractor.java` | PDF/DOCX/TXT 抽取；加密 PDF、损坏文件、空文本各自可区分；统一换行与空行压缩；200k 字符截断 |
+| `document/UploadGuard.java` | 大小（5 MB）、扩展名+魔数一致性、文件名清洗（去路径/控制字符、截断保留扩展名） |
+| `profile/`（Controller/Service/Mapper/Entity） | `POST /profile/resumes`（文本）、`POST /profile/resumes/import`（multipart）、列表/详情/改元信息/删除；列表不带正文 |
+| `application.yml` | `spring.servlet.multipart`：`max-file-size 5MB`、`max-request-size 6MB`（S4 第一层） |
+| 错误码 | 新增 5 个：`DOC_UNSUPPORTED_TYPE`(415)、`DOC_TOO_LARGE`(413)、`PROFILE_RESUME_NOT_FOUND`(404)、`PROFILE_PARSE_FAILED`(422)、`JOB_NOT_FOUND`(404)；后端与 `packages/shared` 同步 |
+
+## B63.2 打包环境实测（安装版，非开发模式）
+
+| # | 场景 | 期望 | 实测 |
+|---|---|---|---|
+| 1 | 文本导入 | 200 + `sourceType=TEXT` | **200**，id=3 |
+| 2 | TXT 文件导入（multipart） | 200 + `PARSED` | **200**，`sourceType=TXT`、`fileSize=59` |
+| 3 | S3 扩展名与内容不符（`fake.pdf` + 文本） | 415 `DOC_UNSUPPORTED_TYPE` | **415 `DOC_UNSUPPORTED_TYPE`** |
+| 4 | S1 无令牌 multipart | 401 | **401** |
+| 5 | S4 超 5 MB | 413 `DOC_TOO_LARGE` | **413 `DOC_TOO_LARGE`**（首次为 500，见 D-128） |
+| 6 | 列表 + 删除 | 列表返回、删除后数量归零 | **count 2 → 0** |
+
+## B63.3 单元/集成测试
+
+| 测试类 | 数量 | 覆盖 |
+|---|---|---|
+| `DocumentTextExtractorTest` | 10 | 扩展名/魔数、真实 PDF 抽取、真实 DOCX 多段抽取、UTF-8+GBK 解码与 BOM、二进制误判、损坏 PDF 可读报错、空文本提示扫描件、200k 截断、换行归一 |
+| `UploadGuardTest` | 6 | 空文件/超限/边界值、伪装文件、魔数匹配、路径穿越与空字符清洗、超长文件名保留扩展名 |
+| `ResumeImportEndpointTest` | 10 | 正常导入、首份自动激活、列表不带正文/详情带正文、激活互斥、令牌、来源、伪装、`.doc`、损坏 PDF、删除即不可读 |
+| 契约测试 | — | `ErrorCodeTest` 22→27（含新码 HTTP 映射）、前端 `constants.test.ts` 同步 |
+
+**后端全量：497 passed / 0 failed。前端：448 passed。`npm run verify` 8/8 PASS。**
+
+## B63.4 缺陷与修正
+
+| # | 级别 | 问题 | 处理 |
+|---|---|---|---|
+| **D-128** | **P1** | 上传超限返回 `500 COMMON_INTERNAL_ERROR`，用户看不到"文件太大" | `GlobalExceptionHandler` 增加 `MaxUploadSizeExceededException` → 413 `DOC_TOO_LARGE`；并补 `MultipartException` → 400。新增回归测试 `maxUploadSizeMapsToDocTooLarge` |
+| D-129 | P2 | `PATCH /profile/resumes/{id}` 只传 `active` 时把 `title` 置空 → NOT NULL 约束 500 | Mapper 改用 `COALESCE`，只更新传入字段 |
+| D-130 | P2 | 契约测试硬编码错误码数量（22）与迁移数（2） | 改为断言完整集合/动态计数，新增错误码需显式更新测试 |
+| D-131 | P2（流程） | 用 `-SkipServer` 重建时沿用了旧 jar，导致"修复无效"的假象 | 涉及后端改动的验证必须完整构建；已在流程中记录 |
+
+## B63.5 未执行项
+
+| 项 | 说明 |
+|---|---|
+| DOCX 表格/脚注抽取完整性 | 只用 POI `XWPFWordExtractor` 的段落+表格文本，未做结构还原；复杂版式可能丢格式（不影响"能提取文本"） |
+| 加密 DOCX | 未构造加密 OOXML 样本；加密 PDF 已覆盖 |
+| 真实用户简历样本的抽取质量 | 用程序化生成的 PDF/DOCX 验证通路；真实简历的版式差异属 R-202 风险，TASK-069 UI 阶段用真实样本补充 |
+| 前端上传 UI | 属 TASK-069；本任务只交付后端能力与安全校验 |
