@@ -4500,3 +4500,62 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 | 真实简历样本质量 | 验收用的是构造简历；真实简历（多栏、表格）抽取效果未量化 |
 | 提示词注入的对抗强度 | 只验证"不泄漏 JD"与"伪造分隔符被清洗"；未做系统性红队测试 |
 | 抽取耗时 | 真实调用约 60–90 s/次（受简历长度与模型影响），尚无超时上限配置 |
+---
+---
+
+# 批次 65：TASK-068 + TASK-069（事实确认 + 个人资料中心界面）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 65） |
+| 执行日期 | 2026-12-04 |
+| 覆盖任务 | TASK-068（确认/修正/删除）、TASK-069（界面） |
+| 结论 | **通过**（后端 526 passed；前端 448 passed；界面已随安装包发布） |
+
+## B65.1 TASK-068 交付
+
+| 项 | 说明 |
+|---|---|
+| 接口 | `GET /profile/resumes/{id}/facts`（可按状态过滤）、`PATCH /profile/resumes/facts/{id}/confirm`、`PATCH /profile/resumes/facts/{id}`、`DELETE /profile/resumes/facts/{id}`、`GET .../facts/{id}/sources` |
+| 确认 | 只允许 `CONFIRMED`/`REJECTED`；落库时 `source_type=USER_CONFIRMED`，并追加来源记录 |
+| 修正 | 旧条目置 `DELETED`（保留审计）→ 新条目 `USER_CONFIRMED`；**旧内容立即从列表消失、FTS 索引由触发器清除** |
+| 删除 | 物理删除 + 来源留痕；列表查询排除 `DELETED` |
+| 测试 | `ProfileFactServiceTest`（7 例） |
+
+## B65.2 TASK-069 交付
+
+| 项 | 说明 |
+|---|---|
+| 路由/导航 | 新增 `/profile`「个人资料」（侧边栏第 3 项） |
+| 视图 | `ProfileView.vue`：文件导入（PDF/DOCX/TXT，`input type=file` + FormData，无 IPC）／文本粘贴／简历列表／解析按钮／状态筛选／事实列表 |
+| 事实卡片 | 状态徽标（待确认/已确认/已拒绝）、类别中文名、**原文出处 excerpt**、项目归属、确认/拒绝/修正/删除 |
+| 提示 | 页面顶部写明"解析出的每条事实都需要你确认后才会被当作你做过的事" |
+| 复用 | `EmptyState`/`LoadingState`/`ErrorNotice`/`useErrorHandler`，与 V0.1 视觉一致 |
+| 关键修复 | `http.ts` 支持 `FormData`：不设 `Content-Type`（交给浏览器生成 boundary），否则 multipart 上传必然失败 |
+
+## B65.3 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 后端全量 | **526 passed / 0 failed**（V0.1 的 459 保留 + 67 新增） |
+| 前端单测 | **448 passed** |
+| 前端类型检查 | `vue-tsc` **0 error** |
+| 安装包 | 完整重建（含 server），205.6 MB；`/health` 200 |
+| 界面产物 | 构建产物中确认存在 `ProfileView-*.js` 与「个人资料」文案 |
+
+## B65.4 缺陷与修正
+
+| # | 级别 | 问题 | 处理 |
+|---|---|---|---|
+| D-136 | P1 | MyBatis `@Select` 中使用 `<script>` 动态 SQL，因文本块前导换行导致脚本未被解析 → `near "test": syntax error`，事实列表/确认全挂 | 改为两条固定 SQL（`listByResume` / `listByResumeAndStatus`） |
+| D-137 | P1 | 前端 `http.ts` 对 FormData 强制 `Content-Type: application/json` → 上传必然 400 | 判断 `instanceof FormData`，不设 Content-Type、不 `JSON.stringify` |
+| D-138 | P2 | 路由插入脚本产生重复花括号，`vue-tsc` 报 8 个语法错误 | 按行修复并重新类型检查 |
+| D-139 | P2 | `ProfileView` 误用 `useErrorHandler` 的 `error/capture`（实际导出为 `banner/present`） | 按真实 API 调整 |
+
+## B65.5 未执行项
+
+| 项 | 说明 |
+|---|---|
+| 界面 E2E | 本批次只做类型检查 + 单测 + 打包验证；`/profile` 的 Playwright E2E 留 TASK-087 集成回归 |
+| 事实批量确认 | 未实现（ADR-022 R-206 提到的"批量确认高置信项"） |
+| 键盘可达性 | 未做无障碍检查 |

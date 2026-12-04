@@ -15,6 +15,12 @@ const routes: RouteRecordRaw[] = [
     meta: { layout: 'main', title: '历史' },
   },
   {
+    path: '/profile',
+    name: 'profile',
+    component: () => import('../views/ProfileView.vue'),
+    meta: { layout: 'main', title: '个人资料' },
+  },
+  {
     path: '/providers',
     name: 'providers',
     component: () => import('../views/ProvidersView.vue'),

@@ -164,11 +164,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       ...rest,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json;charset=UTF-8' } : {}),
+          // FormData 必须由浏览器生成 multipart boundary，故不设 Content-Type
+          ...(body !== undefined && !(body instanceof FormData)
+            ? { 'Content-Type': 'application/json;charset=UTF-8' }
+            : {}),
         'X-ICP-Token': endpoint.token,
         ...(headers as Record<string, string> | undefined),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       signal: controller.signal,
     })
 

@@ -17,6 +17,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { path: '/', label: '问答' },
   { path: '/history', label: '历史' },
+  { path: '/profile', label: '个人资料' },
   { path: '/providers', label: '供应商' },
   { path: '/settings', label: '设置' },
   { path: '/about', label: '关于' },

@@ -33,10 +33,57 @@ public class ResumeController {
 
     private final ResumeDocumentService service;
     private final ResumeParseService parseService;
+    private final ProfileFactService factService;
 
-    public ResumeController(ResumeDocumentService service, ResumeParseService parseService) {
+    public ResumeController(
+            ResumeDocumentService service, ResumeParseService parseService, ProfileFactService factService) {
         this.service = service;
         this.parseService = parseService;
+        this.factService = factService;
+    }
+
+    // ---- 事实（TASK-068）----
+
+    /** 列出该简历的事实（含原文来源片段），可按 confirmStatus 过滤。 */
+    @GetMapping("/{id}/facts")
+    public ApiResponse<Map<String, List<ProfileFactMapper.FactRow>>> facts(
+            @PathVariable("id") long id,
+            @RequestParam(name = "confirmStatus", required = false) String confirmStatus) {
+        return ApiResponse.ok(Map.of("items", factService.list(id, confirmStatus)));
+    }
+
+    /** 确认 / 拒绝一条事实。 */
+    @PatchMapping("/facts/{factId}/confirm")
+    public ApiResponse<ProfileFactMapper.FactRow> confirmFact(
+            @PathVariable("factId") long factId, @RequestBody FactConfirmRequest request) {
+        return ApiResponse.ok(factService.setStatus(factId, request.status()));
+    }
+
+    /** 修正事实内容（旧条目置 DELETED，新条目为 USER_CONFIRMED）。 */
+    @PatchMapping("/facts/{factId}")
+    public ApiResponse<ProfileFactMapper.FactRow> updateFact(
+            @PathVariable("factId") long factId, @RequestBody FactUpdateRequest request) {
+        return ApiResponse.ok(factService.updateContent(factId, request.content(), request.category()));
+    }
+
+    @DeleteMapping("/facts/{factId}")
+    public ApiResponse<Map<String, Object>> deleteFact(@PathVariable("factId") long factId) {
+        factService.delete(factId);
+        return ApiResponse.ok(Map.of("id", factId, "deleted", true));
+    }
+
+    /** 事实的完整来源链（审计用）。 */
+    @GetMapping("/facts/{factId}/sources")
+    public ApiResponse<Map<String, List<String>>> factSources(@PathVariable("factId") long factId) {
+        return ApiResponse.ok(Map.of("items", factService.sources(factId)));
+    }
+
+    /** 确认请求。 */
+    public record FactConfirmRequest(String status) {
+    }
+
+    /** 修正请求。 */
+    public record FactUpdateRequest(String content, String category) {
     }
 
     /**
