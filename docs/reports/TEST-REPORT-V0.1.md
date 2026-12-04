@@ -4559,3 +4559,63 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 | 界面 E2E | 本批次只做类型检查 + 单测 + 打包验证；`/profile` 的 Playwright E2E 留 TASK-087 集成回归 |
 | 事实批量确认 | 未实现（ADR-022 R-206 提到的"批量确认高置信项"） |
 | 键盘可达性 | 未做无障碍检查 |
+---
+---
+
+# 批次 66：TASK-070（岗位 JD 管理）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 66） |
+| 执行日期 | 2026-12-04 |
+| 覆盖任务 | TASK-070 |
+| 结论 | **通过**（后端 540 passed；打包环境 6 项验收全绿） |
+
+## B66.1 交付内容
+
+| 文件 | 说明 |
+|---|---|
+| `job/JobService.java` | 岗位档案 CRUD、当前岗位互斥、要求增删改与确认状态；类别强制 `MUST/NICE/EXPERIENCE/DOMAIN/SOFT` |
+| `job/JobMapper.java` | 固定 SQL（不用动态 `<script>`）；`is_active AS active` 别名保证 POJO 映射 |
+| `job/JobController.java` | `/jobs` 与 `/jobs/{id}/requirements` 端点；`/jobs/{id}/activate` |
+| 测试 | `JobServiceTest`（11 例）、`JobEndpointTest`（4 例） |
+
+**范围边界（严格遵守）**：不含 JD 解析（`parse_status` 固定 `PENDING`）、不含匹配、不读写个人资料表。
+
+## B66.2 验收项与证据
+
+| 验收要点 | 证据 |
+|---|---|
+| 必备/加分在存储层分离 | 创建时 `MUST,MUST,NICE`，列表按类别排序（MUST 在前） |
+| 类别非法即拒绝 | 打包环境 `400 COMMON_VALIDATION_FAILED`；单测断言"类别"提示 |
+| 当前岗位互斥 | 激活 B 后 `ACTIVE_COUNT=1`，A 自动 `active=false` |
+| 删除级联 | 删岗位后 `get` 返回 404，`job_requirement` 计数为 0 |
+| 要求确认状态 | 新建一律 `PENDING`；`PATCH .../confirm` 只接受 `CONFIRMED/REJECTED` |
+| 未提前实现 TASK-071 | `parseStatus=PENDING`（打包环境实测） |
+| 不写个人资料表 | 单测 `jobOperationsNeverTouchProfileTables` 断言 `resume_document`/`project_fact` 计数不变 |
+
+## B66.3 打包环境实测（完整重建，非旧 jar）
+
+| 步骤 | 结果 |
+|---|---|
+| 创建岗位 A（2 必备 + 1 加分） | `200`，`active=true`，`parseStatus=PENDING` |
+| 创建岗位 B 并激活 | 列表显示 B `active=true`、A `active=false`；`ACTIVE_COUNT=1` |
+| 把「加分 Kafka」改为「必备」 | `200`，`category=MUST`、`skill=Kafka 与消息队列` |
+| 非法类别 `MUST_HAVE` | `400 COMMON_VALIDATION_FAILED` |
+| 删除 A | `200`，剩余 1 条，`GET` 已删岗位 `404` |
+
+## B66.4 缺陷与修正（本任务内）
+
+| # | 级别 | 问题 | 处理 |
+|---|---|---|---|
+| D-140 | P2 | `JobRow` 用 record + 构造器自动映射，未开 `-parameters` → `Constructor auto-mapping ... failed`（列表/详情 500） | 改为可变 POJO（与 `AiProvider`/`ResumeDocument` 一致） |
+| D-141 | P2 | `is_active` 列被映射成 `isActive` 属性，`active` 恒为 false | SQL 别名 `j.is_active AS active` |
+| D-142 | P2 | 插入要求时用多参数签名，`useGeneratedKeys` 无处回填主键 | 改用 `Map` 承载（与事实写入一致） |
+
+## B66.5 未执行项
+
+| 项 | 说明 |
+|---|---|
+| JD 管理 UI | 属 TASK-072；本任务只交付后端能力 |
+| JD 智能解析 | 属 TASK-071（明确不做） |
+| 要求批量导入/排序拖拽 | 未在本任务范围 |
