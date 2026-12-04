@@ -4231,3 +4231,58 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 - 本文件（`TEST-REPORT-V0.1.md`）：按任务批次的**过程执行记录**（60 个批次）。
 
 三份互相引用，不重复叙述同一数字的推导过程。
+---
+---
+
+# 批次 61：V0.1 发布后缺陷修复（D-122 / D-123）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 61） |
+| 执行日期 | 2026-12-04 |
+| 触发 | 用户在**已安装版**提问时界面显示 `COMMON_INTERNAL_ERROR / 请求失败（HTTP 500）`，无法使用 |
+| 结论 | **已修复并回归**（安装版真实问答 1316 字符通过） |
+
+## B61.1 现象与根因
+
+用户环境：已安装版（`%LOCALAPPDATA%\Programs\Interview Copilot`），provider `xingshi-litellm` 存在但**凭据缺失**。
+
+**两个独立问题叠加**：
+
+| # | 问题 | 根因 |
+|---|---|---|
+| **D-122** | 界面只显示 `HTTP 500 / COMMON_INTERNAL_ERROR`，看不到真实原因 | 前端 SSE 请求头只发 `Accept: text/event-stream`；后端 `preflight` 抛 `BusinessException`（CORS 之外的正常业务错误）后，交给 `@ExceptionHandler` 返回 `application/json`，**内容协商失败**（`HttpMediaTypeNotAcceptable`）→ 退化为容器级 500 + 空响应体 → 前端拿不到错误信封，按 `status>=500` 兜底成 `COMMON_INTERNAL_ERROR` |
+| — | 凭据缺失本身 | 排查确认：**非产品缺陷**。经实测「写入 → 重启 → 卸载 → 重装」四步，CredMan 条目始终存在（`cmdkey /list` 可见）。凭据是在本会话早前的真实供应商测试清理脚本中被删除的（`real-provider` 用例会清理凭据），属测试副作用 |
+
+**后端本身是正确的**：直接调用（不带 SSE Accept）时返回 `409 + CONFIG_KEY_UNAVAILABLE + "该供应商尚未配置 API Key"`。问题只出在内容协商这一层。
+
+## B61.2 修复
+
+| 层 | 改动 | 说明 |
+|---|---|---|
+| 后端 | `ChatController.completions` 捕获 `BusinessException`，**直接写 JSON 错误信封**（`response.reset()` + 设置状态码/Content-Type/长度），绕开内容协商 | 保证任何 `Accept` 下都能拿到准确的状态码与错误码 |
+| 前端 | `sse-parser.ts` 请求头改为 `Accept: text/event-stream, application/json` | 让标准 `@ExceptionHandler` 路径在 SSE 端点上也能协商成功（双保险） |
+| 测试基础设施 | `vitest.config.mts` 改用 `pool: 'forks'`（`maxForks: 2`） | **D-123**：Windows + Node 24 下 jsdom 偶发 `0xC0000005` 导致 worker 崩溃（`Worker exited unexpectedly`），改独立子进程池后连续 3 轮全绿 |
+
+## B61.3 回归证据
+
+| 检查 | 结果 |
+|---|---|
+| 新增后端用例 `sseClientReceivesJsonErrorEnvelopeWhenKeyMissing`（`Accept: text/event-stream` + 无 Key） | **通过**：409 / `application/json` / `CONFIG_KEY_UNAVAILABLE` / 中文消息 |
+| 更新前端用例 `UT-HTTP-003`（原断言 `Accept === 'text/event-stream'`，即旧缺陷行为） | 改为断言同时包含 `text/event-stream` 与 `application/json`，20/20 通过 |
+| 安装版实测（`Accept: text/event-stream` 单发） | `409` + `application/json;charset=UTF-8` + `CONFIG_KEY_UNAVAILABLE` ✅ |
+| 安装版真实问答 | 回答 **1316 字符**（TCP/UDP 区别），流式正常 ✅ |
+| `npm run verify` | **8/8 PASS** |
+| `npx vitest run` 连续 3 轮 | 448/448 ✅（pool 加固后） |
+
+## B61.4 交付物更新
+
+安装包已用修复后的 jar 重新构建并安装验证：
+`InterviewCopilot-0.1.0-x64-setup.exe`，SHA-256 `9a8c4f470bbc1a6023010d94579b74cf8689b7a6802f2182872cf8815bb56003`。
+
+## B61.5 未验证 / 遗留
+
+| 项 | 说明 |
+|---|---|
+| 凭据"消失"的确定性复现 | **未能复现**：写入后经重启、卸载、重装均保留。判定为早前测试清理副作用，非产品缺陷；但**无法 100% 排除**其他环境因素（如组策略清理凭据），已登记 R-158 |
+| 凭据缺失时的界面引导 | 目前只显示准确文案，未提供"去配置供应商"跳转按钮；登记为后续改进 |

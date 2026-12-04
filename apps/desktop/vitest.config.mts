@@ -29,6 +29,11 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['test/**/*.test.ts'],
     reporters: 'default',
+    // D-123：Windows + Node 24 下 jsdom 偶发 0xC0000005（access violation）导致 worker 崩溃，
+    // 表现为 "Worker exited unexpectedly"。改用 forks 池（独立子进程）并限制并发，
+    // 牺牲约 1–2 s 换取确定性；连续多轮全绿是收口前提。
+    pool: 'forks',
+    poolOptions: { forks: { maxForks: 2, minForks: 1 } },
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'text', 'html', 'json-summary'],

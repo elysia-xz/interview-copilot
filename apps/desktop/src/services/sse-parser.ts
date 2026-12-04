@@ -167,7 +167,10 @@ export async function postSse(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json;charset=UTF-8',
-        Accept: 'text/event-stream',
+        // 必须同时接受 application/json：后端在 SSE 开始前发现可预期错误（如未配置 API Key）
+      // 会返回 JSON 错误信封；只写 text/event-stream 会导致内容协商失败，
+      // 最终退化成 HTTP 500 + 空响应体，前端只能显示 COMMON_INTERNAL_ERROR（D-122）。
+      Accept: 'text/event-stream, application/json',
         'X-ICP-Token': endpoint.token,
       },
       body: JSON.stringify(body),

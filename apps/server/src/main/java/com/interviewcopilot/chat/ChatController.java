@@ -3,6 +3,7 @@ package com.interviewcopilot.chat;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.MDC;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -18,8 +19,11 @@ import com.interviewcopilot.chat.dto.MessageResponse;
 import com.interviewcopilot.chat.dto.SessionCreateRequest;
 import com.interviewcopilot.chat.dto.SessionResponse;
 import com.interviewcopilot.chat.dto.SessionUpdateRequest;
+import com.interviewcopilot.common.api.ApiError;
 import com.interviewcopilot.common.api.ApiResponse;
 import com.interviewcopilot.common.api.PageResult;
+import com.interviewcopilot.common.error.BusinessException;
+import com.interviewcopilot.common.logging.TraceIdFilter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -60,7 +64,17 @@ public class ChatController {
             throws java.io.IOException {
 
         // 可预期错误必须在写出 SSE 响应头之前抛出，否则无法再被映射为标准 JSON 错误体
-        chatService.preflight(request);
+        try {
+            chatService.preflight(request);
+        } catch (BusinessException error) {
+            // TASK-065：SSE 客户端只发 `Accept: text/event-stream`，若交给 @ExceptionHandler
+            // 返回 application/json，Spring 会因内容协商失败抛 HttpMediaTypeNotAcceptable，
+            // 最终退化成容器级 500 + 空响应体——前端只能显示 "COMMON_INTERNAL_ERROR / HTTP 500"，
+            // 用户完全看不到真正原因（例如"该供应商尚未配置 API Key"）。
+            // 这里直接写 JSON 错误信封，绕开内容协商，保证状态码与错误码准确送达。
+            writeError(response, error);
+            return;
+        }
 
         if (!request.streamOrDefault()) {
             MessageResponse message = chatService.complete(request);
@@ -136,5 +150,28 @@ public class ChatController {
     public ApiResponse<Map<String, Object>> clearMessages(@PathVariable("id") long id) {
         int deleted = messageService.clear(id);
         return ApiResponse.ok(Map.of("sessionId", id, "deletedCount", deleted));
+    }
+
+    /**
+     * 直接把业务错误写成 JSON 错误信封（不经过内容协商）。
+     *
+     * <p>仅用于 SSE 端点：调用时响应头尚未提交，因此可以自由设置状态码与 Content-Type。
+     */
+    private void writeError(HttpServletResponse response, BusinessException error)
+            throws java.io.IOException {
+        ApiError body = new ApiError(error.code().name(), error.getMessage(), error.details());
+        byte[] payload = objectMapper.writeValueAsBytes(ApiResponse.fail(body, currentTraceId()));
+        response.reset();
+        response.setStatus(error.code().httpStatus());
+        response.setContentType("application/json;charset=UTF-8");
+        response.setContentLength(payload.length);
+        response.getOutputStream().write(payload);
+        response.flushBuffer();
+    }
+
+    /** 与 {@code GlobalExceptionHandler} 使用同一来源的 traceId，便于日志关联。 */
+    private static String currentTraceId() {
+        String traceId = MDC.get(TraceIdFilter.TRACE_ID_MDC_KEY);
+        return traceId == null ? "" : traceId;
     }
 }

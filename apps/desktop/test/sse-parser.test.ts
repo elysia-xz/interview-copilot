@@ -294,7 +294,7 @@ describe('UT-HTTP-003 取消与非 2xx', () => {
     expect(onError.mock.calls[0][0]).toMatchObject({ code: 'COMMON_NETWORK_ERROR' })
   })
 
-  it('请求带 X-ICP-Token 与 Accept: text/event-stream', async () => {
+  it('请求带 X-ICP-Token 与 Accept: text/event-stream, application/json', async () => {
     const fetchMock = vi.fn(async () => sseResponse(['event: done\ndata: {"finishReason":"stop"}\n\n']))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -303,7 +303,10 @@ describe('UT-HTTP-003 取消与非 2xx', () => {
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     const headers = init.headers as Record<string, string>
     expect(headers['X-ICP-Token']).toBe(ENDPOINT.token)
-    expect(headers.Accept).toBe('text/event-stream')
+    // D-122：必须同时声明 application/json，否则后端在 SSE 开始前返回的 JSON 错误信封
+    // 会因内容协商失败退化成 HTTP 500 + 空响应体（界面只能显示 COMMON_INTERNAL_ERROR）。
+    expect(headers.Accept).toContain('text/event-stream')
+    expect(headers.Accept).toContain('application/json')
     expect(init.method).toBe('POST')
     expect(init.body).toBe('{"a":1}')
   })

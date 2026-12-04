@@ -2,6 +2,7 @@ package com.interviewcopilot.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -407,6 +408,29 @@ class ChatCompletionEndpointTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestId\":\"r1\",\"providerId\":1,\"modelKey\":\"m\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * D-122 回归：SSE 客户端（{@code Accept: text/event-stream}）在 preflight 失败时
+     * 必须拿到 **JSON 错误信封 + 正确状态码**，而不是容器级 500 + 空响应体。
+     *
+     * <p>原缺陷：异常交给 {@code @ExceptionHandler} 返回 application/json，而请求只接受
+     * text/event-stream，内容协商失败（HttpMediaTypeNotAcceptable），最终退化成 500，
+     * 前端只能显示 "COMMON_INTERNAL_ERROR / 请求失败（HTTP 500）"，用户看不到真实原因。
+     */
+    @Test
+    void sseClientReceivesJsonErrorEnvelopeWhenKeyMissing() throws Exception {
+        long providerId = createProvider("chat-sse-" + UUID.randomUUID().toString().substring(0, 8), null);
+
+        mockMvc.perform(post("/chat/completions").header("X-ICP-Token", TOKEN)
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("req-" + UUID.randomUUID(), null, providerId, true)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("CONFIG_KEY_UNAVAILABLE"))
+                .andExpect(jsonPath("$.error.message").value("该供应商尚未配置 API Key"));
     }
 
     // ---- 非流式 ----
