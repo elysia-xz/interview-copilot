@@ -3123,16 +3123,19 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-078 | 事实核查器（语义支持校验 + 引用落库） | P4 | TODO |
 | TASK-079 | 五种回答模式 | P4 | TODO |
 | TASK-080 | 实时问答 UI（证据面板/缺口/发送范围） | P4 | TODO |
-| TASK-081 | 模拟面试计划生成 | P5 | TODO |
-| TASK-082 | 多轮追问引擎 | P5 | TODO |
-| TASK-083 | 模拟面试 UI | P5 | TODO |
-| TASK-084 | 回答评价（证据化打分） | P6 | TODO |
-| TASK-085 | 训练报告与建议 | P6 | TODO |
-| TASK-086 | 历史训练记录与对比 | P6 | TODO |
-| TASK-087 | V0.2 集成回归（防编造 10 场景 + V0.1 回归） | 收口 | TODO |
-| TASK-088 | 文档、CHANGELOG 0.2.0 与验收报告 | 收口 | TODO |
+| TASK-081 | 会话与角色模型（V5：user_role/ai_persona/留存/语音开关） | P5 | TODO |
+| TASK-082 | 面试计划生成与动态追问（AI 面试官） | P5 | TODO |
+| TASK-083 | 双角色文本工作台 UI | P5 | TODO |
+| TASK-084 | STT 供应商验证与配置（V6：stt_provider + 凭据前缀） | P6 | TODO |
+| TASK-085 | STT 适配器与转写接口（/voice/stt） | P6 | TODO |
+| TASK-086 | STT 语音输入工作台（录音/转写/编辑/确认提交） | P6 | TODO |
+| TASK-087 | 语音隐私与留存（音频零落盘 + 留存开关） | P6 | TODO |
+| TASK-088 | 双角色评价（证据化打分） | P7 | TODO |
+| TASK-089 | 训练报告与建议 | P7 | TODO |
+| TASK-090 | 历史训练记录与对比 | P7 | TODO |
+| TASK-091 | 端到端、安全、隐私与版本验收 | 收口 | TODO |
 
-**统计**：DONE 5 / TODO 19（共 24）
+**统计**：DONE 5 / TODO 17（共 22）
 
 ## B.2 TASK-065 完整任务卡（已完成）
 
