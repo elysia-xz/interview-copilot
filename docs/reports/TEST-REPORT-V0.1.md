@@ -4303,3 +4303,60 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 |---|---|
 | 凭据"消失"的确定性复现 | **未能复现**：写入后经重启、卸载、重装均保留。判定为早前测试清理副作用，非产品缺陷；但**无法 100% 排除**其他环境因素（如组策略清理凭据），已登记 R-158 |
 | 凭据缺失时的界面引导 | 目前只显示准确文案，未提供"去配置供应商"跳转按钮；登记为后续改进 |
+---
+---
+
+# 批次 62：TASK-065（V3 数据模型迁移与证据索引）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 62） |
+| 执行日期 | 2026-12-04 |
+| 覆盖任务 | TASK-065（V0.2 首项） |
+| 结论 | **通过**（后端 471 passed；打包环境 FTS5 = true；V0.1 库原地升级成功） |
+
+## B62.1 交付内容
+
+| 文件 | 说明 |
+|---|---|
+| `db/migration/V3__v02_profile_and_job.sql`（新增） | 12 张表 + 索引 + `chat_session` 三个**可空**列；**不含** FTS5 虚表（理由见 ADR-021 §2.4） |
+| `evidence/FtsSupport.java`（新增） | FTS5 能力探测（`temp.__fts5_probe`）+ 虚表与三条同步触发器 + 回退表 `project_fact_index` |
+| `evidence/EvidenceIndexInitializer.java`（新增） | Flyway 之后执行；建表失败自动降级，不阻断启动 |
+| `health/HealthController.java`（修改） | 增加 `data.features.fts5` |
+| `db/FlywayMigrationTest.java`（修改） | 迁移数断言从硬编码 `2` 改为按 `V*__*.sql` 文件数动态计算，并补 V3 表断言 |
+
+## B62.2 关键证据：打包 Windows 环境 FTS5 可用（用户约束 5）
+
+| 项 | 实测 |
+|---|---|
+| 打包版 `/health` | `{"db":"UP","features":{"fts5":true}}` |
+| 后端日志 | `evidence index ready: backend=fts5`、`evidence index: fts5` |
+| **V0.1 库原地升级** | `Current version: 2` → `Migrating to version "3 - v02 profile and job"` → `Successfully applied 1 migration`，`/health` 随后 200 |
+
+> 这正是约束 5 要求的"在最终打包的 Windows 环境中验证"，而非仅开发环境。
+
+## B62.3 测试结果
+
+| 测试 | 结果 |
+|---|---|
+| `FtsSupportTest`（5 例） | 探针成功/失败、缓存只探一次、FTS 建表+三触发器、回退建表且不建虚表 |
+| `V3MigrationAndIndexTest`（4 例） | 12 表存在、`chat_session` 新列且旧行可读、索引后端存在、**删除事实后索引行归零** |
+| `FlywayMigrationTest`（4 例） | 改为动态迁移数断言，空库迁移 + 种子校验通过 |
+| 后端全量 | **471 passed / 0 failed**（V0.1 的 459 全部保留 + 新增 12） |
+| 前端 | 448 passed（未受影响） |
+| `npm run verify` | **8/8 PASS** |
+
+## B62.4 缺陷与修正
+
+| # | 级别 | 问题 | 处理 |
+|---|---|---|---|
+| D-125 | P2（测试） | `FtsSupport.ensureSchema` 未记录实际选定后端，导致 `tables()` 与建表结果不一致 | `ensureSchema` 内显式记录后端；测试断言通过 |
+| D-126 | P2（测试） | `FlywayMigrationTest` 两处硬编码"迁移数 = 2" | 改为按 classpath 迁移文件数动态断言（避免每加一版就改测试） |
+| D-127 | P2（测试） | `HealthController` 构造签名变化导致 `HealthControllerDownTest` 编译失败 | 更新测试注入 `FtsSupport` |
+
+## B62.5 未执行项
+
+| 项 | 说明 |
+|---|---|
+| 回退路径的**打包环境**实测 | 打包环境 FTS5 可用，回退分支只在单测（mock）中覆盖；真实"不支持 FTS5"的环境无法在本机构造 |
+| 大数据量检索性能 | 属 TASK-076 |

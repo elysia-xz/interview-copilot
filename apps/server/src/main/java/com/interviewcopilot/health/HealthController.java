@@ -1,5 +1,6 @@
 package com.interviewcopilot.health;
 
+import java.util.Map;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interviewcopilot.common.api.ApiResponse;
+import com.interviewcopilot.evidence.FtsSupport;
 
 /**
  * 健康检查端点。
@@ -32,20 +34,25 @@ public class HealthController {
     private static final Logger log = LoggerFactory.getLogger(HealthController.class);
 
     private final JdbcTemplate jdbcTemplate;
+    private final FtsSupport ftsSupport;
     private final String version;
     private final String startedAt;
 
     public HealthController(
             JdbcTemplate jdbcTemplate,
+            FtsSupport ftsSupport,
             @org.springframework.beans.factory.annotation.Value("${app.version:0.1.0}") String version) {
         this.jdbcTemplate = jdbcTemplate;
+        this.ftsSupport = ftsSupport;
         this.version = version;
         this.startedAt = ISO_UTC_MILLIS.format(Instant.now(Clock.systemUTC()));
     }
 
     @GetMapping("/health")
     public ApiResponse<HealthResponse> health() {
-        return ApiResponse.ok(new HealthResponse("UP", version, probeDatabase(), startedAt));
+        // TASK-065：把存储能力暴露出来，便于在任何环境（含打包版）确证 FTS5 是否可用
+        return ApiResponse.ok(new HealthResponse(
+                "UP", version, probeDatabase(), startedAt, Map.of("fts5", ftsSupport.probe())));
     }
 
     private String probeDatabase() {
@@ -60,6 +67,7 @@ public class HealthController {
     }
 
     /** 健康检查响应体。 */
-    public record HealthResponse(String status, String version, String db, String startedAt) {
+    public record HealthResponse(
+            String status, String version, String db, String startedAt, Map<String, Boolean> features) {
     }
 }

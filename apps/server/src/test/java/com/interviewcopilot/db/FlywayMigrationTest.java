@@ -40,7 +40,11 @@ class FlywayMigrationTest {
         Path dbFile = tempDir.resolve("interview-copilot.db");
         var result = flyway(dbFile).migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(2);
+        // 迁移数量随版本演进增长：改为按 classpath 中实际的 V*__*.sql 文件数断言，
+        // 避免每新增一版迁移都要手改数字（曾经把它写成硬编码 2）。
+        int expectedMigrations = countMigrationFiles();
+        assertThat(result.migrationsExecuted).isEqualTo(expectedMigrations);
+        assertThat(expectedMigrations).isGreaterThanOrEqualTo(3);
 
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.toString().replace('\\', '/'));
              Statement st = conn.createStatement()) {
@@ -70,7 +74,8 @@ class FlywayMigrationTest {
             assertThat(count(st, "SELECT COUNT(*) FROM ai_provider")).isEqualTo(5);
             assertThat(count(st, "SELECT COUNT(*) FROM prompt_template")).isEqualTo(3);
             assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(12);
-            assertThat(count(st, "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(2);
+            assertThat(count(st, "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1"))
+                    .isEqualTo(countMigrationFiles());
         }
     }
 
@@ -164,6 +169,19 @@ class FlywayMigrationTest {
     private static String singleString(Statement st, String sql) throws Exception {
         try (ResultSet rs = st.executeQuery(sql)) {
             return rs.next() ? rs.getString(1) : null;
+        }
+    }
+    /** 统计 classpath 上 db/migration 下的迁移脚本数量。 */
+    private static int countMigrationFiles() throws Exception {
+        java.net.URL url = FlywayMigrationTest.class.getClassLoader().getResource("db/migration");
+        if (url == null) {
+            throw new IllegalStateException("db/migration not found on classpath");
+        }
+        java.nio.file.Path dir = java.nio.file.Paths.get(url.toURI());
+        try (var stream = java.nio.file.Files.list(dir)) {
+            return (int) stream
+                    .filter(p -> p.getFileName().toString().matches("V\\d+__.*\\.sql"))
+                    .count();
         }
     }
 }

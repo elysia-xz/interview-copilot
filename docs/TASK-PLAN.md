@@ -3095,3 +3095,61 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 **文档结束**。本文与 [`_design-baseline.md`](./_design-baseline.md) 冲突时以基线为准；任务状态以 §10 为唯一汇总，任务细节以任务卡为准。
 
+---
+
+# 附录 B：V0.2 Epic（基于简历与 JD 的 AI 智能面试系统）
+
+> **V0.1 的 TASK-001～064 记录已冻结，本附录只追加 V0.2 内容，不修改上文任何状态与验收。**
+> 依据：`docs/V0.2-ASSESSMENT.md`（决策 D1–D6 已批准）、ADR-021/022/023。
+> 编号承接 V0.1，从 **TASK-065** 起。
+
+## B.1 状态总表
+
+| 任务 | 名称 | 阶段 | 状态 |
+|---|---|---|---|
+| TASK-065 | V3 数据模型迁移与证据索引（FTS5 探测+回退） | P1 | **DONE**（2026-12-04） |
+| TASK-066 | 文档导入与解析（PDF/DOCX/TXT + 上传安全） | P1 | TODO |
+| TASK-067 | 简历结构化解析（JSON schema + 置信度） | P1 | TODO |
+| TASK-068 | 事实确认与来源管理（修正/删除即失效） | P1 | TODO |
+| TASK-069 | 个人资料中心 UI | P1 | TODO |
+| TASK-070 | 岗位档案与要求 CRUD（必备/加分分列） | P2 | TODO |
+| TASK-071 | JD 智能解析 | P2 | TODO |
+| TASK-072 | JD 管理 UI | P2 | TODO |
+| TASK-073 | 匹配引擎（五状态 + 证据 + 缺口） | P3 | TODO |
+| TASK-074 | 匹配结果持久化与 UI | P3 | TODO |
+| TASK-075 | 面试重点生成 | P3 | TODO |
+| TASK-076 | 证据检索（FTS5 + 过滤 + 预算裁剪） | P4 | TODO |
+| TASK-077 | 三区 Prompt 组装与回答状态机 | P4 | TODO |
+| TASK-078 | 事实核查器（语义支持校验 + 引用落库） | P4 | TODO |
+| TASK-079 | 五种回答模式 | P4 | TODO |
+| TASK-080 | 实时问答 UI（证据面板/缺口/发送范围） | P4 | TODO |
+| TASK-081 | 模拟面试计划生成 | P5 | TODO |
+| TASK-082 | 多轮追问引擎 | P5 | TODO |
+| TASK-083 | 模拟面试 UI | P5 | TODO |
+| TASK-084 | 回答评价（证据化打分） | P6 | TODO |
+| TASK-085 | 训练报告与建议 | P6 | TODO |
+| TASK-086 | 历史训练记录与对比 | P6 | TODO |
+| TASK-087 | V0.2 集成回归（防编造 10 场景 + V0.1 回归） | 收口 | TODO |
+| TASK-088 | 文档、CHANGELOG 0.2.0 与验收报告 | 收口 | TODO |
+
+**统计**：DONE 1 / TODO 23（共 24）
+
+## B.2 TASK-065 完整任务卡（已完成）
+
+- **任务 ID**：TASK-065
+- **任务名称**：V3 数据模型迁移与证据索引
+- **需求描述**：按 ADR-021 建立 V0.2 的 12 张表与 `chat_session` 三个可空列；证据索引采用"运行时探测 FTS5 + 回退普通索引表"，并在 `/health` 暴露 `features.fts5`。
+- **技术实现**：
+  - `V3__v02_profile_and_job.sql`：12 张表（含 `answer_evidence`、`interview_evaluation`）+ 索引 + `ALTER TABLE chat_session ADD COLUMN`（可空）；**不在迁移里建 FTS5 虚表**（避免打包环境不支持导致启动失败）。
+  - `evidence/FtsSupport`：`detect()` 用 `temp.__fts5_probe` 探针；`ensureSchema(boolean)` 建虚表+三条同步触发器，或建 `project_fact_index` 回退表；`ensureSchema` 记录**实际选定**后端，保证 `tables()/summary()` 与建表一致。
+  - `evidence/EvidenceIndexInitializer`：Flyway 之后执行；建表失败**自动降级**回退方案，不阻断启动。
+  - `HealthController`：`data.features.fts5` 暴露能力，便于在任何环境确证。
+- **验收标准（全部达成）**：
+  - [x] 空库与 V0.1 既有库两路径均可迁移（打包环境实测 2→3 成功）
+  - [x] FTS5 可用时建虚表+触发器；不可用时建回退表且**不抛错**
+  - [x] 事实删除后索引行同步消失（触发器级验证）
+  - [x] `chat_session` 新列可空且不破坏既有行
+  - [x] `/health` 暴露 `features.fts5`
+  - [x] **打包 Windows 环境实测 `fts5=true`**（非仅开发环境）
+- **测试**：`FtsSupportTest`（5）、`V3MigrationAndIndexTest`（4）、`FlywayMigrationTest` 改为按迁移文件数动态断言（不再硬编码 2）
+- **证据**：`TEST-REPORT-V0.1.md` 批次 62

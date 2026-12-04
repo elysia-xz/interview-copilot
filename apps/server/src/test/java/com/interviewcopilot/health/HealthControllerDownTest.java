@@ -21,7 +21,7 @@ class HealthControllerDownTest {
         when(failing.queryForObject(anyString(), org.mockito.ArgumentMatchers.eq(Integer.class)))
                 .thenThrow(new org.springframework.jdbc.CannotGetJdbcConnectionException("boom"));
 
-        HealthController controller = new HealthController(failing, "0.1.0");
+        HealthController controller = new HealthController(failing, new com.interviewcopilot.evidence.FtsSupport(failing), "0.1.0");
         ApiResponse<HealthController.HealthResponse> response = controller.health();
 
         assertThat(response.success()).isTrue();
@@ -35,7 +35,7 @@ class HealthControllerDownTest {
         JdbcTemplate ok = mock(JdbcTemplate.class);
         when(ok.queryForObject(anyString(), org.mockito.ArgumentMatchers.eq(Integer.class))).thenReturn(1);
 
-        ApiResponse<HealthController.HealthResponse> response = new HealthController(ok, "0.1.0").health();
+        ApiResponse<HealthController.HealthResponse> response = new HealthController(ok, new com.interviewcopilot.evidence.FtsSupport(ok), "0.1.0").health();
 
         assertThat(response.data().db()).isEqualTo("UP");
     }
