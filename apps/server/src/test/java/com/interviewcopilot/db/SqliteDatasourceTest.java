@@ -109,9 +109,11 @@ class SqliteDatasourceTest {
         assertThat(aiProviderMapper.findById(aiProviderMapper.findByCode("openai").getId()).getName())
                 .isEqualTo("OpenAI");
 
-        assertThat(promptTemplateMapper.count()).isEqualTo(3);
+        // V0.1 的 3 个 + V0.2 TASK-067 新增 RESUME_PARSE = 4
+        assertThat(promptTemplateMapper.count()).isEqualTo(4);
         assertThat(promptTemplateMapper.findByCode("QA_DEFAULT").getScene()).isEqualTo("QA");
-        assertThat(promptTemplateMapper.listAll()).hasSize(3);
+        assertThat(promptTemplateMapper.listAll()).hasSize(4);
+        assertThat(promptTemplateMapper.findByCode("RESUME_PARSE")).isNotNull();
 
         // 种子未含模型，计数应为 0
         assertThat(aiModelMapper.count()).isZero();

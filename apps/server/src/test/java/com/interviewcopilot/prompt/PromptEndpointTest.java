@@ -25,11 +25,12 @@ class PromptEndpointTest {
     private MockMvc mockMvc;
 
     @Test
-    void listsThreeBuiltinTemplatesWithBaselineScene() throws Exception {
+    void listsBuiltinTemplatesIncludingBaselineThree() throws Exception {
         mockMvc.perform(get("/prompts").header("X-ICP-Token", TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.items.length()").value(3))
+                // V0.1 的 3 个基线模板 + V0.2 TASK-067 的 RESUME_PARSE
+                .andExpect(jsonPath("$.data.items.length()").value(4))
                 .andExpect(jsonPath("$.data.items[0].code").value("QA_DEFAULT"))
                 .andExpect(jsonPath("$.data.items[0].scene").value("QA"))
                 .andExpect(jsonPath("$.data.items[0].isBuiltin").value(true))

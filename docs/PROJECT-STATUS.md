@@ -240,7 +240,7 @@ Sprint 3（TASK-043～056）：悬浮窗多窗口管理、全局快捷键、窗�
 | 版本目标 | **0.2.0**（当前代码版本仍为 0.1.0，发布时统一提升） |
 | 范围 | 简历 × JD 的个性化面试辅助与模拟面试（见 `docs/V0.2-ASSESSMENT.md`） |
 | 决策 | D1=A（Java PDFBox+POI）、D2=批准（实测 +19.3 MB）、D3=不新增 IPC、D4=ADR-021～023、D5=A/B、D6=做 |
-| 进度 | **TASK-065/066 DONE**；TASK-067～088 TODO（共 24 项，完成 2 项） |
-| 已落地 | V3 迁移（12 张表 + `chat_session` 三列）；证据索引"FTS5 探测 + 回退"；`/health` 暴露 `features.fts5`；PDF/DOCX/TXT 解析与 multipart 上传（令牌/来源/魔数/5MB/文件名清洗/正文截断） |
+| 进度 | **TASK-065/066/067 DONE**；TASK-068～088 TODO（共 24 项，完成 3 项） |
+| 已落地 | V3 迁移（12 张表 + `chat_session` 三列）；证据索引"FTS5 探测 + 回退"；`/health` 暴露 `features.fts5`；PDF/DOCX/TXT 解析与 multipart 上传（令牌/来源/魔数/5MB/文件名清洗/正文截断）；简历 AI 结构化解析（严格校验 + 原文 excerpt 定位 + 只写 PENDING） |
 | 验证 | 后端 **471 passed**；前端 448；`verify` **8/8**；**打包环境实测 `fts5=true`** 且 V0.1 库原地升级 2→3 成功 |
-| 下一步 | TASK-067 简历结构化解析（AI + JSON schema） |
+| 下一步 | TASK-068 事实确认与来源管理 |

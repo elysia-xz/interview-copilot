@@ -72,7 +72,8 @@ class FlywayMigrationTest {
                     "idx_ai_model_provider", "idx_ai_call_log_created");
 
             assertThat(count(st, "SELECT COUNT(*) FROM ai_provider")).isEqualTo(5);
-            assertThat(count(st, "SELECT COUNT(*) FROM prompt_template")).isEqualTo(3);
+            // V0.1 的 3 个 + V0.2 的 RESUME_PARSE = 4
+            assertThat(count(st, "SELECT COUNT(*) FROM prompt_template")).isEqualTo(4);
             assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(12);
             assertThat(count(st, "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1"))
                     .isEqualTo(countMigrationFiles());

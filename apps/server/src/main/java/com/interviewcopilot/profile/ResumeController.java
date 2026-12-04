@@ -32,9 +32,22 @@ import jakarta.validation.constraints.NotBlank;
 public class ResumeController {
 
     private final ResumeDocumentService service;
+    private final ResumeParseService parseService;
 
-    public ResumeController(ResumeDocumentService service) {
+    public ResumeController(ResumeDocumentService service, ResumeParseService parseService) {
         this.service = service;
+        this.parseService = parseService;
+    }
+
+    /**
+     * 触发结构化解析（TASK-067）。
+     *
+     * <p>同步返回摘要；失败时抛业务异常并回滚，不写入半成品。
+     * 抽取结果一律 `RESUME_EXTRACTED + PENDING`，需用户确认后才可作为已确认事实。
+     */
+    @PostMapping("/{id}/parse")
+    public ApiResponse<ResumeParseService.ParseSummary> parse(@PathVariable("id") long id) {
+        return ApiResponse.ok(parseService.parse(id));
     }
 
     /** 文本粘贴导入。 */
