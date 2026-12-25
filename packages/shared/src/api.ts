@@ -2,7 +2,7 @@
  * 本地 API 与错误码类型（与 docs/API.md 对应，TASK-006 起的后端契约）。
  */
 
-/** 稳定错误码（API.md §3.1，22 项）。 */
+/** 稳定错误码（V0.1 22 项 + V0.2 追加）。 */
 export const ERROR_CODES = [
   'OK',
   'COMMON_INTERNAL_ERROR',
@@ -28,6 +28,8 @@ export const ERROR_CODES = [
   'PROFILE_RESUME_NOT_FOUND',
   'PROFILE_PARSE_FAILED',
   'JOB_NOT_FOUND',
+  'MATCH_NOT_READY',
+  'INTERVIEW_SESSION_CLOSED',
   'CONFIG_CREDENTIAL_WRITE_FAILED',
   'CONFIG_CREDENTIAL_DELETE_FAILED',
   'DB_MIGRATION_FAILED',
@@ -79,6 +81,49 @@ export interface SseStartPayload {
   sessionId: number
   userMessageId: number
   assistantMessageId: number
+  /** V0.2 TASK-080：证据化问答时出现。 */
+  answerMode?: string
+  sendScope?: SseSendScope
+}
+
+/** 证据化问答“本次发送范围”（D6）。字段均可缺省，兼容 V0.1。 */
+export interface SseSendScope {
+  resumeId?: number
+  jobId?: number | null
+  answerMode?: string
+  facts?: SseEvidenceItem[]
+  jobRequirements?: SseJobRequirementScope[]
+  coverage?: Record<string, unknown>
+  generalKnowledgeInstruction?: string
+}
+
+export interface SseJobRequirementScope {
+  requirementId: number
+  category: string
+  skill: string
+  level?: string | null
+  evidenceHint?: string | null
+}
+
+/** 证据化问答中的证据事实（仅相关事实片段，不含简历全文）。 */
+export interface SseEvidenceItem {
+  factId: number
+  content?: string | null
+  excerpt?: string | null
+  projectName?: string | null
+  category?: string | null
+  sourceType?: string | null
+  confirmStatus?: string | null
+  used?: boolean
+}
+
+export interface SseAnswerClaim {
+  text: string
+  factId?: number | null
+  kind?: string | null
+  support?: string | null
+  reason?: string | null
+  stripped?: boolean
 }
 
 export interface SseDeltaPayload {
@@ -95,6 +140,14 @@ export interface SseDonePayload {
   assistantMessageId: number
   finishReason: FinishReason
   latencyMs: number
+  /** V0.2 TASK-080：证据化问答时出现；V0.1 响应不含这些字段。 */
+  answerStatus?: 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED' | 'GENERAL_KNOWLEDGE'
+  degraded?: boolean
+  usedFactIds?: number[]
+  gaps?: string[]
+  followUps?: string[]
+  claims?: SseAnswerClaim[]
+  evidence?: SseEvidenceItem[]
 }
 
 export interface SseErrorPayload {

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 /** UT-COMMON-001：错误码枚举唯一性、数量与 HTTP 映射（对照 API.md §3.1）。 */
 class ErrorCodeTest {
 
-    /** API.md §3.1 的完整映射（22 项），新增/删改必须先改基线文档。 */
+    /** API.md §3.1 的完整映射（V0.1 22 项 + V0.2 追加），新增/删改必须先改基线文档。 */
     private static final Map<ErrorCode, Integer> EXPECTED_HTTP = Map.ofEntries(
             Map.entry(ErrorCode.OK, 200),
             Map.entry(ErrorCode.COMMON_INTERNAL_ERROR, 500),
@@ -40,11 +40,13 @@ class ErrorCodeTest {
             Map.entry(ErrorCode.PROFILE_RESUME_NOT_FOUND, 404),
             Map.entry(ErrorCode.PROFILE_PARSE_FAILED, 422),
             Map.entry(ErrorCode.JOB_NOT_FOUND, 404),
+            Map.entry(ErrorCode.MATCH_NOT_READY, 404),
+            Map.entry(ErrorCode.INTERVIEW_SESSION_CLOSED, 409),
             Map.entry(ErrorCode.DB_MIGRATION_FAILED, 500));
 
     @Test
-    void hasExactly27Codes() {
-        assertThat(ErrorCode.values()).hasSize(27);
+    void hasExactly29Codes() {
+        assertThat(ErrorCode.values()).hasSize(29);
     }
 
     @Test

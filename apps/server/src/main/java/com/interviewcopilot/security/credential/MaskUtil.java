@@ -20,6 +20,12 @@ public final class MaskUtil {
     /** CredMan target 前缀（固定不可配置）。 */
     public static final String TARGET_PREFIX = "InterviewCopilot:ai-provider:";
 
+    /**
+     * STT 供应商凭据前缀（V0.2 TASK-084 / ADR-025）。
+     * 与 AI 供应商前缀隔离：孤儿清理只枚举 {@link #TARGET_PREFIX}，不会误删 STT 凭据。
+     */
+    public static final String STT_TARGET_PREFIX = "InterviewCopilot:stt-provider:";
+
     /** 写入 CredMan 的用户名（固定，便于人工在凭据管理器中识别）。 */
     public static final String CREDENTIAL_USERNAME = "interview-copilot";
 
@@ -41,6 +47,18 @@ public final class MaskUtil {
             throw new IllegalArgumentException("非法的 provider code");
         }
         return TARGET_PREFIX + providerCode;
+    }
+
+    /**
+     * 构造 STT 供应商凭据 target：{@code InterviewCopilot:stt-provider:<code>}。
+     *
+     * @throws IllegalArgumentException code 不合法
+     */
+    public static String sttTargetFor(String sttProviderCode) {
+        if (!isValidProviderCode(sttProviderCode)) {
+            throw new IllegalArgumentException("非法的 STT provider code");
+        }
+        return STT_TARGET_PREFIX + sttProviderCode;
     }
 
     /** provider code 只允许小写字母、数字与连字符，长度 1–64，且不以连字符开头。 */

@@ -11,10 +11,11 @@ import com.interviewcopilot.common.error.ErrorCode;
 /**
  * 岗位档案与岗位要求管理（TASK-070）。
  *
- * <p>范围边界（**不提前实现 TASK-071**）：
+ * <p>范围边界：
  * <ul>
- *   <li>本任务只做**手工录入/编辑**的 CRUD 与"必备/加分分列"；</li>
- *   <li>**不做** JD 智能解析（`parse_status` 保持 `PENDING`）；</li>
+ *   <li>本类负责**手工录入/编辑**的 CRUD 与"必备/加分分列"；</li>
+ *   <li>JD 智能解析由 {@link JobParseService}（TASK-071）负责，解析成功后将 `parse_status`
+ *       置为 `PARSED`；新建岗位仍为 `PENDING`；</li>
  *   <li>**不做**匹配、不读写个人资料表（`resume_*`/`project_fact`）。</li>
  * </ul>
  *

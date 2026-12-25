@@ -21,6 +21,30 @@ const routes: RouteRecordRaw[] = [
     meta: { layout: 'main', title: '个人资料' },
   },
   {
+    path: '/jobs',
+    name: 'jobs',
+    component: () => import('../views/JobsView.vue'),
+    meta: { layout: 'main', title: '岗位 JD' },
+  },
+  {
+    path: '/match',
+    name: 'match',
+    component: () => import('../views/MatchView.vue'),
+    meta: { layout: 'main', title: '匹配分析' },
+  },
+  {
+    path: '/interview',
+    name: 'interview',
+    component: () => import('../views/InterviewView.vue'),
+    meta: { layout: 'main', title: '模拟面试' },
+  },
+  {
+    path: '/training-history',
+    name: 'training-history',
+    component: () => import('../views/TrainingHistoryView.vue'),
+    meta: { layout: 'main', title: '训练记录' },
+  },
+  {
     path: '/providers',
     name: 'providers',
     component: () => import('../views/ProvidersView.vue'),

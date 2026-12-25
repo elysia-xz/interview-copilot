@@ -9,7 +9,7 @@
  * 因此用 `fetch` 读取流，手工按 SSE 规范分帧。
  */
 
-import type { SseEventName } from '@interview-copilot/shared'
+import type { SseDonePayload, SseEventName } from '@interview-copilot/shared'
 import { ApiError, getEndpoint, joinUrl, parseEnvelope, toApiError } from './http'
 
 /** 单个 SSE 事件。 */
@@ -28,7 +28,7 @@ export interface SseHandlers {
   onDelta?: (data: { content: string }) => void
   onReasoning?: (data: { content: string }) => void
   onUsage?: (data: { promptTokens: number; completionTokens: number; totalTokens: number }) => void
-  onDone?: (data: { assistantMessageId: number; finishReason: string; latencyMs: number }) => void
+  onDone?: (data: SseDonePayload) => void
   onErrorEvent?: (data: { code: string; message: string; retryable: boolean }) => void
   /** 解析/网络/HTTP 错误（与业务 `error` 事件区分）。 */
   onError?: (error: ApiError) => void
@@ -273,9 +273,7 @@ function dispatch(event: SseEvent, handlers: SseHandlers): void {
       )
       break
     case 'done':
-      handlers.onDone?.(
-        event.data as { assistantMessageId: number; finishReason: string; latencyMs: number },
-      )
+      handlers.onDone?.(event.data as SseDonePayload)
       break
     case 'error':
       handlers.onErrorEvent?.(

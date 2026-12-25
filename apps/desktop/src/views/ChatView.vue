@@ -15,6 +15,9 @@ import { useSessionStore } from '../stores/session'
 import { useProviderStore } from '../stores/provider'
 import { useSettingsStore } from '../stores/settings'
 import { useUiStore } from '../stores/ui'
+import { listResumes } from '../services/profile-api'
+import { listJobs } from '../services/job-api'
+import { ANSWER_MODE_OPTIONS } from '../services/answer-mode'
 
 /**
  * 问答主界面（TASK-030）。
@@ -63,10 +66,51 @@ const noProvider = computed(() => !providerStore.hasAvailableModel)
 /** 当前选中的供应商/模型（简化：取第一个启用供应商的第一个模型）。 */
 const selection = ref<{ providerId: number; modelKey: string } | null>(null)
 
+/**
+ * 证据化问答上下文（TASK-080）：简历、岗位、回答模式。
+ *
+ * 只有选择了简历才启用证据化问答（发送 resumeId 等可选字段）；
+ * 不选择时请求体与 V0.1 完全一致。
+ */
+const resumes = ref<Array<{ id: number; title: string }>>([])
+const jobs = ref<Array<{ id: number; title: string }>>([])
+const resumeId = ref<number | null>(null)
+const jobId = ref<number | null>(null)
+const answerMode = ref<string>('STANDARD')
+const evidenceMode = computed(() => typeof resumeId.value === 'number')
+const answerModeOptions = ANSWER_MODE_OPTIONS
+
+watch(resumeId, (value) => {
+  if (value == null || (value as unknown) === '') {
+    resumeId.value = null
+    jobId.value = null
+  }
+  if (typeof jobId.value === 'number' && resumeId.value == null) {
+    jobId.value = null
+  }
+})
+
+/** 加载简历/岗位选项（失败不阻塞问答）。 */
+async function loadContextOptions(): Promise<void> {
+  try {
+    const list = await listResumes()
+    resumes.value = list.map((item) => ({ id: item.id, title: item.title }))
+  } catch {
+    // 后端未就绪/无权限时忽略，不影响普通问答
+  }
+  try {
+    const list = await listJobs()
+    jobs.value = list.map((item) => ({ id: item.id, title: item.title }))
+  } catch {
+    // 同上
+  }
+}
+
 onMounted(async () => {
   await ensureProvidersLoaded()
   pickDefaultSelection()
   await syncSessionMessages(sessionStore.currentSessionId)
+  void loadContextOptions()
 })
 
 /**
@@ -169,10 +213,15 @@ async function onSend(question: string): Promise<void> {
   }
   sessionStore.setStreaming(true)
   try {
+    const chosenResume = typeof resumeId.value === 'number' ? resumeId.value : null
+    const chosenJob = typeof jobId.value === 'number' ? jobId.value : null
     await chat.send(question, {
       sessionId: sessionStore.currentSessionId,
       providerId: selection.value.providerId,
       modelKey: selection.value.modelKey,
+      resumeId: chosenResume,
+      jobId: chosenJob,
+      answerMode: chosenResume != null ? answerMode.value : null,
     })
     // 首问后按需自动标题（仅当仍是默认标题且用户未手动改名）
     const newSessionId = chat.sessionId.value
@@ -251,6 +300,66 @@ async function onRetry(): Promise<void> {
       />
     </header>
 
+    <!-- TASK-080：证据化问答上下文选择（不选择时保持 V0.1 行为） -->
+    <div class="chat-page__context" data-testid="chat-context">
+      <div class="chat-page__context-item">
+        <span class="chat-page__context-label">简历</span>
+        <el-select
+          v-model="resumeId"
+          data-testid="chat-resume-select"
+          class="chat-page__select"
+          size="small"
+          clearable
+          placeholder="不选择（保持 V0.1 问答）"
+          :disabled="chat.isStreaming.value"
+        >
+          <el-option
+            v-for="item in resumes"
+            :key="item.id"
+            :label="item.title"
+            :value="item.id"
+          />
+        </el-select>
+      </div>
+      <div class="chat-page__context-item">
+        <span class="chat-page__context-label">岗位</span>
+        <el-select
+          v-model="jobId"
+          data-testid="chat-job-select"
+          class="chat-page__select"
+          size="small"
+          clearable
+          placeholder="不选择岗位"
+          :disabled="chat.isStreaming.value || !evidenceMode"
+        >
+          <el-option v-for="item in jobs" :key="item.id" :label="item.title" :value="item.id" />
+        </el-select>
+      </div>
+      <div class="chat-page__context-item">
+        <span class="chat-page__context-label">回答模式</span>
+        <el-select
+          v-model="answerMode"
+          data-testid="chat-answer-mode-select"
+          class="chat-page__select chat-page__select--mode"
+          size="small"
+          :disabled="chat.isStreaming.value || !evidenceMode"
+        >
+          <el-option
+            v-for="item in answerModeOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+      </div>
+      <el-tag v-if="evidenceMode" size="small" type="success" data-testid="evidence-mode-tag">
+        证据化问答已启用
+      </el-tag>
+      <span class="chat-page__context-hint">
+        启用后仅发送与问题相关的个人事实与岗位要求（不发送简历全文）；未选择简历时保持原有问答行为。
+      </span>
+    </div>
+
     <el-alert
       v-if="authNoticeVisible"
       class="chat-page__notice"
@@ -327,6 +436,41 @@ async function onRetry(): Promise<void> {
 .chat-page__hint {
   font-size: 12px;
   color: var(--icp-text-muted);
+}
+
+.chat-page__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 20px 8px;
+  font-size: 12px;
+  color: var(--icp-text-muted);
+}
+
+.chat-page__context-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-page__context-label {
+  white-space: nowrap;
+}
+
+.chat-page__select {
+  width: 210px;
+}
+
+.chat-page__select--mode {
+  width: 110px;
+}
+
+.chat-page__context-hint {
+  flex: 1;
+  min-width: 200px;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .chat-page__notice {

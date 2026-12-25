@@ -39,11 +39,11 @@ class ChatRequestRulesTest {
     @Test
     void streamDefaultsToTrue() {
         var request = new com.interviewcopilot.chat.dto.ChatCompletionRequest(
-                "req", null, "q", 1L, "m", null, null, null, null, null, null);
+                "req", null, "q", 1L, "m", null, null, null, null, null, null, null, null, null);
         assertThat(request.streamOrDefault()).isTrue();
 
         var nonStream = new com.interviewcopilot.chat.dto.ChatCompletionRequest(
-                "req", null, "q", 1L, "m", null, null, null, null, null, false);
+                "req", null, "q", 1L, "m", null, null, null, null, null, false, null, null, null);
         assertThat(nonStream.streamOrDefault()).isFalse();
     }
 }

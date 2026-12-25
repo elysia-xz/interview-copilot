@@ -72,9 +72,10 @@ class FlywayMigrationTest {
                     "idx_ai_model_provider", "idx_ai_call_log_created");
 
             assertThat(count(st, "SELECT COUNT(*) FROM ai_provider")).isEqualTo(5);
-            // V0.1 的 3 个 + V0.2 的 RESUME_PARSE = 4
-            assertThat(count(st, "SELECT COUNT(*) FROM prompt_template")).isEqualTo(4);
-            assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(12);
+            // V0.1 的 3 个 + V0.2 的 RESUME_PARSE、JD_PARSE、QA_EVIDENCE = 6
+            assertThat(count(st, "SELECT COUNT(*) FROM prompt_template")).isEqualTo(6);
+            // V0.1 12 个 + V0.2 TASK-087 语音总开关 = 13
+            assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(13);
             assertThat(count(st, "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1"))
                     .isEqualTo(countMigrationFiles());
         }
@@ -105,6 +106,10 @@ class FlywayMigrationTest {
                     .isEqualTo("MOCK_INTERVIEW");
             assertThat(singleString(st, "SELECT scene FROM prompt_template WHERE code='WRITTEN_TEST_TUTOR'"))
                     .isEqualTo("WRITTEN_TEST");
+            assertThat(singleString(st, "SELECT scene FROM prompt_template WHERE code='JD_PARSE'"))
+                    .isEqualTo("QA");
+            assertThat(singleString(st, "SELECT scene FROM prompt_template WHERE code='QA_EVIDENCE'"))
+                    .isEqualTo("QA");
 
             assertThat(singleString(st, "SELECT setting_value FROM app_setting WHERE setting_key='app.theme'"))
                     .isEqualTo("system");
@@ -131,7 +136,7 @@ class FlywayMigrationTest {
         try (Connection conn = DriverManager.getConnection(url); Statement st = conn.createStatement()) {
             assertThat(singleString(st, "SELECT title FROM chat_session WHERE title='持久化验证'"))
                     .isEqualTo("持久化验证");
-            assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(12);
+            assertThat(count(st, "SELECT COUNT(*) FROM app_setting")).isEqualTo(13);
         }
     }
 

@@ -32,8 +32,14 @@ export default defineConfig({
     // D-123：Windows + Node 24 下 jsdom 偶发 0xC0000005（access violation）导致 worker 崩溃，
     // 表现为 "Worker exited unexpectedly"。改用 forks 池（独立子进程）并限制并发，
     // 牺牲约 1–2 s 换取确定性；连续多轮全绿是收口前提。
+    // D-145：Vitest 5 已移除 test.poolOptions，原配置实际未生效（会按文件生成 37 个 worker，
+    // 启动高峰把动态 import 页面测试推过超时）；改为顶层 maxWorkers/minWorkers。
     pool: 'forks',
-    poolOptions: { forks: { maxForks: 2, minForks: 1 } },
+    maxWorkers: 2,
+    minWorkers: 1,
+    // 5 s 默认值在慢速 Windows 下会让动态 import 的页面测试误超时；
+    // 上调到 30 s，仍能捕获真正的挂起。
+    testTimeout: 30000,
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'text', 'html', 'json-summary'],

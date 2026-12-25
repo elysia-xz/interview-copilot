@@ -43,6 +43,8 @@ public enum ErrorCode {
     PROFILE_RESUME_NOT_FOUND(HttpStatus.NOT_FOUND, "简历不存在"),
     PROFILE_PARSE_FAILED(HttpStatus.UNPROCESSABLE_ENTITY, "文档解析失败"),
     JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "岗位不存在"),
+    MATCH_NOT_READY(HttpStatus.NOT_FOUND, "匹配结果尚未生成"),
+    INTERVIEW_SESSION_CLOSED(HttpStatus.CONFLICT, "面试会话已结束"),
 
     DB_MIGRATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "数据库迁移失败");
 

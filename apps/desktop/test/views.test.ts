@@ -173,11 +173,31 @@ describe('UT-UITEST-001 ChatView 页面行为', () => {
     expect(newChatButton).toBeTruthy()
     expect(newChatButton!.attributes('disabled')).toBeUndefined()
   })
+
+  it('展示证据化问答上下文选择，未选择简历时默认 V0.1', async () => {
+    const ChatView = (await import('../src/views/ChatView.vue')).default
+    const wrapper = mount(ChatView, {
+      global: { components: { ...components, ...childStubs }, plugins: [createPinia()] },
+    })
+    await flushPromises()
+
+    const context = wrapper.find('[data-testid="chat-context"]')
+    expect(context.exists()).toBe(true)
+    expect(context.text()).toContain('简历')
+    expect(context.text()).toContain('岗位')
+    expect(context.text()).toContain('回答模式')
+    expect(context.text()).toContain('不发送简历全文')
+    // 未选择简历 → 不显示“证据化问答已启用”标签
+    expect(wrapper.find('[data-testid="evidence-mode-tag"]').exists()).toBe(false)
+  })
 })
 
 describe('UT-UITEST-001 SettingsView 页面行为', () => {
+  let settingsPinia = createPinia()
+
   beforeEach(() => {
-    setActivePinia(createPinia())
+    settingsPinia = createPinia()
+    setActivePinia(settingsPinia)
     setEndpointProvider(async () => ({ baseUrl: 'http://127.0.0.1:1/api/v1', token: 't' }))
     vi.stubGlobal(
       'fetch',
@@ -215,7 +235,7 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
   it('加载后展示版本与数据目录', async () => {
     const SettingsView = (await import('../src/views/SettingsView.vue')).default
     const wrapper = mount(SettingsView, {
-      global: { components, plugins: [createPinia()] },
+      global: { components, plugins: [settingsPinia] },
     })
     await flushPromises()
 
@@ -226,7 +246,7 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
   it('隐私分区已接入（风险文案由 TraySettings 组件承载）', async () => {
     const SettingsView = (await import('../src/views/SettingsView.vue')).default
     const wrapper = mount(SettingsView, {
-      global: { components, plugins: [createPinia()] },
+      global: { components, plugins: [settingsPinia] },
     })
     await flushPromises()
 
@@ -234,13 +254,13 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
     // 风险文案与默认值由 settings-ui.test.ts 的 TraySettings 用例覆盖。
     expect(wrapper.text()).toContain('托盘与隐私')
     const { useSettingsStore } = await import('../src/stores/settings')
-    expect(useSettingsStore().getBoolean('privacy.logPromptContent')).toBe(false)
+    expect(useSettingsStore(settingsPinia).getBoolean('privacy.logPromptContent')).toBe(false)
   })
 
   it('无脏值时保存按钮禁用；产生脏值后启用', async () => {
     const SettingsView = (await import('../src/views/SettingsView.vue')).default
     const wrapper = mount(SettingsView, {
-      global: { components, plugins: [createPinia()] },
+      global: { components, plugins: [settingsPinia] },
     })
     await flushPromises()
 
@@ -250,13 +270,14 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
     expect(saveButton().attributes('disabled')).toBeDefined()
 
     const { useSettingsStore } = await import('../src/stores/settings')
-    const settings = useSettingsStore()
+    const settings = useSettingsStore(settingsPinia)
     /**
      * 先等组件挂载时发起的 `settings.load()` 落定（`loaded=true` 在赋值之后才置位），
      * 再写入脏值；随后只用 `nextTick` 刷新 DOM，**不再 flushPromises**，
      * 避免已挂起的异步链再次覆盖脏值（`--coverage` 等慢速运行下曾必现）。
      */
-    await vi.waitFor(() => expect(settings.loaded).toBe(true), { timeout: 3000, interval: 20 })
+    // 慢速 Windows/并行 fork 下设置加载可能超过 3s；给足 10s，避免把性能问题误判成功能失败。
+    await vi.waitFor(() => expect(settings.loaded).toBe(true), { timeout: 10000, interval: 20 })
     settings.set('app.theme', 'dark')
     await wrapper.vm.$nextTick()
 
@@ -267,13 +288,13 @@ describe('UT-UITEST-001 SettingsView 页面行为', () => {
   it('语言固定为 zh-CN 且只读', async () => {
     const SettingsView = (await import('../src/views/SettingsView.vue')).default
     const wrapper = mount(SettingsView, {
-      global: { components, plugins: [createPinia()] },
+      global: { components, plugins: [settingsPinia] },
     })
     await flushPromises()
 
     // 语言项为只读展示：值是 zh-CN（数据层断言），提示文案说明 V0.1 无多语言
     const { useSettingsStore } = await import('../src/stores/settings')
-    expect(useSettingsStore().get('app.language')).toBe('zh-CN')
+    expect(useSettingsStore(settingsPinia).get('app.language')).toBe('zh-CN')
     expect(wrapper.text()).toContain('V0.1 仅支持简体中文')
   })
 })

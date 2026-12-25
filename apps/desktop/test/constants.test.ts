@@ -65,8 +65,8 @@ describe('shared constants match baseline', () => {
   })
 
   it('error codes and sse events', () => {
-    // V0.1 的 22 项 + V0.2 新增 5 项（ADR-021/023）；数量变化必须是有意的契约变更
-    expect(ERROR_CODES).toHaveLength(27)
+    // V0.1 的 22 项 + V0.2 新增 7 项（ADR-021/023 + TASK-074 MATCH_NOT_READY + TASK-081 INTERVIEW_SESSION_CLOSED）
+    expect(ERROR_CODES).toHaveLength(29)
     expect(ERROR_CODES).toEqual(
       expect.arrayContaining([
         'DOC_UNSUPPORTED_TYPE',
@@ -74,6 +74,8 @@ describe('shared constants match baseline', () => {
         'PROFILE_RESUME_NOT_FOUND',
         'PROFILE_PARSE_FAILED',
         'JOB_NOT_FOUND',
+        'MATCH_NOT_READY',
+        'INTERVIEW_SESSION_CLOSED',
       ]),
     )
     expect(ERROR_CODES).toContain('SECURITY_UNAUTHORIZED')

@@ -19,6 +19,7 @@ import { applyShortcutSettings, disposeShortcuts } from './shortcut-manager'
 import { registerIpcHandlers } from './ipc'
 import { registerShortcutIpc } from './ipc/shortcut'
 import { applyContentSecurityPolicy } from './security/csp'
+import { installMediaPermissionHandlers } from './security/media-permission'
 import { createMainWindow, focusMainWindow } from './windows/main-window'
 
 const isDev = !app.isPackaged
@@ -65,6 +66,8 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     applyContentSecurityPolicy(session.defaultSession, isDev)
+    // TASK-086：仅放行自身源 + 纯音频的 media 权限（麦克风）；其余权限一律拒绝
+    installMediaPermissionHandlers(session.defaultSession, isDev)
     registerIpcHandlers(backend)
     registerShortcutIpc()
     // TASK-052：先显示本地启动画面，避免后端启动期间出现空白窗口

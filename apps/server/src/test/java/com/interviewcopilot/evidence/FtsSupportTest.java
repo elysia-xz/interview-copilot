@@ -78,6 +78,12 @@ class FtsSupportTest {
         support.ensureSchema(false);
 
         verify(jdbc).execute(org.mockito.ArgumentMatchers.contains("CREATE TABLE IF NOT EXISTS project_fact_index"));
+        // 回退索引必须同步维护（TASK-076）：三条触发器 + 启动补灌
+        verify(jdbc).execute(org.mockito.ArgumentMatchers.contains("trg_fact_idx_ai"));
+        verify(jdbc).execute(org.mockito.ArgumentMatchers.contains("trg_fact_idx_ad"));
+        verify(jdbc).execute(org.mockito.ArgumentMatchers.contains("trg_fact_idx_au"));
+        verify(jdbc, org.mockito.Mockito.atLeastOnce())
+                .execute(org.mockito.ArgumentMatchers.contains("INSERT OR REPLACE INTO project_fact_index"));
         // 回退路径不得创建 FTS 虚表
         verify(jdbc, never()).execute(org.mockito.ArgumentMatchers.contains("USING fts5"));
         assertThat(support.tables()).containsExactly(FtsSupport.FALLBACK_TABLE);

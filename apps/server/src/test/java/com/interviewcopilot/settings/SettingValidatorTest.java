@@ -20,7 +20,7 @@ class SettingValidatorTest {
 
     @Test
     void defaultsCoverTwelveKeys() {
-        assertThat(SettingKeys.DEFAULTS).hasSize(12);
+        assertThat(SettingKeys.DEFAULTS).hasSize(13);
         assertThat(SettingKeys.DEFAULTS.get(SettingKeys.UI_SHORTCUT_TOGGLE_FLOATING))
                 .isEqualTo("CommandOrControl+Shift+Space");
         assertThat(SettingKeys.DEFAULTS.get(SettingKeys.PRIVACY_LOG_PROMPT_CONTENT)).isEqualTo("false");

@@ -49,6 +49,7 @@ public class SettingValidator {
             case SettingKeys.CHAT_AUTO_TITLE,
                  SettingKeys.UI_FLOATING_ALWAYS_ON_TOP,
                  SettingKeys.PRIVACY_LOG_PROMPT_CONTENT,
+                 SettingKeys.PRIVACY_VOICE_INPUT_ENABLED,
                  SettingKeys.TRAY_ENABLED -> validateBoolean(value);
             case SettingKeys.UI_FLOATING_OPACITY -> validateOpacity(value);
             case SettingKeys.UI_SHORTCUT_TOGGLE_FLOATING,

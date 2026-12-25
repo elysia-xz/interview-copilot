@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { STREAM_GENERATING_LABEL, STREAM_PENDING_LABEL } from '@interview-copilot/shared'
 import type { ChatMessage } from '../../composables/useSseChat'
 import MarkdownRenderer from './MarkdownRenderer.vue'
+import AnswerEvidence from './AnswerEvidence.vue'
 import { createCopyFeedback } from '../../services/clipboard'
 
 /** 单条消息气泡（TASK-030；Markdown 渲染在 TASK-031 接入）。 */
@@ -73,6 +74,9 @@ const statusText: Record<string, string> = {
         <span class="error__code">{{ props.message.errorCode }}</span>
         <span class="error__message">{{ props.message.errorMessage }}</span>
       </div>
+
+      <!-- TASK-080：证据化回答的状态/证据/缺口/发送范围（V0.1 消息无字段时不渲染） -->
+      <AnswerEvidence v-if="props.message.role === 'assistant'" :message="props.message" />
 
       <div v-if="props.message.role === 'assistant' && props.message.content" class="actions">
         <el-button link size="small" @click="onCopy">

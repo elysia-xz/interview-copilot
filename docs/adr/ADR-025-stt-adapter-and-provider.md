@@ -42,7 +42,7 @@ public interface SttProtocolAdapter {
 | **新增 `stt_provider`（采纳）** | ✅ 独立语义与开关；与 ADR-021"只增表"一致 |
 | 环境变量/配置文件 | ❌ 与现有"界面配置 + CredMan"体验割裂 |
 
-`stt_provider` 列（V6 迁移）：`id, code, name, protocol, base_url, language, enabled, is_builtin, sort_order, credential_ref, key_hint, created_at, updated_at`。
+`stt_provider` 列（V8 迁移；TASK-077 已使用 V6，版本号顺延）：`id, code, name, protocol, base_url, language, enabled, is_builtin, sort_order, credential_ref, key_hint, created_at, updated_at`。
 
 ### 2.3 凭据命名（扩展，需注意旧清理逻辑）
 

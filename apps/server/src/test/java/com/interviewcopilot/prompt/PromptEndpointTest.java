@@ -29,15 +29,21 @@ class PromptEndpointTest {
         mockMvc.perform(get("/prompts").header("X-ICP-Token", TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                // V0.1 的 3 个基线模板 + V0.2 TASK-067 的 RESUME_PARSE
-                .andExpect(jsonPath("$.data.items.length()").value(4))
+                // V0.1 的 3 个基线模板 + V0.2 TASK-067 的 RESUME_PARSE + TASK-071 的 JD_PARSE + TASK-077 的 QA_EVIDENCE
+                .andExpect(jsonPath("$.data.items.length()").value(6))
                 .andExpect(jsonPath("$.data.items[0].code").value("QA_DEFAULT"))
                 .andExpect(jsonPath("$.data.items[0].scene").value("QA"))
                 .andExpect(jsonPath("$.data.items[0].isBuiltin").value(true))
                 .andExpect(jsonPath("$.data.items[1].code").value("MOCK_INTERVIEWER"))
                 .andExpect(jsonPath("$.data.items[1].scene").value("MOCK_INTERVIEW"))
                 .andExpect(jsonPath("$.data.items[2].code").value("WRITTEN_TEST_TUTOR"))
-                .andExpect(jsonPath("$.data.items[2].scene").value("WRITTEN_TEST"));
+                .andExpect(jsonPath("$.data.items[2].scene").value("WRITTEN_TEST"))
+                .andExpect(jsonPath("$.data.items[3].code").value("RESUME_PARSE"))
+                .andExpect(jsonPath("$.data.items[4].code").value("JD_PARSE"))
+                .andExpect(jsonPath("$.data.items[4].scene").value("QA"))
+                .andExpect(jsonPath("$.data.items[5].code").value("QA_EVIDENCE"))
+                .andExpect(jsonPath("$.data.items[5].scene").value("QA"))
+                .andExpect(jsonPath("$.data.items[5].variables.length()").value(5));
     }
 
     @Test

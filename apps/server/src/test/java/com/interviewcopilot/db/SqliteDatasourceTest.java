@@ -99,9 +99,9 @@ class SqliteDatasourceTest {
 
     @Test
     void seedDataIsQueryableThroughMappers() {
-        assertThat(appSettingMapper.count()).isEqualTo(12);
+        assertThat(appSettingMapper.count()).isEqualTo(13);
         assertThat(appSettingMapper.findByKey("app.theme").getSettingValue()).isEqualTo("system");
-        assertThat(appSettingMapper.listAll()).hasSize(12);
+        assertThat(appSettingMapper.listAll()).hasSize(13);
 
         assertThat(aiProviderMapper.count()).isEqualTo(5);
         assertThat(aiProviderMapper.listBuiltin()).hasSize(5);
@@ -109,11 +109,13 @@ class SqliteDatasourceTest {
         assertThat(aiProviderMapper.findById(aiProviderMapper.findByCode("openai").getId()).getName())
                 .isEqualTo("OpenAI");
 
-        // V0.1 的 3 个 + V0.2 TASK-067 新增 RESUME_PARSE = 4
-        assertThat(promptTemplateMapper.count()).isEqualTo(4);
+        // V0.1 的 3 个 + V0.2 TASK-067 的 RESUME_PARSE + TASK-071 的 JD_PARSE + TASK-077 的 QA_EVIDENCE = 6
+        assertThat(promptTemplateMapper.count()).isEqualTo(6);
         assertThat(promptTemplateMapper.findByCode("QA_DEFAULT").getScene()).isEqualTo("QA");
-        assertThat(promptTemplateMapper.listAll()).hasSize(4);
+        assertThat(promptTemplateMapper.listAll()).hasSize(6);
         assertThat(promptTemplateMapper.findByCode("RESUME_PARSE")).isNotNull();
+        assertThat(promptTemplateMapper.findByCode("JD_PARSE")).isNotNull();
+        assertThat(promptTemplateMapper.findByCode("QA_EVIDENCE")).isNotNull();
 
         // 种子未含模型，计数应为 0
         assertThat(aiModelMapper.count()).isZero();

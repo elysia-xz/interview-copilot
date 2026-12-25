@@ -161,6 +161,18 @@ function onRetry(): void {
       <!-- 托盘与隐私 -->
       <section class="settings-group">
         <h3>托盘与隐私</h3>
+        <div class="settings-row" data-testid="voice-global-switch-row">
+          <label class="settings-row__label">语音输入总开关</label>
+          <el-switch
+            data-testid="voice-global-switch"
+            :model-value="settings.getBoolean('privacy.voiceInputEnabled')"
+            @update:model-value="(value: string | number | boolean | undefined) => settings.set('privacy.voiceInputEnabled', String(value))"
+          />
+          <span class="settings-row__hint">
+            默认关闭；关闭时不请求麦克风权限。开启后仍需在面试创建时显式选择 STT 供应商才可使用语音。
+            “本地不保存音频”不等于“供应商不保存音频”。
+          </span>
+        </div>
         <TraySettings />
       </section>
 

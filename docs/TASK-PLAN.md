@@ -3113,29 +3113,31 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-068 | 事实确认与来源管理（修正/删除即失效） | P1 | **DONE**（2026-12-04） |
 | TASK-069 | 个人资料中心 UI | P1 | **DONE**（2026-12-04） |
 | TASK-070 | 岗位档案与要求 CRUD（必备/加分分列） | P2 | **DONE**（2026-12-04） |
-| TASK-071 | JD 智能解析 | P2 | TODO |
-| TASK-072 | JD 管理 UI | P2 | TODO |
-| TASK-073 | 匹配引擎（五状态 + 证据 + 缺口） | P3 | TODO |
-| TASK-074 | 匹配结果持久化与 UI | P3 | TODO |
-| TASK-075 | 面试重点生成 | P3 | TODO |
-| TASK-076 | 证据检索（FTS5 + 过滤 + 预算裁剪） | P4 | TODO |
-| TASK-077 | 三区 Prompt 组装与回答状态机 | P4 | TODO |
-| TASK-078 | 事实核查器（语义支持校验 + 引用落库） | P4 | TODO |
-| TASK-079 | 五种回答模式 | P4 | TODO |
-| TASK-080 | 实时问答 UI（证据面板/缺口/发送范围） | P4 | TODO |
-| TASK-081 | 会话与角色模型（V5：user_role/ai_persona/留存/语音开关） | P5 | TODO |
-| TASK-082 | 面试计划生成与动态追问（AI 面试官） | P5 | TODO |
-| TASK-083 | 双角色文本工作台 UI | P5 | TODO |
-| TASK-084 | STT 供应商验证与配置（V6：stt_provider + 凭据前缀） | P6 | TODO |
-| TASK-085 | STT 适配器与转写接口（/voice/stt） | P6 | TODO |
-| TASK-086 | STT 语音输入工作台（录音/转写/编辑/确认提交） | P6 | TODO |
-| TASK-087 | 语音隐私与留存（音频零落盘 + 留存开关） | P6 | TODO |
-| TASK-088 | 双角色评价（证据化打分） | P7 | TODO |
-| TASK-089 | 训练报告与建议 | P7 | TODO |
-| TASK-090 | 历史训练记录与对比 | P7 | TODO |
-| TASK-091 | 端到端、安全、隐私与版本验收 | 收口 | TODO |
+| TASK-071 | JD 智能解析 | P2 | **DONE**（2026-12-18） |
+| TASK-072 | JD 管理 UI | P2 | **DONE**（2026-12-18） |
+| TASK-073 | 匹配引擎（五状态 + 证据 + 缺口） | P3 | **DONE**（2026-12-19） |
+| TASK-074 | 匹配结果持久化与 UI | P3 | **DONE**（2026-12-19） |
+| TASK-075 | 面试重点生成 | P3 | **DONE**（2026-12-19） |
+| TASK-076 | 证据检索（FTS5 + 过滤 + 预算裁剪） | P4 | **DONE**（2026-12-24） |
+| TASK-077 | 三区 Prompt 组装与回答状态机 | P4 | **DONE**（2026-12-24） |
+| TASK-078 | 事实核查器（语义支持校验 + 引用落库） | P4 | **DONE**（2026-12-24） |
+| TASK-079 | 五种回答模式 | P4 | **DONE**（2026-12-24） |
+| TASK-080 | 实时问答 UI（证据面板/缺口/发送范围） | P4 | **DONE**（2026-12-24） |
+| TASK-081 | 会话与角色模型（V7：user_role/ai_persona/留存/语音开关） | P5 | **DONE**（2026-12-24） |
+| TASK-082 | 面试计划生成与动态追问（AI 面试官） | P5 | **DONE**（2026-12-24） |
+| TASK-083 | 双角色文本工作台 UI | P5 | **DONE**（2026-12-24） |
+| TASK-084 | STT 供应商验证与配置（V8：stt_provider + interview_session.stt_provider_id + 凭据前缀） | P6 | **DONE（代码；2026-12-25）** — 真实供应商验证/费用/政策记录待补（D10 未核实） |
+| TASK-085 | STT 适配器与转写接口（/voice/stt） | P6 | **DONE（代码；2026-12-25）** |
+| TASK-086 | STT 语音输入工作台（录音/转写/编辑/确认提交） | P6 | **DONE（代码；2026-12-25）** |
+| TASK-087 | 语音隐私与留存（音频零落盘 + 留存开关） | P6 | **DONE（代码；2026-12-25）** |
+| TASK-088 | 双角色评价（证据化打分） | P7 | **DONE（代码；2026-12-25）** |
+| TASK-089 | 训练报告与建议 | P7 | **DONE（代码；2026-12-25）** |
+| TASK-090 | 历史训练记录与对比 | P7 | **DONE（代码；2026-12-25）** |
+| TASK-091 | 端到端、安全、隐私与版本验收 | 收口 | **自动化收口 DONE（2026-12-25）；外部验收待执行**（真实 STT 供应商/数据政策 D10、真实麦克风手工验收、0.2.0 版本提升与发布） |
 
-**统计**：DONE 6 / TODO 16（共 22）
+**统计**：DONE 27（代码/自动化收口）/ 发布前外部验收待执行 3 项（共 27）。更正：任务表实际为 TASK-065～091 共 27 项；此前沿用 R2 的“共 22 项”（070–091 口径）合计有误，现按表内实际行数口径统计。
+
+> 迁移版本说明（2026-12-24）：TASK-071 新增 `V5__v02_jd_parse_prompt.sql`（`JD_PARSE`）；TASK-077 新增 `V6__v02_evidence_qa_prompt.sql`（`QA_EVIDENCE`）；TASK-081 新增 `V7__v02_interview_role_model.sql`（`interview_session` 加 `user_role`/`ai_persona`/`transcript_retention`/`voice_enabled`）。`stt_provider_id` 列由 TASK-084 的 V8 与 `stt_provider` 表一起新增（SQLite 不允许外键指向尚不存在的表，否则删除 `chat_session` 级联时会失败）；后续 V0.2 迁移版本号从 V8 起顺延。TASK-082 不新增迁移（计划由匹配 focus 确定性生成，进度从 `chat_message` 推导）；TASK-084 新增 `V8__v02_stt_provider_and_voice.sql`（`stt_provider`、`interview_session.stt_provider_id`、`voice_utterance`——后两者与 V8 表一起创建，`TASK-085` 直接使用 V8 结构）。
 
 ## B.2 TASK-065 完整任务卡（已完成）
 
@@ -3156,3 +3158,475 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [x] **打包 Windows 环境实测 `fts5=true`**（非仅开发环境）
 - **测试**：`FtsSupportTest`（5）、`V3MigrationAndIndexTest`（4）、`FlywayMigrationTest` 改为按迁移文件数动态断言（不再硬编码 2）
 - **证据**：`TEST-REPORT-V0.1.md` 批次 62
+
+## B.3 TASK-071 完整任务卡（已完成）
+
+- **任务 ID**：TASK-071
+- **任务名称**：JD 智能解析
+- **需求描述**：解析 `job_profile.raw_text` 为必备/加分/经验/领域/软技能五类要求，并抽取年限、职级、领域；严格 JSON schema 校验；解析结果不得写入个人资料表。
+- **技术实现**：
+  - `V5__v02_jd_parse_prompt.sql`：新增内置 `JD_PARSE` 提示词模板（数据区隔离、五类定义、JSON 结构、长度限制）。
+  - `JobParsePromptBuilder`：只读模板与 JD 原文，清洗伪造分隔标记；不读取简历内容。
+  - `JobParsePayloadValidator`：严格校验类型/枚举/长度/数量，最多 100 条，按类别+技能去重。
+  - `JobParseService`：复用 V0.1 AI 适配器收集流式文本 → JSON 校验 → 独立事务落库；失败置 `parse_status=FAILED` 且不写半成品要求；AI 调用期间不持有数据库连接（ADR-009）。
+  - `JobParseWriterImpl`：只替换 `PENDING` 要求，保留用户已确认/已拒绝项；新要求默认 `PENDING`。
+  - `JobController`：新增 `POST /jobs/{id}/parse`，同步返回解析后的岗位详情。
+- **验收标准（全部达成）**：
+  - [x] 6 组样例 JD（Java/前端/数据/Android/SRE/算法）的分类、年限、职级、领域落库（Mock 适配器锁定契约；真实供应商准确率需人工抽检）
+  - [x] 非法枚举/超长/非法类型/非法 JSON 全部拒绝并置 `FAILED`，不写半成品
+  - [x] 解析过程不写入 `user_profile`/`resume_*`/`project_*` 等个人资料表
+  - [x] 重解析只替换待确认要求，已确认要求保留
+  - [x] 提示词伪造标记注入被清洗；简历内容不进入 JD 解析 Prompt
+- **测试**：`JobParsePayloadValidatorTest`（8）、`JobParsePromptBuilderTest`（3）、`JobParseServiceTest`（10）、`JobParseEndpointTest`（3）、`DefaultModelResolverTest`（6，解析默认模型选择链）；后端全量 575 passed；前端 454；`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 67。
+
+## B.4 TASK-072 完整任务卡（已完成）
+
+- **任务 ID**：TASK-072
+- **任务名称**：JD 管理 UI
+- **需求描述**：岗位列表 + JD 粘贴/上传 + AI 解析 + 必备/加分分列编辑与确认 + 多岗位切换；用户可纠正 AI 误判（如把「加分」改为「必备」并保存生效）。
+- **技术实现**：
+  - 后端：`JobImportService` 新增 `POST /jobs/import`，复用 TASK-066 的 `UploadGuard`（≤5 MB、扩展名+魔数）与 `DocumentTextExtractor`（PDF/DOCX/TXT 正文），只创建 `job_profile`（`parse_status=PENDING`），不写个人资料表。
+  - 前端：`job-api.ts` 对齐 `/jobs` 信封契约；`JobsView.vue` 提供岗位列表、文件上传（`input type=file` + FormData，无新 IPC）、粘贴文本、保存并解析、五类要求分列（MUST/NICE 两主列 + EXPERIENCE/DOMAIN/SOFT 一行）、卡片内改类别/内容/程度后保存、确认/拒绝/删除、手动添加要求、岗位信息编辑、设为当前目标、删除岗位。
+  - 路由/导航：新增 `/jobs`「岗位 JD」（侧边栏第 4 项）。
+  - 默认模型选择：新增 `DefaultModelResolver`（简历/JD 解析共用）；当 `ai.defaultProviderId`/`ai.defaultModelKey` 均未设置时，回退到启用模型（优先 `is_default`），与问答页一致；不再要求用户手工写设置项。
+- **验收标准（全部达成）**：
+  - [x] E2E：粘贴 JD → 保存并解析 → 把「加分 Kafka」改为「必备」→ 保存生效（刷新后仍为 MUST）
+  - [x] 上传 JD 文件（组件测试验证 FormData 上传；后端验证 TXT 导入、伪扩展名/超限拒绝）
+  - [x] 类别修改在保存前即时移动到对应列，保存后才落库（避免误写）
+  - [x] 多岗位切换、当前目标互斥、要求确认/拒绝/删除
+  - [x] 解析失败显示可读错误且状态回到「解析失败」
+- **测试**：`JobImportEndpointTest`（5）、`jobs-view.test.ts`（6）、`ui.test.ts` 路由断言、`DefaultModelResolverTest`（6）；`e2e/specs/jobs.spec.ts`（`E2E-JOB-001`，1 passed）；后端全量 575 passed；前端 454；`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 67。
+
+## B.5 TASK-073 完整任务卡（已完成）
+
+- **任务 ID**：TASK-073
+- **任务名称**：匹配引擎（五状态 + 证据 + 缺口）
+- **需求描述**：输入 `resumeId` + `jobId`，对每条岗位要求计算五状态、证据 `fact_id` 与缺口问题；不调用模型、不产生百分比、不写入个人资料表；TASK-073 只交付引擎与只读分析端点，TASK-074 已接入持久化与矩阵 UI（见 B.6）。
+- **技术实现**：
+  - `matching/MatchingEngine`：**确定性算法**（关键词 + 同义词 + 动作/场景判定），不调用 AI。
+    - `MATCHED`：至少一条已确认（CONFIRMED）匹配事实带场景/动作，或属于职责/难点/方案/成果/指标类；
+    - `PARTIALLY_MATCHED`：已确认事实只提到技能、缺少场景；
+    - `NEEDS_CONFIRMATION`：仅存在待确认（PENDING）的匹配事实；
+    - `USER_CONFIRMED_GAP`：无可用事实但存在被用户拒绝（REJECTED）的匹配事实（已拒绝事实不进 `fact_ids`）；
+    - `NOT_EVIDENCED`：无任何匹配事实；`DELETED`、`AI_INFERRED`、`GENERAL_KNOWLEDGE` 不参与。
+  - `matching/MatchingFactMapper`：只读查询事实信号（失败不写库）；`MatchingService`：校验简历/岗位存在，过滤 `REJECTED/DELETED` 要求，适配出入参并汇总状态计数；`MatchingController`：新增 `POST /matching/analyze`。
+  - 证据强度：仅 `MATCHED`（1.0）/`PARTIALLY_MATCHED`（0.5）给出内部 `evidenceScore`；其余状态为 `null`（JSON 中省略），不输出百分比，界面不得以百分比展示。
+  - 缺口文案不使用"不具备/不会"等能力断言，只描述"资料中未找到证据 / 缺少具体场景 / 待确认 / 已确认缺口"。
+- **验收标准（全部达成）**：
+  - [x] 五状态全部覆盖（单元测试 + 端点集成测试）；事实 `fact_id` 正确且去重排序
+  - [x] `NOT_EVIDENCED` 文案不含"不具备"/"不会"；全量响应 JSON 亦断言不含"不具备"
+  - [x] 空证据时 `evidenceScore` 为空；`DELETED` 事实、`AI_INFERRED`/`GENERAL_KNOWLEDGE` 事实不参与
+  - [x] `REJECTED/DELETED` 要求被排除；`REJECTED` 事实只产生 `USER_CONFIRMED_GAP`，不作为证据
+  - [x] 分析只读：不写 `profile_job_match`，不修改事实/要求/岗位（负向断言）
+  - [x] 错误语义：缺参 400、简历不存在 404 `PROFILE_RESUME_NOT_FOUND`、岗位不存在 404 `JOB_NOT_FOUND`、无令牌 401
+- **测试**：`MatchingEngineTest`（11，纯算法）、`MatchingEndpointTest`（4，端点 + 只读负向断言）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 68。
+
+## B.6 TASK-074 完整任务卡（已完成）
+
+- **任务 ID**：TASK-074
+- **任务名称**：匹配结果持久化与矩阵 UI
+- **需求描述**：将匹配结果写入 `profile_job_match`，提供读取最近结果的接口；增加 `/match` 页面展示五状态矩阵、证据与缺口，证据可点开看原文；编辑事实后重新匹配，结果与旧事实一致地更新。
+- **技术实现**：
+  - 后端持久化：`MatchingMatchMapper` + `MatchResultWriter`。每次 `POST /matching/analyze` 在单个短事务内按 `(resume_id, job_id)` **全量替换**：删除旧行后写入新行（`fact_ids` 为 JSON 数组，`evidence_score` 可为空，`gap_question` 可空），保证重算不残留旧证据/旧要求。
+  - 读取接口：`GET /matching?resumeId&jobId` 读取最近已保存结果；没有结果时返回 `MATCH_NOT_READY`（404）。`MatchingMatchMapper.listByPair` 关联 `job_requirement`，排除后来被拒绝/删除的要求。
+  - 错误码：新增 `MATCH_NOT_READY`（404，枚举 28 项；前后端共享文案表同步）。
+  - 前端：`match-api.ts`；`MatchView.vue` + 路由 `/match` + 侧边栏「匹配分析」：简历/岗位选择、开始/重新匹配、状态计数、矩阵行（要求类别/技能/程度/状态/证据/缺口）、点击证据显示事实内容与原文出处；只展示状态与证据，不展示百分比/分数。
+  - 证据跳原文：证据 chip → 页面内证据面板展示事实 `content`、`excerpt`（原文出处）、项目与确认状态。
+- **验收标准（全部达成）**：
+  - [x] `POST /matching/analyze` 持久化五状态；`GET /matching` 返回同一结果
+  - [x] 证据可点开看到原文出处（组件测试 + E2E）
+  - [x] 编辑事实后重新匹配：`Kafka` 从 `PARTIALLY_MATCHED` 变为 `MATCHED`，旧事实（DELETED）不再进入 `factIds`；结果行数不变（无重复）
+  - [x] 重算一致性：同一 `(resumeId, jobId)` 全量替换，不残留旧行
+  - [x] 未分析时 `GET /matching` 返回 404 `MATCH_NOT_READY`；缺参 400、资源不存在 404、无令牌 401
+  - [x] 拒绝/删除的岗位要求不进入矩阵；前端不展示百分比/分数
+- **测试**：`MatchingEndpointTest`（6）、`MatchingEngineTest`（11）、`match-view.test.ts`（3）、`ui.test.ts` 路由断言、`e2e/specs/match.spec.ts`；后端 592 passed、前端 457 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 69。
+
+## B.7 TASK-075 完整任务卡（已完成）
+
+- **任务 ID**：TASK-075
+- **任务名称**：面试重点生成
+- **需求描述**：从匹配结果推导面试准备重点与优先级；每项必须可追溯到 `job_requirement`；无 JD 时给出明确提示。确定性算法，不调用模型、不输出百分比。
+- **技术实现**：
+  - `matching/InterviewFocusService`：按「类别（MUST→NICE→EXPERIENCE→DOMAIN→SOFT）→ 状态（USER_CONFIRMED_GAP→NOT_EVIDENCED→NEEDS_CONFIRMATION→PARTIALLY_MATCHED→MATCHED）→ requirementId」排序，生成 `FocusItem`（`requirementId`、`category`、`skill`、`status`、`factIds`、`priority`、`priorityLevel`、`theme`、`reason`、`suggestedQuestion`）。
+  - 优先级等级：MUST 恒为 HIGH；非 MUST 且非 MATCHED 为 MEDIUM；其余为 LOW。`priority` 为 1..N 的排序序号。
+  - 缺口问题复用 `gapQuestion`；已匹配项生成深挖问题。文案不使用"不具备/不会"等能力断言。
+  - `MatchingService` 在 `POST /matching/analyze` 与 `GET /matching` 的响应中追加 `focus` 与 `focusNotice`：无可用要求且无 JD 原文时提示先补充 JD；有 JD 但没有可用要求时提示先确认要求。无新增迁移。
+  - 前端 `MatchView.vue` 增加「面试重点」区：优先级等级/序号、类别、技能、状态、原因、建议准备问题与「对应岗位要求 #id」；无 JD 时显示 `focusNotice`。
+- **验收标准（全部达成）**：
+  - [x] 每条面试重点都带 `requirementId`（来自 `job_requirement`）与 `factIds`；排序稳定且优先级可解释
+  - [x] 无 JD / 无可用要求时返回明确可执行提示（端点测试覆盖两种文案）
+  - [x] 重算后 `focus` 随事实/状态变化更新（E2E/端点测试）
+  - [x] 不输出百分比/分数字段；文案无"不具备/不会"
+  - [x] 前端「面试重点」区可见，且每项显示「对应岗位要求 #id」
+- **测试**：`InterviewFocusServiceTest`（2）、`MatchingEndpointTest`（7）、`match-view.test.ts`（4）、`e2e/specs/match.spec.ts`；后端 595 passed、前端 458 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 70。
+
+## B.8 TASK-076 完整任务卡（已完成）
+
+- **任务 ID**：TASK-076
+- **任务名称**：证据检索（FTS5 + 过滤 + 预算裁剪）
+- **需求描述**：从结构化事实中检索与问题相关的证据集，供后续三区 Prompt/问答使用；必须支持 FTS5 与回退索引、结构化过滤、TopK 与预算裁剪、空证据降级，且不读取简历全文。
+- **技术实现**：
+  - `evidence/QueryKeywordExtractor`：小写/去问句套话、英文技术 token、中文 2/3 字 n-gram、同义词（Redis↔缓存等），关键词上限 40。
+  - `evidence/EvidenceRetrievalService` + `EvidenceFact` / `JobRequirementEvidence` / `EvidenceCoverage` / `EvidenceSet`：
+    - 简历只做 `COUNT(*)` 校验（不查 `content_text`）；岗位只查存在性与 `job_requirement`（排除 REJECTED/DELETED）。
+    - 证据资格：`CONFIRMED`（非 `AI_INFERRED`/`GENERAL_KNOWLEDGE`）或 `PENDING + RESUME_EXTRACTED`；`REJECTED`/`DELETED` 永不返回。
+    - FTS5 主召回；中文关键词/空结果/FTS 异常用 `project_fact` LIKE 兜底；FTS5 不可用走 `project_fact_index` 回退索引。
+    - 去重、相关性排序、TopK（默认 8，可配）、预算裁剪（`context_window × 35%`；默认 context 8192；至少保留 3 条）。
+    - 覆盖统计：`fts5`/`usedFts`/`topK`/`keywordCount`/`candidateCount`/`topKCandidateCount`/`returnedCount`/`droppedByTopK`/`droppedByBudget`/`budgetTokens`/`usedTokens`/`jobRequirementCount`/`hasEvidence`。
+  - `evidence/FtsSupport`：回退表补上 insert/update/delete 三个同步触发器与启动补灌（修复 TASK-065 回退索引未维护的缺口）。
+  - 本任务不新增 HTTP 端点（V0.2 API 表无 `/evidence`；由 TASK-077 在问答装配中使用）。
+- **验收标准（全部达成）**：
+  - [x] 只返回合法证据：另一份简历、REJECTED、DELETED、AI_INFERRED、GENERAL_KNOWLEDGE、PENDING USER_ADDED 均被排除
+  - [x] 空问题/无关键词/无事实/无关问题返回空证据且不抛错；证明不降级读取简历全文
+  - [x] TopK 生效（6 条取 4）；预算极小（context_window=10）仍保留 3 条并标注 droppedByBudget
+  - [x] 事实删除/修正后立即不再命中；新事实可被检索
+  - [x] FTS5 不可用时通过回退索引检索成功（含触发器与补灌）；删除后回退索引同步移除
+  - [x] 1k 事实检索平均 < 50ms（预热后 5 次平均）
+  - [x] SQL 不查询 `resume_document.content_text`（用 RecordingJdbcTemplate 直接断言）
+- **测试**：`EvidenceRetrievalServiceTest`（9）、`FtsSupportTest`（5）；后端 604 passed、前端 458 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 71。
+
+## B.9 TASK-077 完整任务卡（已完成）
+
+- **任务 ID**：TASK-077
+- **任务名称**：三区 Prompt 组装与回答状态机
+- **需求描述**：把 `EvidenceSet` 装配为「区1 用户事实 / 区2 岗位要求 / 区3 通用知识」三区物理隔离的提示词，并定义回答状态机四态（`SUPPORTED` / `PARTIALLY_SUPPORTED` / `UNSUPPORTED` / `GENERAL_KNOWLEDGE`）。
+- **技术实现**：
+  - `V6__v02_evidence_qa_prompt.sql`：新增内置 `QA_EVIDENCE` 模板；变量 `question`/`answer_mode`/`user_facts`/`job_requirements`/`evidence_coverage`；固定三区顺序与边界标记，要求输出结构化 JSON（`answerMarkdown`/`usedFactIds`/`claims`/`gaps`/`followUps`）。
+  - `evidence/EvidencePromptAssembler`：只把 `EvidenceSet.facts` 填区1（带 fact_id、category、source、status、原文）、`jobRequirements` 填区2（带 requirement_id、MUST/NICE 等类别）、区3 为固定通用知识规则；覆盖信息来自 `EvidenceCoverage`；动态数据清洗分区标记与区标题，单次变量替换防递归注入；空证据给出明确降级文本；返回与 V0.1 兼容的 `AssembledPrompt`。
+  - `evidence/AnswerStateMachine` + `AnswerStatus` / `ClaimKind` / `ClaimSupport` / `ClaimVerdict`：消费逐条 claim 核验结果；任一 PROJECT claim 为 UNSUPPORTED → UNSUPPORTED；无 PROJECT claim → GENERAL_KNOWLEDGE；存在 PARTIAL/未知支持度 → PARTIALLY_SUPPORTED；全部 SUPPORTED → SUPPORTED。
+  - 本任务不新增 HTTP 端点，也不改 `/chat/completions` 默认行为；由 TASK-078 的事实核查器接入并落库/输出状态。
+- **验收标准（全部达成）**：
+  - [x] 三区按固定顺序渲染；模板变量全部替换；快照断言区1/区2/区3 不混排
+  - [x] 区1 不出现岗位要求编号/区2 内容；区2 不出现 fact_id；区3 不注入任何事实内容
+  - [x] 动态数据中的分区标记/区标题被清洗，模板边界各只出现一次
+  - [x] 空证据仍输出显式降级文本（无事实、无岗位要求、无覆盖信息）
+  - [x] 回答状态四值全覆盖；未知/缺失支持度不当作 SUPPORTED；无 PROJECT claim 归为 GENERAL_KNOWLEDGE
+- **测试**：`EvidencePromptAssemblerTest`（4）、`AnswerStateMachineTest`（6）、prompt 数量/迁移契约测试同步；后端 614 passed、前端 458 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 72。
+
+## B.10 TASK-078 完整任务卡（已完成）
+
+- **任务 ID**：TASK-078
+- **任务名称**：事实核查器（语义支持校验 + 引用落库）
+- **需求描述**：解析模型结构化回答，按 ADR-022 C1–C5 做确定性语义支持校验；无依据的个人经历剥离并从回答中删除；数字必须有据；结果写入 `answer_evidence`，并给出回答状态/缺口。
+- **技术实现**：
+  - `evidence/AnswerPayloadParser`：解析 `answerMarkdown`/`usedFactIds`/`claims`/`gaps`/`followUps`；容忍 json 围栏与前后解说；非法 kind/类型/JSON 抛出可读异常。
+  - `evidence/AnswerVerifier`：纯 Java 确定性核查（不二次调模型）。
+    - C1：factId 缺失或不存在 → UNSUPPORTED + 剥离；
+    - C2：其他简历、REJECTED/DELETED、AI_INFERRED/GENERAL_KNOWLEDGE → UNSUPPORTED + 剥离；
+    - C3：技术实体（英文 token + 中文技术词 + 同义词）、动作强度分级（了解<使用<负责<主导）、业务场景对象、泛化表述；核心要素缺失 → UNSUPPORTED，部分缺失或动作强度不足 → PARTIAL；
+    - C4：claim 数字在证据中无对应值 → PARTIAL，写 gap「资料中无此数据」；不删句；
+    - C5：敏感个人经历缺少 CONFIRMED 证据 → PARTIAL；非敏感未确认证据也降级；
+    - 无证据的泛泛陈述（无法对齐技术/场景）→ UNSUPPORTED；通用知识 claim → GENERAL，不允许借用 factId。
+  - `evidence/AnswerFactMapper`：按 factId 只读 `content/tech_terms/source_type/confirm_status/resume_id`，不读简历全文。
+  - `evidence/AnswerEvidenceMapper` + `AnswerEvidenceWriter`：按 assistant 消息短事务全量替换 `answer_evidence`；`UNSUPPORTED` 记录的 `fact_id` 置空（避免跨简历/失效引用）；支持重复核查幂等。
+  - `evidence/AnswerVerificationService`：`verifyRaw` / `verify`（不落库）与 `verifyAndPersist`（校验消息存在、解析、核验、落库）；不修改事实/简历。
+  - 本任务不新增 HTTP 端点、不改 V0.1 默认问答行为；由 TASK-080 的实时问答接入并展示状态/证据。
+- **验收标准（全部达成）**：
+  - [x] 编造（缺 factId/未知/其他简历/已拒绝/已删除/推断来源）被剥离且状态降级为 UNSUPPORTED
+  - [x] 数字必须有据：无对应数值 → PARTIAL + `资料中无此数据`；有证据时 SUPPORTED
+  - [x] C3 语义支持：技术实体不匹配/动作强度不足/泛化表述不能 SUPPORTED；不能对齐任何技术或场景的陈述被剥离
+  - [x] C5：未确认/待确认证据不能支撑敏感个人经历；通用知识单独归为 GENERAL_KNOWLEDGE
+  - [x] 引用落库：`answer_evidence` 写入每条 claim 的 support_level、fact_id、reason、claim_excerpt；重复核查不重复
+  - [x] 场景 3：已确认 Redis 但无性能数据 → SUPPORTED 且 gaps 含「缺量化指标」
+  - [x] 已删除事实重新核查后旧引用消失，旧 `answer_evidence` 行被替换
+- **测试**：`AnswerVerifierTest`（14）、`AnswerPayloadParserTest`（3）、`AnswerVerificationServiceTest`（6）；后端 637 passed、前端 458 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 73。
+
+## B.11 TASK-079 完整任务卡（已完成）
+
+- **任务 ID**：TASK-079
+- **任务名称**：五种回答模式
+- **需求描述**：支持 `CONCISE` / `STANDARD` / `DEEP` / `STAR` / `PRINCIPLE` 五种回答模式；模式只影响结构与长度，不得覆盖三区隔离/证据引用/防编造；原理模式禁止第一人称个人经历陈述。
+- **技术实现**：
+  - `evidence/AnswerMode`：五模式枚举、标签、模式约束文案；`allowsPersonalExperience()` 仅 PRINCIPLE 为 false；`parse` 严格解析（非法抛错、空默认 STANDARD），`fromOrDefault` 宽松回退。
+  - `EvidencePromptAssembler`：`{{answer_mode}}` 渲染为 `MODE（标签）` + 该模式约束说明；未知模式回退 STANDARD；已有三区隔离/防编造规则仍位于模式约束之后并声明优先。
+  - `AnswerVerifier`：新增带模式的重载；PRINCIPLE 模式下任何 PROJECT claim 一律判 UNSUPPORTED、从 `answerMarkdown` 剥离并记录原因「PRINCIPLE 模式禁止个人经历陈述」；GENERAL claim 保留。
+  - `AnswerVerificationService`：新增带 `AnswerMode` 的 `verifyRaw`/`verify`/`verifyAndPersist` 重载；旧签名默认 STANDARD，保持 V0.1/前序任务兼容。
+- **验收标准（全部达成）**：
+  - [x] 五模式枚举齐全，每个模式有非空标签与结构约束说明
+  - [x] 每种模式进入 Prompt 时都有独立约束；未知模式回退 STANDARD，不会把未知值直接注入
+  - [x] PRINCIPLE 模式：PROJECT claim 被剥离、`usedFactIds` 为空、状态 `UNSUPPORTED`；仅 GENERAL 时仍为 `GENERAL_KNOWLEDGE`
+  - [x] PRINCIPLE 模式落库时 `answer_evidence` 记录为 UNSUPPORTED 且 `fact_id=null`，GENERAL 记录保留
+  - [x] 非 PRINCIPLE 模式行为与原 STANDARD 路径一致（既有 78/77 测试全部通过）
+- **测试**：`AnswerModeTest`（4）、`EvidencePromptAssemblerTest`（6）、`AnswerVerifierTest`（16）、`AnswerVerificationServiceTest`（7）；后端 646 passed、前端 458 passed、`verify` 8/8。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 74。
+
+## B.12 TASK-080 完整任务卡（已完成）
+
+- **任务 ID**：TASK-080
+- **任务名称**：实时问答 UI（证据面板/缺口/发送范围）
+- **需求描述**：在 `/chat/completions` 上以可选字段接入证据化问答（`resumeId`、`jobId`、`answerMode`），未提供时保持 V0.1 行为；前端提供简历/岗位/回答模式选择，回答展示状态徽标、证据（含原文/确认状态/是否引用）、缺口、追问与「本次发送内容」查看（D6）。
+- **技术实现**：
+  - 后端 `ChatCompletionRequest` 新增可选 `resumeId`/`jobId`/`answerMode`；`preflight` 校验：`jobId` 必须配 `resumeId`、ID 为正、模式合法、简历/岗位存在（错误在 SSE 开始前返回标准 JSON 错误体）。
+  - `EvidenceRetrievalService.validateTargets`：只做存在性校验（供 preflight，避免流开始后才 404）。
+  - `ChatService`：提供 `resumeId` 时走证据化路径——`EvidenceRetrievalService.retrieve` → `EvidencePromptAssembler` 三区 Prompt → 缓冲模型 JSON 输出 → `AnswerVerificationService.verifyAndPersist` → 以 `delta` 分块发送核查后的 `answerMarkdown`；`start` 事件附 `answerMode` 与 `sendScope`；`done` 事件附 `answerStatus`/`degraded`/`usedFactIds`/`gaps`/`followUps`/`claims`/`evidence`。
+  - 结构化解析或核查异常 → 按 ADR-022 降级为纯文本：追加降级提示、`answerStatus=UNSUPPORTED`、`degraded=true`、不写 `answer_evidence`；绝不把未校验内容标记为 SUPPORTED。
+  - `stream=false` 同步路径同样支持证据化（返回核查后的 Markdown 并落引用）；中途取消不强制解析（原样保留，不写引用）。
+  - 未提供 `resumeId` 时：忽略 `answerMode`、不检索、不注入三区、不改变任何 V0.1 事件/数据库行为。
+  - 前端 `useSseChat`：`SendOptions` 增加可选 `resumeId`/`jobId`/`answerMode`，**只有显式选择简历才发送**；`onStart` 保存 `sendScope`/`answerMode`，`onDone` 保存状态/证据/缺口/追问/claims。
+  - 前端 `services/answer-mode.ts`（模式/状态展示元数据）、`components/chat/AnswerEvidence.vue`（纯文本渲染证据面板、逐条核查、「本次发送内容」可折叠查看）、`MessageItem.vue` 接入；`ChatView.vue` 增加简历/岗位/回答模式选择区，未选简历时禁用岗位/模式并保持 V0.1。
+  - 共享 `SseStartPayload`/`SseDonePayload` 增加可选字段（向后兼容）；E2E 桩 `stub-ai.ts` 识别三区 Prompt，读取证据中的 `fact_id` 返回 ADR-022 结构化 JSON。
+- **验收标准（全部达成）**：
+  - [x] E2E：未选简历时问答保持 V0.1（无证据面板）；选简历/岗位后提问看到状态徽标、证据（已引用/原文）、缺口与追问
+  - [x] 「本次发送内容」可查看：回答模式、个人事实/岗位要求清单、覆盖信息、通用知识指令；不显示/不发送简历全文
+  - [x] 证据化回答以核查后的 `answerMarkdown` 输出（客户端不见原始 JSON）；`answerStatus`/`usedFactIds`/`gaps` 等来自服务端确定性结果
+  - [x] PRINCIPLE 模式经 `/chat/completions` 生效：个人经历陈述被剥离，状态 UNSUPPORTED
+  - [x] 解析失败降级：`degraded=true`、状态 UNSUPPORTED、无 `answer_evidence` 写入
+  - [x] 非法模式 / jobId 无 resumeId / 简历或岗位不存在 → SSE 开始前返回 400/404；不产生消息
+  - [x] `POST /chat/completions` 无 `resumeId` 时请求/响应/落库与 V0.1 一致（既有 56 个 chat 测试全绿）
+  - [x] `answer_evidence` 按 assistant 消息写入；助手消息内容为核查后 Markdown
+- **测试**：`EvidenceChatEndpointTest`（6）、`answer-evidence.test.ts`（6）、`use-sse-chat.test.ts`（+2）、`views.test.ts`（+1）、`e2e/specs/evidence-chat.spec.ts`（1）；后端 652 passed、前端 467 passed、`typecheck` 通过、`verify` 8/8、E2E 证据化问答 1 passed。
+- **跟进项**：历史会话重载时未重建证据面板/发送范围（`answer_evidence` 已落库，可在后续扩展 messages 响应或单独查询）；证据化模式下的多轮历史暂不注入三区 Prompt（当前以本轮问题与证据集为准）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 75。
+
+## B.13 TASK-081 完整任务卡（已完成）
+
+- **任务 ID**：TASK-081
+- **任务名称**：会话与角色模型（V7：user_role/ai_persona/留存/语音开关）
+- **需求描述**：在 `interview_session` 上建立双角色会话模型（用户是候选人 / 用户是面试官；AI 只扮演用户本人），记录留存策略与语音开关，提供创建与结束接口；一场面试 = 1 条 `chat_session` + 1 条 `interview_session`（1:1），角色标签必须由 `user_role` 反推，结束/删除按留存策略清理。
+- **技术实现**：
+  - `V7__v02_interview_role_model.sql`：`interview_session` 追加 4 列——`user_role`（CANDIDATE/INTERVIEWER，CHECK）、`ai_persona`（仅 SELF，CHECK 拒绝 IDEAL）、`transcript_retention`（DISCARD 默认 / SAVE）、`voice_enabled`（0/1 默认 0）。`stt_provider_id` 移至 V8（TASK-084）与 `stt_provider` 表一起创建。
+  - 枚举：`UserRole`（含四组合标签映射 `labelFor(chatRole)`，未知 role 抛错）、`AiPersona`（仅 SELF，拒绝 IDEAL）、`TranscriptRetention`（默认 DISCARD）、`InterviewMode`（默认 MOCK_INTERVIEW；chat scene 映射）、`InterviewDifficulty`。
+  - `InterviewSession` 实体 + `InterviewSessionMapper`（insert/findById/findBySessionId/finishActive；`WHERE status='ACTIVE'` 防并发重复结束）。
+  - `InterviewSessionService`：
+    - 创建（单事务）：校验角色/扮演对象/留存/模式/难度/转数/answerMode；校验简历/岗位存在；`SessionService.create` 建 `chat_session`（MOCK_INTERVIEW → scene=MOCK_INTERVIEW；CANDIDATE 默认 `MOCK_INTERVIEWER`，其余 `QA_DEFAULT`），再写 `interview_session`（1:1 唯一）。
+    - `sttProviderId` 非空当前返回 400「尚未开放」（`stt_provider` 表在 V8 才存在，避免 500）。
+    - 结束：非 ACTIVE → 409 `INTERVIEW_SESSION_CLOSED`；SAVE → 置 FINISHED + ended_at，保留消息；DISCARD → 置 FINISHED 后物理删除 `chat_session`（级联删除消息/引用/`interview_session` 行），DB 无残留。
+    - 响应 `InterviewSessionResponse` 携带 `roleLabels{user, assistant}`（由 userRole 反推）；`InterviewFinishResponse` 说明留存策略与实际是否删除。
+  - `InterviewController`：`POST /interview/sessions`、`POST /interview/sessions/{id}/finish`（本任务不含 `/next`、`/answers`、`/report`）。
+  - 错误码新增 `INTERVIEW_SESSION_CLOSED`（409，枚举 29 项；前后端共享 `ERROR_CODES`/文案表同步）。
+- **验收标准（全部达成）**：
+  - [x] 创建即 1:1 绑定（`chat_session` + `interview_session`）；同一 `session_id` 重复插入被唯一约束拒绝
+  - [x] 角色映射四组合正确：CANDIDATE user=我（候选人）/ assistant=AI 面试官；INTERVIEWER user=我（面试官）/ assistant=AI（模拟我）；未知 role 不猜、直接报错
+  - [x] `ai_persona` 仅 SELF；`IDEAL` 在 API（400）与数据库 CHECK 两层都被拒绝
+  - [x] 两角色各一轮文本消息可写入（role 仍为 user/assistant，标签由 user_role 反推）
+  - [x] 留存落库：默认 DISCARD / 可选 SAVE；voiceEnabled 默认 false，可存 true；answerMode/difficulty/plannedTurns/resume/job 落库
+  - [x] 结束 SAVE：保留会话与消息，状态 FINISHED + ended_at；重复结束 409 `INTERVIEW_SESSION_CLOSED`
+  - [x] 结束 DISCARD：`chat_session`/`chat_message`/`interview_session` 均无残留；再次结束 404
+  - [x] 删除级联：删除 `chat_session` 级联删除 `interview_session` 与消息；删除简历/岗位将面试记录外键置 NULL
+  - [x] 非法参数（角色/模式/留存/难度/plannedTurns/sttProviderId/不存在简历或岗位）均被拒绝且不产生会话
+- **测试**：`InterviewRoleMappingTest`（7）、`InterviewSessionMigrationTest`（4）、`InterviewSessionEndpointTest`（8）；后端 671 passed、前端 467 passed、`typecheck` 通过、`verify` 8/8。
+- **设计决策/偏差记录**：D-152（`stt_provider_id` 从 V7 移到 V8：SQLite 不允许外键指向不存在的表，否则删除 `chat_session` 级联时报 `no such table: main.stt_provider`）；`sttProviderId` 在 TASK-084 之前保持拒绝。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 76。
+
+## B.14 TASK-082 完整任务卡（已完成）
+
+- **任务 ID**：TASK-082
+- **任务名称**：面试计划生成与动态追问（AI 面试官）
+- **需求描述**：为候选人角色（`user_role=CANDIDATE`）生成按 JD + 简历的面试计划，并按回答动态决定追问/纠偏/推进；追问同一主题 ≤3 次、不重复同题、计划耗尽返回结束；支持退出后恢复。
+- **技术实现**：
+  - `matching/MatchingService.preview`：只计算匹配分析不持久化（复用面试重点 focus），避免“生成计划”产生 `profile_job_match` 副作用。
+  - `interview/InterviewPlanService`：确定性生成计划。
+    - 简历 + 岗位：按 `InterviewFocusService` 优先级（MUST→NICE→EXPERIENCE→DOMAIN→SOFT，缺口优先）取前 `plannedTurns`（默认 5）题，不机械“每类各一题”，MUST 优先覆盖；题目去重。
+    - 仅岗位：按岗位要求生成问题（不引用个人经历证据）。
+    - 仅简历：按可引用事实（`CONFIRMED` 或 `PENDING + RESUME_EXTRACTED`）生成问题。
+    - 无上下文：通用面试问题。
+  - `interview/InterviewAnswerAnalyzer`：确定性四维判定（正确性/深度/真实性/取舍），输出 `CLEAR / VAGUE / WRONG`：
+    - 否认已确认事实中的主题/技术（“我没用过 Redis”）→ `WRONG`（纠偏，引用已确认事实内容，不改事实）；
+    - 回答过短（去空白 <20 字）、含含糊表述、无可核对细节 → `VAGUE`（追问）；
+    - 其余 → `CLEAR`；`PENDING/AI_INFERRED` 事实不构成“矛盾”；不输出百分比/总分。
+  - `interview/InterviewDialogService`：
+    - 状态不落额外表：计划可复现，进度从已完成 `chat_message` 推导（主问题文本匹配计划，其余 assistant 消息计为追问）；重启/退出后可恢复。
+    - `POST /interview/sessions/{id}/next`：返回当前未回答问题（幂等）；否则按判定生成追问/纠偏（同一主问题 ≤3 次）或推进下一主问题/`FINISHED`；问题写入 assistant 消息；响应含 `kind`、`turnNo`、`followUpNo`、`followUpLimit=3`、`topic`、`plan`（含 `asked`）、`analysis`、`notice`。
+    - `POST /interview/sessions/{id}/answers`：写入 user 回答并返回四维判定与 `followUpExpected`（不直接写追问）。
+    - 仅 `CANDIDATE` 角色可用（`INTERVIEWER` 返回 400）；已结束返回 409 `INTERVIEW_SESSION_CLOSED`；无待回答问题 400；问题文本去重（必要时附题号区分）。
+  - `InterviewController` 增加 `/sessions/{id}/next`、`/sessions/{id}/answers`；新增 DTO（`InterviewAnswerRequest`、`InterviewAnswerResponse`、`InterviewNextResponse`、`InterviewPlanView`、`InterviewPlanItemView`、`AnswerAnalysis`）。
+- **验收标准（全部达成）**：
+  - [x] 计划覆盖 JD 必备项：MUST 优先于 NICE/DOMAIN；`plannedTurns=2` 且 2 个 MUST 时两题均为 MUST（不是每类各一题）
+  - [x] 题数可配（`plannedTurns`；可用主题不足时按实际数量并给出 notice）
+  - [x] 含糊 → 追问；同一主问题最多 3 次追问，第 3 次追问后回答仍含糊则推进下一主问题；新主问题追问计数重置
+  - [x] 错误 → 纠偏：否认已确认事实时 `WRONG`，纠正话术引用已确认事实内容（`referencedFactIds` 可追溯）
+  - [x] 清晰回答直接推进下一题；未回答时重复 `/next` 幂等不重复写入
+  - [x] 不重复同题：所有主问题/追问文本去重（测试断言集合 size）
+  - [x] 计划耗尽返回 `FINISHED`（不写新消息），随后 `/finish` 正常结束
+  - [x] 降级计划：仅岗位/仅简历/无上下文/岗位无要求均可生成可用计划并给出明确 notice
+  - [x] 计划生成不持久化匹配结果（`profile_job_match` 计数为 0）
+  - [x] 退出可恢复：进度仅依赖消息；未找到内存状态也可继续（新增调用直接推导）
+- **测试**：`InterviewAnswerAnalyzerTest`（7）、`InterviewDialogEndpointTest`（6）；后端 684 passed、前端 467 passed、`typecheck` 通过、`verify` 8/8。
+- **设计决策**：D-154（TASK-082 的判定与追问/纠偏话术采用确定性引擎，不调用模型；优先保证“追问 ≤3 / 不重复 / 矛盾纠偏”可验证且不编造；自然语言润色可在后续以不改变判定结果的方式叠加）；D-155（不新增计划/轮次表：计划由匹配 focus 确定性生成、进度从消息推导，符合“只增表”且避免额外迁移）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 77。
+
+## B.15 TASK-083 完整任务卡（已完成）
+
+- **任务 ID**：TASK-083
+- **任务名称**：双角色文本工作台 UI
+- **需求描述**：在 `/interview` 提供双角色文本工作台：候选人由 AI 面试官按计划提问/追问/纠偏并作答、查看计划预览、结束；面试官提问、AI 只扮演用户本人回答；角色标签由 `user_role` 反推；结束按留存策略清理或保留；支持中途退出后恢复。
+- **技术实现**：
+  - 后端补充 `GET /interview/sessions/{id}`（会话详情/恢复用，含角色标签、留存策略、上下文绑定），不新增迁移。
+  - 前端 `services/interview-api.ts`：创建/详情/`/next`/`/answers`/`/finish`/消息读取；模式/留存/判定/四维标签常量。
+  - `views/InterviewView.vue`：
+    - 创建表单：角色（CANDIDATE/INTERVIEWER）、可选简历/岗位、计划题数（候选人）、留存策略（DISCARD 默认/SAVE）；角色说明与留存后果提示；不提供语音（TASK-086）。
+    - 候选人：创建后调用 `/next` 展示计划预览（题号/类别/技能/状态/已问标记）与首题；回答 → 展示四维判定（判定/原因/正确性/深度/真实性/取舍）→ 继续获取追问/纠偏/下一题；计划耗尽显示完成提示；结束调用 `/finish`。
+    - 面试官：复用 `useSseChat` + `/chat/completions`，发送时携带 `sessionId`/`resumeId`/`jobId`/`answerMode`（有简历走证据化链路），复用 `ModelSelector`；AI 只扮演本人（`aiPersona=SELF`）。
+    - 角色标签：所有消息使用后端返回的 `roleLabels`（我（候选人）/AI 面试官；我（面试官）/AI（模拟我）），不按消息内容猜身份。
+    - 留存：DISCARD 结束清空消息/计划并提示“已删除”；SAVE 结束保留当前展示并提示“已保存”。
+    - 恢复：本地存储仅保存 `{interviewId, chatSessionId, userRole}`（不含转写内容）；重新进入时 `GET /interview/sessions/{id}` + 角色对应恢复（候选人 `/next`、面试官读历史消息）；失效/非 ACTIVE 指针自动清理。
+  - `components/interview/InterviewTranscript.vue`：按 `roleLabels` 渲染气泡、流式占位与证据状态标签；纯文本渲染（插值）。
+  - 路由与导航：`/interview`，侧栏「模拟面试」。
+  - 测试：`interview-view.test.ts`（4）、`e2e/specs/interview.spec.ts`（2）、`ui.test.ts` 路由断言增加 `/interview`；后端 `InterviewSessionEndpointTest` 增加 GET 详情用例。
+- **验收标准（全部达成）**：
+  - [x] 两角色标签正确：`roleLabels` 四组合由后端给出，UI 显示为候选人与面试官两套标签（E2E 断言首/末气泡 `data-role-label`）
+  - [x] 关闭留存结束即清理：DISCARD 结束响应 `transcriptDeleted=true`，UI 清空消息/计划/指针；E2E 直接查询 `chat/sessions/{id}/messages` 与 `interview/sessions/{id}` 均为 404
+  - [x] SAVE 结束保留：结束响应 `transcriptDeleted=false`；UI 保留消息；E2E 查询消息仍为 200 且含两条消息，详情状态 FINISHED
+  - [x] 计划预览/逐题作答/追问/结束：计划 2 题、含糊→追问、清晰→推进第二题、计划完成提示、结束按钮
+  - [x] 中途退出可恢复：切到「历史」再回「模拟面试」后计划/首题恢复；本地仅保存定位信息
+  - [x] 面试官 AI 只扮演本人：发送请求携带 `resumeId`/`jobId`/`answerMode`，证据化回答经核查后展示，标签为「AI（模拟我）」
+  - [x] 失效指针（会话已结束/删除）清理并回到创建表单
+- **测试**：`interview-view.test.ts`（4）、`interview.spec.ts`（2）、`InterviewSessionEndpointTest`（9）；后端 685 passed、前端 471 passed、`typecheck` 通过、`verify` 8/8、E2E 模拟面试 2 passed。
+- **设计决策**：D-156（恢复仅用本地 `interviewId` 指针 + `GET /interview/sessions/{id}`，不把转写内容写入 localStorage；`interview_session` 不新增列/表）；D-157（工作台对话展示使用纯文本而非 Markdown，避免引入新渲染依赖；后续可复用 Markdown 渲染）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 78。
+
+## B.16 TASK-084 完整任务卡（代码已完成；真实供应商验证待补）
+
+- **任务 ID**：TASK-084
+- **任务名称**：STT 供应商验证与配置（V8：stt_provider + interview_session.stt_provider_id + 凭据前缀）
+- **需求描述**：新增与 LLM 供应商隔离的 STT 供应商配置（CRUD + 连通性测试 + 凭据前缀 `InterviewCopilot:stt-provider:<code>`），记录真实供应商接口/费用/延迟/数据政策；无 Key 明确报错；不实现 TTS/本地模型/隐藏录音。
+- **技术实现**：
+  - `V8__v02_stt_provider_and_voice.sql`：`stt_provider`（code/name/protocol/base_url/language/enabled/is_builtin/sort_order/credential_ref/key_hint/created_at/updated_at；protocol CHECK 仅 `OPENAI_STT`）；`interview_session.stt_provider_id` 可空外键（TASK-081 拆分至此）；`voice_utterance`（session_id/speaker/started_at/text/duration_ms/edited/created_at，**不含音频列**，随 `chat_session` 级联删除）。
+  - 凭据前缀隔离：`MaskUtil.STT_TARGET_PREFIX`、`sttTargetFor(code)`；`DpapiFallback` 支持两种 target（STT 文件放 `secrets/stt/` 子目录，避免 code 重名覆盖）；`CredentialService` 新增 `saveStt/loadStt/existsStt/deleteStt`，`FallbackCredentialService`/`WindowsCredentialManager`/测试桩实现 target 级操作。
+  - 孤儿清理不变：仍只枚举 `InterviewCopilot:ai-provider:*`，不会枚举/删除 STT 凭据；删除 STT 只删 stt 前缀。
+  - `stt/SttProviderService`：列表/详情/创建/部分更新/删除；code 只允许 `[a-z0-9-]`（≤64）；重复 code 409；协议仅 `OPENAI_STT`；baseUrl 必须 http/https，远程必须 HTTPS（本地回环允许 http 供开发/测试）；apiKey 仅进凭据库（不落 DB、不回显、不回传 credentialRef）；响应只给 `hasCredential`/`keyHint`（末 4 位）；创建写库失败补偿删除凭据；更新空 apiKey 不覆盖；删除先凭据后 DB。
+  - `SttProviderProbeService`：`POST /stt/providers/{id}/test` 只做 `GET {baseUrl}/models`（Bearer Key，超时 15s 默认，可配 `app.stt.probe-timeout-ms`）→ 校验可达与鉴权；**不上传音频、不产生转写费用**；无 Key 409 `CONFIG_KEY_UNAVAILABLE`；401/403 → 502 `AI_PROVIDER_AUTH_FAILED`；超时 504；连接失败 502；其他状态 `AI_PROVIDER_BAD_RESPONSE`；响应体与错误中不含 Key。
+  - `SttProviderController`：`GET/POST /stt/providers`、`GET/PUT/DELETE /stt/providers/{id}`、`POST /stt/providers/{id}/test`。
+  - `InterviewSessionService`：允许创建时传入已存在的 `sttProviderId`（不存在 → 404「STT 供应商不存在」），创建响应/详情带 `sttProviderId`；删除 STT 供应商 → `interview_session.stt_provider_id` 置 NULL（面试记录保留）。
+- **验收标准（代码/自动化已达成）**：
+  - [x] CRUD：创建/列表/详情/更新（改名/启用/语言/轮换 Key）/删除；重复 code 409；非法 code/协议/明文远程 http 400
+  - [x] 无 Key：可保存配置，`hasCredential=false`、无 `keyHint`；`/test` → 409 `CONFIG_KEY_UNAVAILABLE`，不发上游请求
+  - [x] 伪 Key：`/test` → 502 `AI_PROVIDER_AUTH_FAILED`，响应不含 Key/Bearer；DB 只存末 4 位 hint
+  - [x] 正确 Key：`/test` → 200 `{ok:true, latencyMs, note}`；上游只收到 `GET /v1/models`，无请求体（未上传音频）
+  - [x] 前缀隔离：同一 code 同时存在 AI 与 STT 凭据；删除/轮换 STT 不影响 AI 凭据；Dpapi 文件分目录
+  - [x] V8 迁移：`voice_utterance` 无音频/blob 列且随 `chat_session` 级联删除；`interview_session.stt_provider_id` 外键 `SET NULL`
+  - [x] 安全：响应/错误/日志不含 API Key；远程 baseUrl 强制 HTTPS（回环例外）；不新增 TTS/本地模型
+  - [ ] **真实供应商验证（接口/费用/延迟/数据政策记录）**：未执行——当前环境无已批准的真实 STT Key，D10 数据出境未获确认；不得用本地桩冒充真实记录（见批次 79 “未执行项”）
+- **测试**：`SttProviderEndpointTest`（9）、`SttCredentialPrefixTest`（3）、`InterviewSessionEndpointTest`（+sttProviderId 校验调整）；后端 697 passed、前端 471 passed、`typecheck` 通过、`verify` 8/8。
+- **设计决策/偏差**：D-159（`stt_provider_id` + `voice_utterance` 与 `stt_provider` 同放 V8，避免 V9；TASK-085 直接使用）；D-160（连通性测试复用 OpenAI 兼容 `/models` 鉴权探测，不上传音频，避免测试产生转写费用；真实录音链路验证属 TASK-085/打包手工验收）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 79。
+
+## B.17 TASK-085 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-085
+- **任务名称**：STT 适配器与转写接口（`/voice/stt`；`voice_utterance` 落库）
+- **需求描述**：独立的 STT 协议适配器 SPI（不复用 LLM 适配器）；`POST /voice/stt` multipart 转写（≤5 MB、超时 30 s、失败可降级为文字输入）；音频**不落盘**；按面试留存策略把转写文本写入 `voice_utterance`。
+- **技术实现**：
+  - `stt/adapter/SttProtocol`、`SttProtocolAdapter`、`SttAudio`（toString 不含字节）、`SttRuntimeConfig`（toString 不含 Key）、`SttResult`；`OpenAiSttAdapter`：`POST {baseUrl}/audio/transcriptions`，内存构造 multipart（model=whisper-1、response_format=json、language、file），Bearer Key，默认超时 30 s（`app.stt.timeout-ms`）。
+  - 错误映射：401/403 → `AI_PROVIDER_AUTH_FAILED`；429 → `AI_PROVIDER_RATE_LIMITED`；超时 → `AI_PROVIDER_TIMEOUT`；连接失败/中断 → `AI_PROVIDER_CONNECT_FAILED`；其他/坏 JSON/缺 text → `AI_PROVIDER_BAD_RESPONSE`；错误不含供应商响应体与 Key。
+  - `SttAudioValidator`：≤5 MB（超限 413 `DOC_TOO_LARGE`）；MIME 白名单 webm/wav/ogg/mp3/m4a（不支持 415 `DOC_UNSUPPORTED_TYPE`）；魔数校验（不匹配/空/损坏 → 422 `PROFILE_PARSE_FAILED`）；文件名清洗；只处理内存字节。
+  - `VoiceSttService`：校验 speaker（仅 USER）→ 解析 `interviewId`（404 不存在 / 409 已结束）→ 解析 `providerId`（请求参数优先，否则取会话 `stt_provider_id`；都没有 → 400）→ 供应商存在/启用/有凭据 → 适配器调用（**在事务之外**，ADR-009）→ 仅当会话留存策略为 `SAVE` 时在短事务写入 `voice_utterance`（session_id=chat_session.id、speaker=USER、text、duration_ms、edited=0）；`DISCARD` 不落任何转写行；没有 `interviewId` 时不落库。
+  - `VoiceController`：`POST /voice/stt`（multipart：`audio` 必填；`interviewId`/`providerId`/`speaker` 可选）；`application.yml` 的 multipart `file-size-threshold` 由 0 改为 6MB，使 ≤5 MB 的上传保持在内存中，不写临时文件（音频零落盘）。
+  - 响应：`{text, language, durationMs, persisted, utteranceId?, providerRequestId?}`（null 字段因全局 non_null 省略）。
+  - 本任务不含前端录音 UI（属 TASK-086）；未新增 IPC、未申请麦克风权限、未做 TTS/本地模型。
+- **验收标准（代码/自动化已达成）**：
+  - [x] 正常：multipart 上传音频 → 上游收到 `POST /audio/transcriptions`（model=whisper-1、file、language）→ 返回文本/语言/时长/providerRequestId
+  - [x] SAVE 留存：`voice_utterance` 写入 chat_session 维度、speaker=USER、文本、duration_ms、edited=0
+  - [x] DISCARD 不留存：响应 `persisted=false`、未返回 utteranceId、`voice_utterance` 0 行
+  - [x] 音频零落盘：数据目录无任何 `.webm/.wav/.ogg/.mp3/.m4a/.mp4` 文件；`voice_utterance` 无 audio/blob 列；multipart 阈值 6MB 保持在内存
+  - [x] 超限 413 `DOC_TOO_LARGE`（>5 MB，上游未被调用）
+  - [x] 不支持格式 415 `DOC_UNSUPPORTED_TYPE`；损坏/魔数不符 422 `PROFILE_PARSE_FAILED`
+  - [x] 无凭据 409 `CONFIG_KEY_UNAVAILABLE`；供应商禁用 409 `AI_PROVIDER_DISABLED`；未指定供应商/空音频/非法 speaker 400
+  - [x] 上游 401 → 502 `AI_PROVIDER_AUTH_FAILED`；429 → 429 `AI_PROVIDER_RATE_LIMITED`；500/坏 JSON/缺 text → 502 `AI_PROVIDER_BAD_RESPONSE`；超时 → 504 `AI_PROVIDER_TIMEOUT`
+  - [x] 面试不存在 404；面试已结束 409 `INTERVIEW_SESSION_CLOSED`；未授权 401
+  - [x] 只有 `providerId`（无 interviewId）时正常转写但不落库
+- **测试**：`VoiceSttEndpointTest`（12）；后端 709 passed、前端 471 passed、`typecheck` 通过、`verify` 8/8。
+- **未执行项 / 限制**：真实 STT 供应商联调（无真实 Key/D10 未确认）；前端录音与编辑确认 UI 属 TASK-086；真实麦克风录音手工验收属 TASK-086/091；音频是否“随请求临时落盘”由 multipart 阈值 + 内存校验保证（已由文件系统断言覆盖数据目录）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 80。
+
+## B.18 TASK-086 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-086
+- **任务名称**：STT 语音输入工作台（录音/转写/编辑/确认提交）
+- **需求描述**：在双角色文本工作台嵌入语音输入：用户显式点击后才请求麦克风；录音/暂停/继续/停止并转写；转写文本可编辑、可重录/丢弃；**只有用户确认后的文字才填入输入框并可提交**；权限拒绝/无设备/STT 失败可读提示并可继续文字输入；麦克风权限仅 `media`（且仅音频）+ 自身源；录音期间工作台与标题栏均显示可见“正在录音”。
+- **技术实现**：
+  - 主进程 `security/media-permission.ts`：`installMediaPermissionHandlers(session, isDev)` 注册 `setPermissionRequestHandler` 与 `setPermissionCheckHandler`；仅 `media` + 自身源（生产 `file://`，开发仅 `ELECTRON_RENDERER_URL` 的 origin）+ 纯音频（`mediaTypes` 含 `video` 即拒绝）；其他权限全部拒绝。`index.ts` 在 CSP 之后调用。
+  - `composables/useVoiceIndicator.ts`：全局 ref；`AppTitleBar.vue` 在录音/暂停时显示「正在录音」（不可隐藏）。
+  - `services/stt-api.ts`：`listSttProviders()`、`transcribeVoice(blob, {interviewId, providerId, speaker})`（FormData 上传 `audio`，不写 localStorage）。
+  - `components/interview/VoiceInput.vue`：状态机 idle → requesting → recording ⇄ paused → transcribing → ready / error。
+    - 仅显式点击「开始录音」才 `getUserMedia({audio:true})`（不请求摄像头）；MediaRecorder 优先 `audio/webm`；暂停/继续调用 `pause()/resume()`；停止后内存 Blob 上传 `/voice/stt`。
+    - 转写文本显示在可编辑 textarea 草稿；`确认使用` 才 emit `confirmed`（草稿为空时禁用）；「重录」「丢弃」不 emit；错误状态可「重试转写/重录」且提示可继续文字输入。
+    - 权限拒绝（NotAllowedError 等）/无设备（NotFoundError）/被占用（NotReadableError）/环境不支持 → 可读中文提示；卸载时停止音轨并清除指示；组件 toString 不含音频。
+  - `InterviewView.vue`：创建表单新增可选「语音输入（STT 供应商）」下拉（仅列出已启用且有凭据的供应商；默认「不使用语音输入」）；选择后创建会话带 `sttProviderId` + `voiceEnabled:true`；仅当会话启用语音且有 STT 供应商且存在待作答位置时显示 `VoiceInput`；`@confirmed` 仅把文本填入输入框（不自动提交，用户仍需点击提交/发送）；转写结果本次不直接发送。
+  - `services/interview-api.ts`：`InterviewSession`/`InterviewCreateInput` 增加 `sttProviderId`（及 `voiceEnabled`），创建请求透传。
+  - 未新增 IPC、未新增数据库迁移、未做 TTS/本地模型/隐藏录音。
+- **验收标准（代码/自动化已达成）**：
+  - [x] 权限最小化：仅 media + 自身源 + 纯音频放行；video/混合/其他权限/非自身源/非 dev 的 localhost 全部拒绝（`media-permission.test.ts` 3 例）
+  - [x] 初始不请求麦克风；显式点击「开始录音」才调用 `getUserMedia({audio:true})`（`voice-input.test.ts`）
+  - [x] 可见录音指示：工作台内 `voice-recording-indicator`（正在录音 / 已暂停录音）+ 标题栏 `titlebar-recording`（E2E 断言）
+  - [x] 暂停/继续：调用 MediaRecorder.pause/resume，指示持续可见并切换文案
+  - [x] 停止并转写：multipart 上传 `/voice/stt`（FormData 含 audio/interviewId/providerId/speaker）；显示可编辑草稿
+  - [x] 只有确认后的文字才提交：草稿编辑/点击确认前无 `confirmed`、无新消息；确认只 emit 并填入输入框；用户点击「提交回答」后才出现消息（E2E 断言确认后消息数不变）
+  - [x] 权限拒绝 / 无设备 / STT 失败 → 可读错误提示，不崩溃，保留文字输入（单测各场景）
+  - [x] 重录/丢弃不提交任何文本；草稿为空时确认按钮禁用
+  - [x] 卸载/复位停止音轨并关闭指示
+  - [x] 真实麦克风仅打包环境手工验收（本轮用假 MediaRecorder 走通真实前端+后端+本地桩上游链路）
+- **测试**：`voice-input.test.ts`（9）、`media-permission.test.ts`（3）、`e2e/specs/voice.spec.ts`（1 passed）；后端 709 passed、前端 483 passed、`verify` 8/8。
+- **未执行项**：真实麦克风录音（打包环境手工验收，参照 `docs/reports/VOICE-MANUAL-ACCEPTANCE.md` 待补）；真实 STT 供应商（无 Key/D10 未确认）；设置页「语音功能总开关」（默认关，属 TASK-087）；STT 供应商配置 UI（本任务未提供设置页，API 已具备 TASK-084）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 81。
+
+## B.19 TASK-087 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-087
+- **任务名称**：语音隐私与留存（总开关默认关 + 留存联动清理 + 政策提示 + 发送范围说明）
+- **技术实现**：
+  - `V9__v02_voice_input_setting.sql`：新增设置键 `privacy.voiceInputEnabled='false'`（默认关闭）；`SettingKeys.DEFAULTS`/`SettingValidator` 同步（布尔校验；DEFAULTS 13 项）；后端计数类测试 12→13 同步。
+  - 前端 `stores/settings.ts`：`DEFAULT_SETTINGS`/`SETTING_DEFAULTS` 增加 `privacy.voiceInputEnabled`（默认 false/'false'）；`SettingsView.vue` 隐私区新增「语音输入总开关」el-switch（默认关），说明：关闭时不请求麦克风；开启后仍需面试时显式选择 STT 供应商；“本地不保存音频 ≠ 供应商不保存音频”。
+  - `InterviewView.vue`：进入页面加载设置；总开关关闭时不列出 STT 供应商且下拉禁用并提示“语音已关闭（请在设置中开启语音输入总开关）”；`voiceAvailable` 要求总开关开启；创建表单显示「语音发送范围」说明（录音只发给所选 STT 供应商转写；确认后的文字才发给当前 AI 供应商；不发送整份简历/JD 原文；本地不保存音频但供应商政策需自行核实）。
+  - 留存联动：`POST /interview/sessions/{id}/finish` 的 DISCARD 删除 `chat_session`（外键级联 `chat_message`/`voice_utterance`/`interview_session`）；SAVE 保留。`VoiceSttService` 仅在 SAVE 时写 `voice_utterance`；音频零落盘由 TASK-085 的 `file-size-threshold: 6MB`、内存校验与数据目录扫描测试保证；`VOICE-MANUAL-ACCEPTANCE.md` 提供打包环境手工验收清单（含日志无音频/转写全文、权限拒绝等，状态待执行）。
+  - E2E `voice.spec.ts` 先显式 PUT 设置开启总开关（默认关 → 开启）再走语音流程。
+- **验收（代码/自动化）**：总开关默认 false（`SttProviderEndpointTest.voiceGlobalSwitchDefaultsOffAndCanBeEnabledThroughSettings`：PUT false→GET false→PUT true→GET true→复位；前端默认值断言）；关闭时无 VoiceInput/无 getUserMedia（`voiceAvailable` 依赖总开关；默认值测试）；DISCARD 结束无残留（`InterviewSessionEndpointTest` 原有断言 + `voiceUtteranceHasNoAudioColumnAndCascadesWithChatSession` 证明 voice_utterance 随 chat_session 删除）；音频零落盘（TASK-085 数据目录扫描）；发送范围说明存在（`data-testid="voice-send-scope"`）；E2E 1 passed（默认关 → 开启 → 语音确认 → 提交）。
+- **测试**：后端 710 passed、前端 484 passed、`verify` 8/8、E2E voice 1 passed（本轮重跑）。
+- **未执行项**：真实麦克风手工验收（清单 `docs/reports/VOICE-MANUAL-ACCEPTANCE.md` 待执行）；真实 STT 供应商/数据政策记录（无真实 Key / D10 未核实）；日志全文自动扫描（TASK-091）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 82。
+
+## B.20 TASK-088 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-088
+- **任务名称**：双角色评价（证据化打分）
+- **技术实现**：
+  - `V10__v02_evaluation_role_snapshot.sql`：`interview_evaluation` 增加可空 `user_role` 列（ADR-024：评价必须携带 user_role 快照）。
+  - `AnswerEvaluationEngine`：确定性五维度评价（不调用模型、不输出总分/百分比）：TECH_ACCURACY（技术准确性）、TECH_DEPTH（技术深度）、PROJECT_EXPRESSION（项目表达）、LOGIC（逻辑清晰）、JD_COVERAGE（JD 覆盖）。每个有分数（1–5）的维度必须带**逐字来自被评价回答**的 `quote`；找不到可引用依据 → `score=null` 并给出拒评原因（无依据不给分）；全部无依据时 `refused=true`、notice 说明拒评。JD_COVERAGE 仅在面试绑定岗位且有可用要求（非 REJECTED/DELETED）且回答涉及技能时评分，否则拒评。
+  - `InterviewEvaluationService`：`POST /interview/sessions/{id}/evaluations` 评价最近的“候选人式回答”——由 `user_role` 决定：CANDIDATE → `chat_message.role='user'`（我（候选人））；INTERVIEWER → `chat_message.role='assistant'`（AI（模拟我））；响应带 `userRole` 快照、`evaluatedMessageRole`、`evaluatedSpeaker`、`turnNo`（第几个候选人式回答）。按 `(interview_id, turn_no)` 全量替换五维度行（幂等）；无回答 → 400；面试不存在 → 404。
+  - `InterviewController` 增加 `/sessions/{id}/evaluations`。
+  - 测试：`InterviewEvaluationEndpointTest`（5）；`MigrationScriptsTest` 迁移排序改为按版本号数值（V10 不再因字典序排到 V2 前）。
+- **验收（代码/自动化）**：有据给分（≥4 维度有分数，所有有分维度 quote 均为回答的子串；已确认 Redis 要求时 JD_COVERAGE 有分）；无依据拒评（“不知道” → 全维度 score/quote 为空、拒评 notice、DB 5 行 score NULL）；两角色差异（CANDIDATE 评价 user 消息/我（候选人）；INTERVIEWER 评价 assistant 消息/AI（模拟我）；DB user_role 快照对应）；无回答 400、不存在 404；重复评价同题仅 5 行、下一回答 turnNo=2 两份并存；响应不含 totalScore/overall/percent。
+- **测试**：后端 715 passed、前端 484 passed、`verify` 8/8。
+- **未执行项**：评价的“技术准确性”语义正确性（真值判断）仍为确定性启发式，不是知识判定；评价 UI 展示/报告属 TASK-089/090；本轮无 UI/E2E 变更，未重跑 E2E。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 83。
+
+## B.21 TASK-089 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-089
+- **任务名称**：训练报告与建议
+- **技术实现**：
+  - `TrainingReportService` + `TrainingReportResponse`：`GET /interview/sessions/{id}/report` 确定性生成单场报告（不调用模型）：只消费已保存的 `interview_evaluation`（TASK-088）与回答原话，带 `title`/`userRole`/`status`/`evaluatedTurns`/`empty`/`notice`。
+    - `evaluations`：按 `turn_no` 分组列出五维度结果（分数+原话+理由）。
+    - `blindSpots`：仅来自**实际低分**（score ≤ 2）维度，含 topic/dimension/score/evidence（原话）/reason；不虚构。
+    - `gaps`：来自拒评维度（全维度无依据 → “回答依据”；未覆盖岗位要求 → “岗位要求覆盖”；其他无依据维度）。
+    - `suggestions`：按顺序（order 1..n）给出具体主题+动作+原因；盲区优先，其次缺口；无问题时给出巩固建议（有岗位 → 首个岗位技能；无岗位 → 综合表达）。
+    - `nextRound`：顺序主题列表——优先岗位要求技能（MUST→NICE 等顺序去重，最多 5），其次盲区主题、缺口主题；无则给“综合表达/项目复盘”。空场次或无评价 → `empty=true`、明确 notice、所有列表为空（不编造）。
+    - 无总分/百分比/趋势字段；notice 说明不虚构趋势。
+  - 调整 `AnswerEvaluationEngine` 评分基线（项目表达与逻辑基础分 2→1），使部分回答可落到 ≤2 分，从而让报告“盲区来自实际低分”有真实数据来源（仍保持：每个有分维度必须带 quote）。
+  - `InterviewController` 增加 `GET /interview/sessions/{id}/report`。
+  - 测试：`TrainingReportEndpointTest`（6）。
+- **验收（代码/自动化）**：空场次明确提示且空列表；有回答未评价提示先评价；低分回答→盲区带原话证据（如“项目行动与结果表达”2 分）、拒评回答→缺口“回答依据”、建议顺序连续且主题/动作/原因非空、下一轮以岗位要求 Redis/Kafka 开头；好回答不虚构盲区/缺口；INTERVIEWER 报告带 user_role 快照且基于 assistant 回答；不存在 404；响应不含 totalScore/percent/trend。
+- **测试**：后端 721 passed、前端 484 passed、`verify` 8/8（Maven 离线模式 `MAVEN_ARGS=-o` 绕过偶发网络元数据卡住）。
+- **未执行项**：报告 UI、导出、评价 UI 入口；报告不经模型润色（确定性）；真实 STT/麦克风验证同前；本轮无 UI/E2E 变更、未重跑 E2E。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 84。
+
+## B.22 TASK-090 完整任务卡（代码已完成）
+
+- **任务 ID**：TASK-090
+- **任务名称**：历史训练记录与对比
+- **技术实现**：
+  - 后端 `TrainingHistoryService` + DTO（`TrainingHistoryItem`、`TrainingComparisonResponse`）：`GET /interview/sessions` 历史列表（按 `started_at DESC,id DESC`；含 title、userRole、status、transcriptRetention、startedAt/endedAt、evaluatedTurns、hasReport；仅返回仍存在的 chat_session+interview_session 连接行）；`GET /interview/sessions/compare?left&right` 返回两份已保存报告 + notice（不计算差值/不绘制进步曲线）。参数缺失或 ≤0 → 400；任一记录不存在/已删除 → 404。
+  - 前端 `interview-api.ts` 增加评价/报告/历史/对比 API 与类型；新增 `views/TrainingHistoryView.vue`（路由 `/training-history`、侧栏「训练记录」）：历史列表、逐条「生成评价」「查看报告」、选择训练 A/B 并列对比（两列展示盲区/缺口/建议/下一轮主题及原话；notice 明确“不计算分数差值、不绘制进步曲线”）。
+  - 测试：`TrainingHistoryEndpointTest`（5）、`training-history.test.ts`（2）、`ui.test.ts` 路由断言加 `/training-history`。
+- **验收（代码/自动化）**：历史倒序与评价计数/报告标记；删除会话（`DELETE /chat/sessions/{id}`）后历史列表无该记录、评价行级联删除、对比/报告 404；对比返回 left/right 两份报告且响应无 trend/delta/improvement/percent/scoreChange/growth；缺参/非法参数 400；空历史空列表；未授权 401；前端空态与对比渲染/请求参数测试通过。
+- **测试**：后端 726 passed、前端 486 passed、`typecheck` 通过、`verify` 8/8（`MAVEN_ARGS=-o`）。前端 bundle 合计 1891.9 KB / 1900 KB（接近预算上限，后续新增前端代码需注意）。
+- **未执行项**：本轮未跑 E2E；真实 STT/麦克风验证同前；未按维度计算进步曲线（按需求不虚构）。
+- **证据**：`TEST-REPORT-V0.1.md` 批次 85。

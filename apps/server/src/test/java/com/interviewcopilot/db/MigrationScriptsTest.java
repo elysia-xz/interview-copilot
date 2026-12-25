@@ -93,13 +93,23 @@ class MigrationScriptsTest {
         }
     }
 
+    private static int versionOf(Path path) {
+        String name = path.getFileName().toString();
+        try {
+            return Integer.parseInt(name.substring(1, name.indexOf("__")));
+        } catch (RuntimeException error) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
     private List<Path> migrationScripts() throws IOException, URISyntaxException {
         URL url = getClass().getResource("/db/migration");
         assertThat(url).as("classpath:/db/migration 应存在").isNotNull();
         Path dir = Paths.get(url.toURI());
         try (Stream<Path> stream = Files.list(dir)) {
+            // 按版本号数值排序（而非文件名字符串）：V10 应在 V9 之后、V2 之前不能因字典序提前
             return stream.filter(p -> p.getFileName().toString().endsWith(".sql"))
-                    .sorted()
+                    .sorted(java.util.Comparator.comparingInt(MigrationScriptsTest::versionOf))
                     .toList();
         }
     }

@@ -11,24 +11,48 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.interviewcopilot.common.api.ApiResponse;
 
 /**
- * 岗位 JD 管理端点（TASK-070）。
+ * 岗位 JD 管理端点（TASK-070 / TASK-071）。
  *
  * <p>路径 {@code /jobs}，`/api/v1` 由 context-path 提供；全部端点要求 `X-ICP-Token`。
- * **本任务不含 JD 解析**（`parse_status` 保持 `PENDING`，解析属 TASK-071）。
+ * JD 智能解析由 {@code POST /jobs/{id}/parse} 触发，结果写入要求表并更新解析状态。
  */
 @RestController
 @RequestMapping("/jobs")
 public class JobController {
 
     private final JobService service;
+    private final JobParseService parseService;
+    private final JobImportService importService;
 
-    public JobController(JobService service) {
+    public JobController(JobService service, JobParseService parseService, JobImportService importService) {
         this.service = service;
+        this.parseService = parseService;
+        this.importService = importService;
+    }
+
+    /**
+     * 文件导入 JD（TASK-072）：渲染层 `input type=file` + FormData，不新增 IPC 通道。
+     *
+     * <p>multipart 同样要求 `X-ICP-Token`；大小与类型校验由 {@link JobImportService} 复用
+     * TASK-066 的 {@code UploadGuard} 完成。
+     */
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<JobService.JobDetail> importFile(@RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(importService.importFile(file));
+    }
+
+    /** 触发 JD 智能解析（TASK-071），同步返回解析后的岗位详情。 */
+    @PostMapping("/{id}/parse")
+    public ApiResponse<JobService.JobDetail> parse(@PathVariable("id") long id) {
+        return ApiResponse.ok(parseService.parse(id));
     }
 
     @GetMapping

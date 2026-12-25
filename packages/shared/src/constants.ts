@@ -202,6 +202,16 @@ export const ERROR_CODE_MESSAGES: Record<ErrorCode, ErrorCodeMeta> = {
       action: '请在「岗位」中重新选择或导入 JD',
       retryable: false,
     },
+    MATCH_NOT_READY: {
+      message: '匹配结果尚未生成',
+      action: '请在「匹配分析」中点击「开始匹配」',
+      retryable: false,
+    },
+    INTERVIEW_SESSION_CLOSED: {
+      message: '面试会话已结束',
+      action: '请新建一场面试后继续',
+      retryable: false,
+    },
   DB_MIGRATION_FAILED: {
     message: '本地数据库升级失败',
     action: '请查看日志并联系支持，勿手动删除数据目录',

@@ -63,6 +63,41 @@ public class StubCredentialService implements CredentialService {
         blocked.remove(providerCode);
     }
 
+    // ---- STT 凭据（TASK-084）：用独立 key 空间模拟前缀隔离 ----
+
+    private static String sttKey(String sttProviderCode) {
+        return "stt:" + sttProviderCode;
+    }
+
+    @Override
+    public void saveStt(String sttProviderCode, String apiKey) {
+        if (sttProviderCode == null || sttProviderCode.isBlank()) {
+            throw new BusinessException(ErrorCode.COMMON_VALIDATION_FAILED, "sttProviderCode 不能为空");
+        }
+        store.put(sttKey(sttProviderCode), apiKey);
+    }
+
+    @Override
+    public String loadStt(String sttProviderCode) {
+        String value = store.get(sttKey(sttProviderCode));
+        if (value == null || blocked.contains(sttKey(sttProviderCode))) {
+            throw new BusinessException(ErrorCode.CONFIG_KEY_UNAVAILABLE, "该 STT 供应商尚未配置 API Key");
+        }
+        return value;
+    }
+
+    @Override
+    public boolean existsStt(String sttProviderCode) {
+        return sttProviderCode != null && store.containsKey(sttKey(sttProviderCode))
+                && !blocked.contains(sttKey(sttProviderCode));
+    }
+
+    @Override
+    public void deleteStt(String sttProviderCode) {
+        store.remove(sttKey(sttProviderCode));
+        blocked.remove(sttKey(sttProviderCode));
+    }
+
     @Override
     public CredentialBackend backend() {
         return CredentialBackend.WINDOWS_CREDENTIAL_MANAGER;

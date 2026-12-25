@@ -35,6 +35,18 @@ import com.interviewcopilot.chat.repository.ChatMessageMapper;
 import com.interviewcopilot.chat.repository.ChatSessionMapper;
 import com.interviewcopilot.common.error.BusinessException;
 import com.interviewcopilot.common.error.ErrorCode;
+import com.interviewcopilot.evidence.AnswerClaimCheck;
+import com.interviewcopilot.evidence.AnswerMode;
+import com.interviewcopilot.evidence.AnswerPayloadParser;
+import com.interviewcopilot.evidence.AnswerStatus;
+import com.interviewcopilot.evidence.AnswerVerification;
+import com.interviewcopilot.evidence.AnswerVerificationService;
+import com.interviewcopilot.evidence.EvidenceCoverage;
+import com.interviewcopilot.evidence.EvidenceFact;
+import com.interviewcopilot.evidence.EvidencePromptAssembler;
+import com.interviewcopilot.evidence.EvidenceRetrievalService;
+import com.interviewcopilot.evidence.EvidenceSet;
+import com.interviewcopilot.evidence.JobRequirementEvidence;
 import com.interviewcopilot.provider.repository.AiProviderMapper;
 import com.interviewcopilot.settings.SettingKeys;
 import com.interviewcopilot.settings.SettingService;
@@ -63,6 +75,10 @@ public class ChatService {
 
     private static final int SSE_HEARTBEAT_SECONDS = 15;
     private static final int AUTO_TITLE_MAX_CHARS = 30;
+    /** 结构化回答无法解析/核查失败时追加的降级提示（TASK-080）。 */
+    private static final String DEGRADED_NOTICE =
+            "\n\n> 注意：本次回答未能完成证据校验，已降级为纯文本展示，请自行核对内容。";
+    private static final int STREAM_CHUNK_CHARS = 300;
 
     private final SessionService sessionService;
     private final ChatSessionMapper sessionMapper;
@@ -77,6 +93,9 @@ public class ChatService {
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    private final EvidenceRetrievalService evidenceRetrievalService;
+    private final EvidencePromptAssembler evidencePromptAssembler;
+    private final AnswerVerificationService answerVerificationService;
 
     public ChatService(
             SessionService sessionService,
@@ -91,7 +110,10 @@ public class ChatService {
             TokenEstimator tokenEstimator,
             SettingService settingService,
             ObjectMapper objectMapper,
-            TransactionTemplate transactionTemplate) {
+            TransactionTemplate transactionTemplate,
+            EvidenceRetrievalService evidenceRetrievalService,
+            EvidencePromptAssembler evidencePromptAssembler,
+            AnswerVerificationService answerVerificationService) {
         this.sessionService = sessionService;
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
@@ -105,6 +127,9 @@ public class ChatService {
         this.settingService = settingService;
         this.objectMapper = objectMapper;
         this.transactionTemplate = transactionTemplate;
+        this.evidenceRetrievalService = evidenceRetrievalService;
+        this.evidencePromptAssembler = evidencePromptAssembler;
+        this.answerVerificationService = answerVerificationService;
     }
 
     /**
@@ -121,6 +146,23 @@ public class ChatService {
         try {
             if (request.sessionId() != null) {
                 sessionService.requireSession(request.sessionId());
+            }
+            // TASK-080：证据化问答的可选字段校验（必须在 SSE 开始前完成，才能返回标准错误体）
+            if (request.jobId() != null && request.resumeId() == null) {
+                throw validation("jobId", "提供 jobId 时必须同时提供 resumeId");
+            }
+            if (request.resumeId() != null) {
+                if (request.resumeId() <= 0) {
+                    throw validation("resumeId", "resumeId 须为正整数");
+                }
+                if (request.jobId() != null && request.jobId() <= 0) {
+                    throw validation("jobId", "jobId 须为正整数");
+                }
+                resolveAnswerMode(request);
+                evidenceRetrievalService.validateTargets(request.resumeId(), request.jobId());
+            } else if (request.answerMode() != null && !request.answerMode().isBlank()) {
+                // 未提供 resumeId 时保持 V0.1 行为，但仍拒绝非法模式值，避免静默误用
+                resolveAnswerMode(request);
             }
             adapterFactory.runtimeConfig(request.providerId(), request.modelKey());
         } catch (RuntimeException error) {
@@ -161,12 +203,23 @@ public class ChatService {
             var runtime = adapterFactory.runtimeConfig(request.providerId(), request.modelKey());
             providerCode = runtime.providerCode();
 
-            // 4) 装配提示词
-            AssembledPrompt assembled = promptAssembler.assemble(
-                    request.systemPrompt() != null ? request.systemPrompt() : context.systemPrompt(),
-                    request.promptCode() != null ? request.promptCode() : context.promptCode(),
-                    request.scene() != null ? request.scene() : context.scene(),
-                    request.question(), history, request.modelKey());
+            // 4) 装配提示词（TASK-080：提供 resumeId 时走证据化三区 Prompt）
+            boolean evidenceMode = request.resumeId() != null;
+            AnswerMode answerMode = resolveAnswerMode(request);
+            EvidenceSet evidence = null;
+            AssembledPrompt assembled;
+            if (evidenceMode) {
+                evidence = evidenceRetrievalService.retrieve(
+                        request.question(), request.resumeId(), request.jobId(), null);
+                assembled = evidencePromptAssembler.assemble(
+                        evidence, request.question(), answerMode.name());
+            } else {
+                assembled = promptAssembler.assemble(
+                        request.systemPrompt() != null ? request.systemPrompt() : context.systemPrompt(),
+                        request.promptCode() != null ? request.promptCode() : context.promptCode(),
+                        request.scene() != null ? request.scene() : context.scene(),
+                        request.question(), history, request.modelKey());
+            }
 
             // 5) 落库：用户消息 + assistant 占位
             long userMessageId = insertMessage(sessionId, "user", request.question(), "COMPLETED");
@@ -179,6 +232,11 @@ public class ChatService {
             startData.put("sessionId", sessionId);
             startData.put("userMessageId", userMessageId);
             startData.put("assistantMessageId", assistantMessageId);
+            if (evidenceMode) {
+                startData.put("answerMode", answerMode.name());
+                // D6：本次实际发送给模型的个人事实/岗位要求范围（供 UI“发送范围”查看）
+                startData.put("sendScope", buildSendScope(evidence, request, answerMode));
+            }
             writer.event("start", startData);
             startSent = true;
 
@@ -192,7 +250,11 @@ public class ChatService {
                     event -> {
                         if (event instanceof AiStreamEvent.TextDelta delta) {
                             content.append(delta.content());
-                            writer.event("delta", Map.of("content", delta.content()));
+                            // 证据化模式：模型输出是 JSON，需先核查再输出 answerMarkdown；
+                            // 因此先缓冲，结束时一次性发送（V0.1 路径仍逐 delta 转发）
+                            if (!evidenceMode) {
+                                writer.event("delta", Map.of("content", delta.content()));
+                            }
                         } else if (event instanceof AiStreamEvent.ReasoningDelta delta) {
                             reasoning.append(delta.content());
                             writer.event("reasoning", Map.of("content", delta.content()));
@@ -212,13 +274,28 @@ public class ChatService {
                         content.toString());
             }
 
-            // 10) 回填消息
-            finalizeMessage(assistantMessageId, content.toString(), reasoning.toString(),
+            // 10) 证据化回答：核查 + 引用落库 + 输出 answerMarkdown（V0.1 保持原逻辑）
+            String displayContent = content.toString();
+            EvidenceOutcome outcome = null;
+            if (evidenceMode) {
+                if (cancelled) {
+                    // 中途取消时内容可能是不完整 JSON，不做强制解析，原样展示
+                    emitAnswerChunks(writer, displayContent);
+                } else {
+                    outcome = resolveEvidenceOutcome(
+                            content.toString(), request.resumeId(), assistantMessageId, answerMode);
+                    displayContent = outcome.displayContent();
+                    emitAnswerChunks(writer, displayContent);
+                }
+            }
+
+            // 11) 回填消息
+            finalizeMessage(assistantMessageId, displayContent, reasoning.toString(),
                     cancelled ? "CANCELLED" : "COMPLETED", usage, latency, null, null);
             usageRecorder.record(request.requestId(), sessionId, assistantMessageId, providerCode,
                     request.modelKey(), cancelled ? "CANCELLED" : "SUCCESS", 200, null, usage, latency);
 
-            // 11) usage + done
+            // 12) usage + done
             writer.event("usage", Map.of(
                     "promptTokens", usage.promptTokens(),
                     "completionTokens", usage.completionTokens(),
@@ -227,10 +304,14 @@ public class ChatService {
             doneData.put("assistantMessageId", assistantMessageId);
             doneData.put("finishReason", cancelled ? "cancelled" : finishReason);
             doneData.put("latencyMs", latency);
+            if (outcome != null) {
+                doneData.putAll(answerDoneFields(outcome));
+                doneData.put("evidence", buildEvidenceList(evidence, outcome.usedFactIds()));
+            }
             writer.event("done", doneData);
 
-            log.info("chat stream finished (cancelled={}, chars={}, estimatedUsage={})",
-                    cancelled, content.length(), usage.estimated());
+            log.info("chat stream finished (cancelled={}, evidenceMode={}, chars={}, estimatedUsage={})",
+                    cancelled, evidenceMode, displayContent.length(), usage.estimated());
 
         } catch (SseStreamWriter.ClientDisconnectedException disconnected) {
             // 客户端断开：取消上游，消息标记 CANCELLED（保留已生成内容）
@@ -301,11 +382,22 @@ public class ChatService {
             var runtime = adapterFactory.runtimeConfig(request.providerId(), request.modelKey());
             providerCode = runtime.providerCode();
 
-            AssembledPrompt assembled = promptAssembler.assemble(
-                    request.systemPrompt() != null ? request.systemPrompt() : context.systemPrompt(),
-                    request.promptCode() != null ? request.promptCode() : context.promptCode(),
-                    request.scene() != null ? request.scene() : context.scene(),
-                    request.question(), context.history(), request.modelKey());
+            boolean evidenceMode = request.resumeId() != null;
+            AnswerMode answerMode = resolveAnswerMode(request);
+            EvidenceSet evidence = null;
+            AssembledPrompt assembled;
+            if (evidenceMode) {
+                evidence = evidenceRetrievalService.retrieve(
+                        request.question(), request.resumeId(), request.jobId(), null);
+                assembled = evidencePromptAssembler.assemble(
+                        evidence, request.question(), answerMode.name());
+            } else {
+                assembled = promptAssembler.assemble(
+                        request.systemPrompt() != null ? request.systemPrompt() : context.systemPrompt(),
+                        request.promptCode() != null ? request.promptCode() : context.promptCode(),
+                        request.scene() != null ? request.scene() : context.scene(),
+                        request.question(), context.history(), request.modelKey());
+            }
 
             insertMessage(sessionId, "user", request.question(), "COMPLETED");
             assistantMessageId = insertMessage(sessionId, "assistant", "", "PENDING");
@@ -333,7 +425,13 @@ public class ChatService {
                 usage = usageRecorder.estimate(assembled.systemPrompt() + request.question(),
                         content.toString());
             }
-            finalizeMessage(assistantMessageId, content.toString(), reasoning.toString(),
+            String displayContent = content.toString();
+            if (evidenceMode && !cancelled) {
+                EvidenceOutcome outcome = resolveEvidenceOutcome(
+                        content.toString(), request.resumeId(), assistantMessageId, answerMode);
+                displayContent = outcome.displayContent();
+            }
+            finalizeMessage(assistantMessageId, displayContent, reasoning.toString(),
                     cancelled ? "CANCELLED" : "COMPLETED", usage, latency, null, null);
             usageRecorder.record(request.requestId(), sessionId, assistantMessageId, providerCode,
                     request.modelKey(), cancelled ? "CANCELLED" : "SUCCESS", 200, null, usage, latency);
@@ -461,6 +559,183 @@ public class ChatService {
         } catch (RuntimeException error) {
             log.warn("finalize chat message failed: {}", error.getClass().getSimpleName());
         }
+    }
+
+    // ------------------------------------------------------------------
+    // TASK-080：证据化问答辅助
+    // ------------------------------------------------------------------
+
+    /** 证据化回答的核验结果（stream / complete 共用）。 */
+    private record EvidenceOutcome(
+            String displayContent,
+            AnswerStatus status,
+            boolean degraded,
+            List<Long> usedFactIds,
+            List<String> gaps,
+            List<String> followUps,
+            List<AnswerClaimCheck> claims) {
+    }
+
+    private static AnswerMode resolveAnswerMode(ChatCompletionRequest request) {
+        String raw = request.answerMode();
+        if (raw == null || raw.isBlank()) {
+            return AnswerMode.STANDARD;
+        }
+        try {
+            return AnswerMode.parse(raw);
+        } catch (IllegalArgumentException error) {
+            throw validation("answerMode", "answerMode 须为 CONCISE、STANDARD、DEEP、STAR 或 PRINCIPLE");
+        }
+    }
+
+    private static BusinessException validation(String field, String message) {
+        return new BusinessException(ErrorCode.COMMON_VALIDATION_FAILED, "参数校验失败",
+                Map.of("fields", List.of(Map.of("field", field, "message", message))));
+    }
+
+    /**
+     * 解析 + 核查 + 引用落库。
+     *
+     * <p>结构化输出无法解析或核查过程异常时按 ADR-022 降级为纯文本，并强制标记
+     * `UNSUPPORTED`/`degraded`（绝不把未校验内容当作 SUPPORTED）。
+     */
+    private EvidenceOutcome resolveEvidenceOutcome(
+            String raw, long resumeId, long assistantMessageId, AnswerMode mode) {
+        try {
+            AnswerVerification verification = answerVerificationService.verifyAndPersist(
+                    raw, resumeId, assistantMessageId, mode);
+            return new EvidenceOutcome(
+                    verification.answerMarkdown(),
+                    verification.status(),
+                    false,
+                    verification.usedFactIds(),
+                    verification.gaps(),
+                    verification.followUps(),
+                    verification.claims());
+        } catch (AnswerPayloadParser.InvalidAnswerPayloadException invalid) {
+            log.warn("structured answer invalid; falling back to plain text");
+            return degradedOutcome(raw, "模型返回的结构化回答无法解析，已按纯文本降级展示（未通过证据校验）");
+        } catch (RuntimeException error) {
+            log.warn("answer verification failed; falling back to plain text: {}",
+                    error.getClass().getSimpleName());
+            return degradedOutcome(raw, "事实核查未完成，已按纯文本降级展示（未通过证据校验）");
+        }
+    }
+
+    private static EvidenceOutcome degradedOutcome(String raw, String gap) {
+        String plain = (raw == null ? "" : raw) + DEGRADED_NOTICE;
+        return new EvidenceOutcome(
+                plain, AnswerStatus.UNSUPPORTED, true, List.of(), List.of(gap), List.of(), List.of());
+    }
+
+    private static void emitAnswerChunks(SseStreamWriter writer, String markdown) {
+        if (markdown == null || markdown.isEmpty()) {
+            return;
+        }
+        int index = 0;
+        while (index < markdown.length()) {
+            int end = Math.min(markdown.length(), index + STREAM_CHUNK_CHARS);
+            if (end < markdown.length() && Character.isHighSurrogate(markdown.charAt(end - 1))) {
+                end -= 1;
+            }
+            if (end <= index) {
+                end = Math.min(markdown.length(), index + STREAM_CHUNK_CHARS);
+            }
+            writer.event("delta", Map.of("content", markdown.substring(index, end)));
+            index = end;
+        }
+    }
+
+    private static Map<String, Object> answerDoneFields(EvidenceOutcome outcome) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("answerStatus", outcome.status().name());
+        fields.put("degraded", outcome.degraded());
+        fields.put("usedFactIds", outcome.usedFactIds());
+        fields.put("gaps", outcome.gaps());
+        fields.put("followUps", outcome.followUps());
+        List<Map<String, Object>> claims = new ArrayList<>();
+        for (AnswerClaimCheck check : outcome.claims()) {
+            Map<String, Object> claim = new LinkedHashMap<>();
+            claim.put("text", check.text());
+            claim.put("factId", check.factId());
+            claim.put("kind", check.kind() == null ? null : check.kind().name());
+            claim.put("support", check.support() == null ? null : check.support().name());
+            claim.put("reason", check.reason());
+            claim.put("stripped", check.stripped());
+            claims.add(claim);
+        }
+        fields.put("claims", claims);
+        return fields;
+    }
+
+    private static Map<String, Object> buildSendScope(
+            EvidenceSet evidence, ChatCompletionRequest request, AnswerMode mode) {
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("resumeId", request.resumeId());
+        scope.put("jobId", request.jobId());
+        scope.put("answerMode", mode.name());
+        scope.put("facts", buildEvidenceList(evidence, null));
+        List<Map<String, Object>> requirements = new ArrayList<>();
+        if (evidence != null && evidence.jobRequirements() != null) {
+            for (JobRequirementEvidence requirement : evidence.jobRequirements()) {
+                if (requirement == null) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("requirementId", requirement.id());
+                item.put("category", requirement.category());
+                item.put("skill", requirement.skill());
+                item.put("level", requirement.level());
+                item.put("evidenceHint", requirement.evidenceHint());
+                requirements.add(item);
+            }
+        }
+        scope.put("jobRequirements", requirements);
+        if (evidence != null && evidence.coverage() != null) {
+            EvidenceCoverage coverage = evidence.coverage();
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("fts5", coverage.fts5());
+            map.put("usedFts", coverage.usedFts());
+            map.put("topK", coverage.topK());
+            map.put("keywordCount", coverage.keywordCount());
+            map.put("candidateCount", coverage.candidateCount());
+            map.put("returnedCount", coverage.returnedCount());
+            map.put("droppedByTopK", coverage.droppedByTopK());
+            map.put("droppedByBudget", coverage.droppedByBudget());
+            map.put("budgetTokens", coverage.budgetTokens());
+            map.put("usedTokens", coverage.usedTokens());
+            map.put("jobRequirementCount", coverage.jobRequirementCount());
+            map.put("hasEvidence", coverage.hasEvidence());
+            scope.put("coverage", map);
+        }
+        scope.put("generalKnowledgeInstruction", "区3 仅使用模型通用知识；不得表述为用户经历。");
+        return scope;
+    }
+
+    private static List<Map<String, Object>> buildEvidenceList(
+            EvidenceSet evidence, List<Long> usedFactIds) {
+        List<Map<String, Object>> facts = new ArrayList<>();
+        if (evidence == null || evidence.facts() == null) {
+            return facts;
+        }
+        for (EvidenceFact fact : evidence.facts()) {
+            if (fact == null) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("factId", fact.id());
+            map.put("content", fact.content());
+            map.put("excerpt", fact.excerpt());
+            map.put("projectName", fact.projectName());
+            map.put("category", fact.category());
+            map.put("sourceType", fact.sourceType());
+            map.put("confirmStatus", fact.confirmStatus());
+            if (usedFactIds != null) {
+                map.put("used", usedFactIds.contains(fact.id()));
+            }
+            facts.add(map);
+        }
+        return facts;
     }
 
     private ScheduledExecutorService startHeartbeat(SseStreamWriter writer) {

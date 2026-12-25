@@ -16,7 +16,7 @@ import com.interviewcopilot.common.error.BusinessException;
 import com.interviewcopilot.common.error.ErrorCode;
 
 /**
- * 凭据服务总入口（TASK-016）：CredMan 优先，DPAPI 降级需用户确认。
+ * 凭据服务总入口（TASK-016；TASK-084 增加 STT 供应商凭据前缀）。
  *
  * <p>路由规则：
  * <ol>
@@ -26,6 +26,11 @@ import com.interviewcopilot.common.error.ErrorCode;
  *   <li>CredMan 不可用且已确认且配置允许 → 写 DPAPI 文件；</li>
  *   <li>读取时先试 CredMan（若可用），再试 DPAPI 文件（兼容"上次是降级保存"的数据）。</li>
  * </ol>
+ *
+ * <p>**前缀隔离**：AI 供应商使用 {@code InterviewCopilot:ai-provider:<code>}，
+ * STT 供应商使用 {@code InterviewCopilot:stt-provider:<code>}（ADR-025）。
+ * 两套凭据互不覆盖：同一 code 可同时存在于两套前缀（DPAPI 文件也分目录存放）；
+ * 孤儿清理仅枚举 ai-provider 前缀，不会误删 STT 凭据。
  *
  * <p>标 {@link Primary}：{@link WindowsCredentialManager} 也实现了 {@link CredentialService}，
  * 但对外只应注入本类（统一的降级/迁移入口）。
@@ -73,13 +78,62 @@ public class FallbackCredentialService implements CredentialService {
         return windowsBackend.backend() == CredentialBackend.WINDOWS_CREDENTIAL_MANAGER;
     }
 
+    // ---------- AI 供应商（原语义，保持完全兼容） ----------
+
     @Override
     public void save(String providerCode, String apiKey, CredentialSaveOptions options) {
+        saveTarget(MaskUtil.targetFor(providerCode), apiKey, options);
+    }
+
+    @Override
+    public String load(String providerCode) {
+        return loadTarget(MaskUtil.targetFor(providerCode), "该供应商尚未配置 API Key");
+    }
+
+    @Override
+    public boolean exists(String providerCode) {
+        return existsTarget(MaskUtil.targetFor(providerCode));
+    }
+
+    @Override
+    public void delete(String providerCode) {
+        deleteTarget(MaskUtil.targetFor(providerCode));
+    }
+
+    // ---------- STT 供应商（TASK-084，独立前缀） ----------
+
+    @Override
+    public void saveStt(String sttProviderCode, String apiKey) {
+        saveTarget(MaskUtil.sttTargetFor(sttProviderCode), apiKey, CredentialSaveOptions.defaultDeny());
+    }
+
+    @Override
+    public String loadStt(String sttProviderCode) {
+        return loadTarget(MaskUtil.sttTargetFor(sttProviderCode), "该 STT 供应商尚未配置 API Key");
+    }
+
+    @Override
+    public boolean existsStt(String sttProviderCode) {
+        try {
+            return existsTarget(MaskUtil.sttTargetFor(sttProviderCode));
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+    }
+
+    @Override
+    public void deleteStt(String sttProviderCode) {
+        deleteTarget(MaskUtil.sttTargetFor(sttProviderCode));
+    }
+
+    // ---------- 内部：target 级实现 ----------
+
+    private void saveTarget(String target, String apiKey, CredentialSaveOptions options) {
         boolean allowFallback = options != null && options.allowDpapiFallback();
 
         if (credManAvailable()) {
             try {
-                windowsBackend.save(providerCode, apiKey);
+                windowsBackend.saveAtTarget(target, apiKey);
                 return;
             } catch (BusinessException error) {
                 // CredMan 存在但写入失败：仅当用户已确认且配置允许时才降级
@@ -87,7 +141,7 @@ public class FallbackCredentialService implements CredentialService {
                     throw error;
                 }
                 log.warn("credman write failed, falling back to dpapi (user confirmed)");
-                saveToDpapi(providerCode, apiKey);
+                saveToDpapi(target, apiKey);
                 return;
             }
         }
@@ -108,13 +162,12 @@ public class FallbackCredentialService implements CredentialService {
                     ErrorCode.CONFIG_CREDENTIAL_WRITE_FAILED,
                     "系统凭据管理器与 DPAPI 存储均不可用，无法保存 API Key");
         }
-        saveToDpapi(providerCode, apiKey);
+        saveToDpapi(target, apiKey);
     }
 
-    private void saveToDpapi(String providerCode, String apiKey) {
-        String target = MaskUtil.targetFor(providerCode);
+    private void saveToDpapi(String target, String apiKey) {
         byte[] secret = apiKey.trim().getBytes(StandardCharsets.UTF_8);
-        synchronized (lockFor(providerCode)) {
+        synchronized (lockFor(target)) {
             try {
                 dpapiFallback.write(target, MaskUtil.CREDENTIAL_USERNAME, secret);
             } catch (CredentialStoreException error) {
@@ -128,10 +181,8 @@ public class FallbackCredentialService implements CredentialService {
         log.info("credential saved with dpapi fallback (degraded)");
     }
 
-    @Override
-    public String load(String providerCode) {
-        String target = MaskUtil.targetFor(providerCode);
-        synchronized (lockFor(providerCode)) {
+    private String loadTarget(String target, String missingMessage) {
+        synchronized (lockFor(target)) {
             if (credManAvailable()) {
                 try {
                     byte[] bytes = readFromWindows(target);
@@ -149,7 +200,7 @@ public class FallbackCredentialService implements CredentialService {
             }
             byte[] bytes = readFromDpapi(target);
             if (bytes == null || bytes.length == 0) {
-                throw new BusinessException(ErrorCode.CONFIG_KEY_UNAVAILABLE, "该供应商尚未配置 API Key");
+                throw new BusinessException(ErrorCode.CONFIG_KEY_UNAVAILABLE, missingMessage);
             }
             try {
                 return new String(bytes, StandardCharsets.UTF_8);
@@ -160,12 +211,11 @@ public class FallbackCredentialService implements CredentialService {
     }
 
     private byte[] readFromWindows(String target) {
-        String code = DpapiFallback.extractProviderCode(target);
-        if (!windowsBackend.exists(code)) {
+        if (!windowsBackend.existsAtTarget(target)) {
             return null;
         }
         try {
-            return windowsBackend.load(code).getBytes(StandardCharsets.UTF_8);
+            return windowsBackend.loadAtTarget(target).getBytes(StandardCharsets.UTF_8);
         } catch (BusinessException error) {
             return null;
         }
@@ -182,12 +232,10 @@ public class FallbackCredentialService implements CredentialService {
         }
     }
 
-    @Override
-    public boolean exists(String providerCode) {
-        String target = MaskUtil.targetFor(providerCode);
+    private boolean existsTarget(String target) {
         if (credManAvailable()) {
             try {
-                if (windowsBackend.exists(DpapiFallback.extractProviderCode(target))) {
+                if (windowsBackend.existsAtTarget(target)) {
                     return true;
                 }
             } catch (BusinessException ignored) {
@@ -206,16 +254,14 @@ public class FallbackCredentialService implements CredentialService {
         }
     }
 
-    @Override
-    public void delete(String providerCode) {
-        String target = MaskUtil.targetFor(providerCode);
-        synchronized (lockFor(providerCode)) {
+    private void deleteTarget(String target) {
+        synchronized (lockFor(target)) {
             // 两处都尝试删除，保证"删除即彻底"
             if (credManAvailable()) {
                 try {
-                    windowsBackend.delete(providerCode);
+                    windowsBackend.deleteAtTarget(target);
                 } catch (BusinessException error) {
-                    if (dpapiFallback.exists(DpapiFallback.extractProviderCode(target))) {
+                    if (dpapiFallback.existsTarget(target)) {
                         throw error;
                     }
                 }
@@ -269,9 +315,9 @@ public class FallbackCredentialService implements CredentialService {
         } finally {
             java.util.Arrays.fill(bytes, (byte) 0);
         }
-        synchronized (lockFor(providerCode)) {
+        synchronized (lockFor(target)) {
             try {
-                windowsBackend.save(providerCode, apiKey);
+                windowsBackend.saveAtTarget(target, apiKey);
             } catch (BusinessException error) {
                 log.warn("migrate aborted: credman write failed; dpapi file kept");
                 return false;
@@ -287,7 +333,7 @@ public class FallbackCredentialService implements CredentialService {
         return true;
     }
 
-    private Object lockFor(String providerCode) {
-        return locks.computeIfAbsent(providerCode, code -> new Object());
+    private Object lockFor(String target) {
+        return locks.computeIfAbsent(target, value -> new Object());
     }
 }

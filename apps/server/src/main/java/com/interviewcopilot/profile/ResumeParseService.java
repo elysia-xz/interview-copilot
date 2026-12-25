@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interviewcopilot.ai.AiAdapterFactory;
+import com.interviewcopilot.ai.DefaultModelResolver;
 import com.interviewcopilot.ai.adapter.AiProtocolAdapter;
 import com.interviewcopilot.ai.adapter.ProviderProtocol;
 import com.interviewcopilot.ai.adapter.model.AiChatRequest;
@@ -19,10 +20,6 @@ import com.interviewcopilot.common.error.BusinessException;
 import com.interviewcopilot.common.error.ErrorCode;
 import com.interviewcopilot.profile.entity.ResumeDocument;
 import com.interviewcopilot.profile.repository.ResumeDocumentMapper;
-import com.interviewcopilot.provider.entity.AiProvider;
-import com.interviewcopilot.provider.repository.AiProviderMapper;
-import com.interviewcopilot.settings.SettingKeys;
-import com.interviewcopilot.settings.SettingService;
 
 /**
  * 简历结构化解析（TASK-067）。
@@ -46,8 +43,7 @@ public class ResumeParseService {
     private final ResumeDocumentMapper resumeMapper;
     private final ResumeParsePromptBuilder promptBuilder;
     private final AiAdapterFactory adapterFactory;
-    private final AiProviderMapper providerMapper;
-    private final SettingService settingService;
+    private final DefaultModelResolver modelResolver;
     private final ObjectMapper objectMapper;
     private final ExtractionWriter writer;
 
@@ -55,15 +51,13 @@ public class ResumeParseService {
             ResumeDocumentMapper resumeMapper,
             ResumeParsePromptBuilder promptBuilder,
             AiAdapterFactory adapterFactory,
-            AiProviderMapper providerMapper,
-            SettingService settingService,
+            DefaultModelResolver modelResolver,
             ObjectMapper objectMapper,
             ExtractionWriter writer) {
         this.resumeMapper = resumeMapper;
         this.promptBuilder = promptBuilder;
         this.adapterFactory = adapterFactory;
-        this.providerMapper = providerMapper;
-        this.settingService = settingService;
+        this.modelResolver = modelResolver;
         this.objectMapper = objectMapper;
         this.writer = writer;
     }
@@ -115,22 +109,9 @@ public class ResumeParseService {
 
     /** 复用现有适配器，把流式增量拼成完整文本。 */
     private String callModel(String systemPrompt, String userMessage) {
-        long providerId = requireDefaultProvider();
-        String modelKey = settingService.get(SettingKeys.AI_DEFAULT_MODEL_KEY);
-        if (modelKey == null || modelKey.isBlank()) {
-            throw new BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND,
-                    "尚未设置默认模型，请先在「供应商」页同步模型并设为默认");
-        }
-        AiProvider provider = providerMapper.findById(providerId);
-        if (provider == null) {
-            throw new BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND, "默认供应商不存在，请重新配置");
-        }
-        ProviderProtocol protocol = ProviderProtocol.fromCode(provider.getProtocol());
-        if (protocol == null) {
-            throw new BusinessException(ErrorCode.AI_PROVIDER_BAD_RESPONSE, "供应商协议暂不支持");
-        }
-
-        ProviderRuntimeConfig runtime = adapterFactory.runtimeConfig(providerId, modelKey);
+        DefaultModelResolver.ResolvedModel model = modelResolver.resolve();
+        ProviderRuntimeConfig runtime = adapterFactory.runtimeConfig(model.providerId(), model.modelKey());
+        ProviderProtocol protocol = runtime.protocol();
         AiProtocolAdapter adapter = adapterFactory.adapterFor(protocol);
         AiChatRequest request = new AiChatRequest(
                 List.of(ChatMessage.system(systemPrompt), ChatMessage.user(userMessage)),
@@ -151,19 +132,6 @@ public class ResumeParseService {
         // 解析类调用只记录长度，不记录内容（日志脱敏）
         log.info("resume parse model output chars={}", text.length());
         return text;
-    }
-
-    private long requireDefaultProvider() {
-        String value = settingService.get(SettingKeys.AI_DEFAULT_PROVIDER_ID);
-        if (value == null || value.isBlank()) {
-            throw new BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND,
-                    "尚未设置默认供应商，请先在「供应商」页配置");
-        }
-        try {
-            return Long.parseLong(value.trim());
-        } catch (NumberFormatException error) {
-            throw new BusinessException(ErrorCode.AI_PROVIDER_NOT_FOUND, "默认供应商配置无效");
-        }
     }
 
     /** 从模型输出中提取 JSON 主体（容忍 ```json 围栏与前后解说）。 */

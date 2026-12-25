@@ -132,6 +132,43 @@ public class FtsSupport {
                     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
                 )
                 """);
+        // 回退索引同样必须有同步触发器，否则 TASK-076 的 LIKE 检索会漏掉新事实/删不掉旧事实。
+        jdbcTemplate.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_fact_idx_ai AFTER INSERT ON project_fact
+                WHEN new.confirm_status IN ('PENDING','CONFIRMED')
+                  AND new.source_type NOT IN ('AI_INFERRED','GENERAL_KNOWLEDGE')
+                  AND (new.confirm_status = 'CONFIRMED' OR new.source_type = 'RESUME_EXTRACTED')
+                BEGIN
+                  INSERT OR REPLACE INTO project_fact_index(fact_id, content, tech_terms)
+                  VALUES (new.id, new.content, COALESCE(new.tech_terms,''));
+                END
+                """);
+        jdbcTemplate.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_fact_idx_ad AFTER DELETE ON project_fact
+                BEGIN
+                  DELETE FROM project_fact_index WHERE fact_id = old.id;
+                END
+                """);
+        jdbcTemplate.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_fact_idx_au AFTER UPDATE ON project_fact
+                BEGIN
+                  DELETE FROM project_fact_index WHERE fact_id = old.id;
+                  INSERT OR REPLACE INTO project_fact_index(fact_id, content, tech_terms)
+                  SELECT new.id, new.content, COALESCE(new.tech_terms,'')
+                  WHERE new.confirm_status IN ('PENDING','CONFIRMED')
+                    AND new.source_type NOT IN ('AI_INFERRED','GENERAL_KNOWLEDGE')
+                    AND (new.confirm_status = 'CONFIRMED' OR new.source_type = 'RESUME_EXTRACTED');
+                END
+                """);
+        // 兼容从旧版本升级（回退表此前没有触发器）：启动时补灌当前合法事实。
+        jdbcTemplate.execute("""
+                INSERT OR REPLACE INTO project_fact_index(fact_id, content, tech_terms)
+                SELECT id, content, COALESCE(tech_terms,'')
+                FROM project_fact
+                WHERE confirm_status IN ('PENDING','CONFIRMED')
+                  AND source_type NOT IN ('AI_INFERRED','GENERAL_KNOWLEDGE')
+                  AND (confirm_status = 'CONFIRMED' OR source_type = 'RESUME_EXTRACTED')
+                """);
         log.info("evidence index ready: backend=fallback(like)");
     }
 

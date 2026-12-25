@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { voiceIndicatorVisible } from '../../composables/useVoiceIndicator'
 
 /**
  * 自绘标题栏（TASK-052 打磨）。
@@ -50,6 +51,10 @@ async function onDoubleClick(): Promise<void> {
   <header class="titlebar icp-drag" @dblclick="onDoubleClick">
     <span class="titlebar__brand">Interview Copilot</span>
     <span class="titlebar__badge">AI 辅助</span>
+    <!-- TASK-086：录音期间在标题栏同时显示可见指示，不可隐藏 -->
+    <span v-if="voiceIndicatorVisible" class="titlebar__recording" data-testid="titlebar-recording">
+      正在录音
+    </span>
     <span class="titlebar__spacer" />
 
     <el-button
@@ -111,6 +116,15 @@ async function onDoubleClick(): Promise<void> {
 
 .titlebar__spacer {
   flex: 1;
+}
+
+.titlebar__recording {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #5b1f1f;
+  color: #ffb4b4;
+  font-weight: 600;
 }
 
 .titlebar__btn {

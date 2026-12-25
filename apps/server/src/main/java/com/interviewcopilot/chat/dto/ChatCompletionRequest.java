@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -43,7 +44,17 @@ public record ChatCompletionRequest(
         @Max(value = 32768, message = "maxOutputTokens 不能超过 32768")
         Integer maxOutputTokens,
 
-        Boolean stream) {
+        Boolean stream,
+
+        // ---- V0.2 TASK-080：可选证据化问答字段（全部省略时行为与 V0.1 完全一致）----
+        @Min(value = 1, message = "resumeId 须为正整数")
+        Long resumeId,
+
+        @Min(value = 1, message = "jobId 须为正整数")
+        Long jobId,
+
+        @Size(max = 20, message = "answerMode 过长")
+        String answerMode) {
 
     /** {@code stream} 缺省为 {@code true}（API.md 默认值）。 */
     public boolean streamOrDefault() {

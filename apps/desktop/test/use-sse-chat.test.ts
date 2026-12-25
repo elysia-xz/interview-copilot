@@ -275,6 +275,97 @@ describe('UT-CHAT-001 useSseChat 状态机', () => {
     expect(chat.error.value).toBeNull()
     expect(chat.isStreaming.value).toBe(false)
   })
+
+  it('证据化问答：保存发送范围、回答状态、证据与缺口（TASK-080）', async () => {
+    let capturedBody: Record<string, unknown> | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        capturedBody = JSON.parse(String(init.body)) as Record<string, unknown>
+        return sse([
+          frame('start', {
+            requestId: 'r1',
+            sessionId: 3,
+            userMessageId: 1,
+            assistantMessageId: 2,
+            answerMode: 'STANDARD',
+            sendScope: {
+              resumeId: 7,
+              jobId: 9,
+              answerMode: 'STANDARD',
+              facts: [{ factId: 11, content: '负责 Redis 缓存重构', confirmStatus: 'CONFIRMED' }],
+              jobRequirements: [{ requirementId: 21, category: 'MUST', skill: 'Redis' }],
+              coverage: { returnedCount: 1, candidateCount: 1, hasEvidence: true },
+              generalKnowledgeInstruction: '不得表述为用户经历。',
+            },
+          }),
+          frame('delta', { content: '我负责 Redis 缓存重构。' }),
+          frame('done', {
+            assistantMessageId: 2,
+            finishReason: 'stop',
+            latencyMs: 30,
+            answerStatus: 'SUPPORTED',
+            degraded: false,
+            usedFactIds: [11],
+            gaps: ['缺量化指标'],
+            followUps: ['如果缓存雪崩怎么办？'],
+            claims: [
+              {
+                text: '我负责 Redis 缓存重构',
+                factId: 11,
+                kind: 'PROJECT',
+                support: 'SUPPORTED',
+                reason: '通过 C1–C5',
+                stripped: false,
+              },
+            ],
+            evidence: [{ factId: 11, content: '负责 Redis 缓存重构', used: true }],
+          }),
+        ])
+      }),
+    )
+
+    await chat.send('请介绍 Redis 经验', {
+      ...OPTIONS,
+      resumeId: 7,
+      jobId: 9,
+      answerMode: 'STANDARD',
+    })
+
+    expect(capturedBody).toMatchObject({ resumeId: 7, jobId: 9, answerMode: 'STANDARD' })
+    const assistant = chat.messages.value[1]
+    expect(assistant.content).toBe('我负责 Redis 缓存重构。')
+    expect(assistant.answerMode).toBe('STANDARD')
+    expect(assistant.sendScope?.facts?.[0].factId).toBe(11)
+    expect(assistant.sendScope?.jobRequirements?.[0].skill).toBe('Redis')
+    expect(assistant.answerStatus).toBe('SUPPORTED')
+    expect(assistant.degraded).toBe(false)
+    expect(assistant.usedFactIds).toEqual([11])
+    expect(assistant.gaps).toEqual(['缺量化指标'])
+    expect(assistant.followUps).toEqual(['如果缓存雪崩怎么办？'])
+    expect(assistant.claims?.[0].support).toBe('SUPPORTED')
+    expect(assistant.evidence?.[0].used).toBe(true)
+  })
+
+  it('未选择简历时请求体不包含 V0.2 可选字段（保持 V0.1 行为）', async () => {
+    let capturedBody: Record<string, unknown> | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        capturedBody = JSON.parse(String(init.body)) as Record<string, unknown>
+        return sse([
+          frame('done', { assistantMessageId: 2, finishReason: 'stop', latencyMs: 1 }),
+        ])
+      }),
+    )
+
+    await chat.send('q', OPTIONS)
+
+    expect(capturedBody).not.toBeNull()
+    expect(capturedBody).not.toHaveProperty('resumeId')
+    expect(capturedBody).not.toHaveProperty('jobId')
+    expect(capturedBody).not.toHaveProperty('answerMode')
+  })
 })
 describe('UT-CHAT-002 历史消息映射（fromPersisted）', () => {
   it('按 seq 排序并生成稳定 key', () => {

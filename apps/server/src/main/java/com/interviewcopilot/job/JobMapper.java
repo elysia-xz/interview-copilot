@@ -206,6 +206,15 @@ public interface JobMapper {
                   @Param("yearsRequired") Double yearsRequired,
                   @Param("domain") String domain);
 
+    /** 更新 JD 解析状态（PENDING/PARSED/FAILED）。 */
+    @Update("""
+            UPDATE job_profile
+            SET parse_status = #{status},
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE id = #{id}
+            """)
+    int updateParseStatus(@Param("id") long id, @Param("status") String status);
+
     @Delete("DELETE FROM job_profile WHERE id = #{id}")
     int deleteJob(@Param("id") long id);
 
@@ -273,4 +282,8 @@ public interface JobMapper {
 
     @Delete("DELETE FROM job_requirement WHERE id = #{id}")
     int deleteRequirement(@Param("id") long id);
+
+    /** 删除岗位下尚未确认/拒绝的要求（JD 重解析前清理旧解析结果）。 */
+    @Delete("DELETE FROM job_requirement WHERE job_id = #{jobId} AND confirm_status = 'PENDING'")
+    int deletePendingRequirements(@Param("jobId") long jobId);
 }

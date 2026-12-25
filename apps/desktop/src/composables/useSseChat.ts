@@ -15,7 +15,22 @@ import { onScopeDispose, ref, type Ref } from 'vue'
 import type { ApiError } from '../services/http'
 import { post } from '../services/http'
 import { postSse, type SseEvent } from '../services/sse-parser'
-import { STREAM_FLUSH_CHARS, STREAM_FLUSH_INTERVAL_MS } from '@interview-copilot/shared'
+import {
+  STREAM_FLUSH_CHARS,
+  STREAM_FLUSH_INTERVAL_MS,
+  type SseAnswerClaim,
+  type SseEvidenceItem,
+  type SseSendScope,
+} from '@interview-copilot/shared'
+
+export type { SseAnswerClaim, SseEvidenceItem, SseSendScope }
+
+/** 回答状态（V0.2 TASK-080 / ADR-022）。 */
+export type AnswerStatus =
+  | 'SUPPORTED'
+  | 'PARTIALLY_SUPPORTED'
+  | 'UNSUPPORTED'
+  | 'GENERAL_KNOWLEDGE'
 
 /** 消息状态（与后端 chat_message.status 对齐）。 */
 export type ChatStatus = 'PENDING' | 'STREAMING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
@@ -34,6 +49,16 @@ export interface ChatMessage {
   errorMessage?: string
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number }
   latencyMs?: number
+  /** V0.2 TASK-080：证据化回答的核查状态与证据（V0.1 消息无这些字段）。 */
+  answerStatus?: AnswerStatus
+  degraded?: boolean
+  usedFactIds?: number[]
+  gaps?: string[]
+  followUps?: string[]
+  claims?: SseAnswerClaim[]
+  evidence?: SseEvidenceItem[]
+  sendScope?: SseSendScope
+  answerMode?: string
 }
 
 export interface SendOptions {
@@ -44,6 +69,10 @@ export interface SendOptions {
   promptCode?: string
   temperature?: number
   maxOutputTokens?: number
+  /** V0.2 TASK-080：可选证据化问答字段；全部省略时保持 V0.1 行为。 */
+  resumeId?: number | null
+  jobId?: number | null
+  answerMode?: string | null
 }
 
 /** 批量 flush 阈值（基线 §10）。 */
@@ -206,27 +235,45 @@ export function useSseChat(): UseSseChatResult {
 
     controller = new AbortController()
 
+    const payload: Record<string, unknown> = {
+      requestId,
+      sessionId: options.sessionId ?? null,
+      question: trimmed,
+      providerId: options.providerId,
+      modelKey: options.modelKey,
+      scene: options.scene,
+      promptCode: options.promptCode,
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      stream: true,
+    }
+    // 只有显式选择了简历才发送 V0.2 字段，保证未选择时请求体与 V0.1 完全一致
+    if (options.resumeId != null) {
+      payload.resumeId = options.resumeId
+    }
+    if (options.jobId != null) {
+      payload.jobId = options.jobId
+    }
+    if (options.answerMode) {
+      payload.answerMode = options.answerMode
+    }
+
     try {
       await postSse(
         '/chat/completions',
-        {
-          requestId,
-          sessionId: options.sessionId ?? null,
-          question: trimmed,
-          providerId: options.providerId,
-          modelKey: options.modelKey,
-          scene: options.scene,
-          promptCode: options.promptCode,
-          temperature: options.temperature,
-          maxOutputTokens: options.maxOutputTokens,
-          stream: true,
-        },
+        payload,
         {
           onStart: (data) => {
             const current = findMessage(assistantMessage.key)
             if (current) {
               current.id = Number(data.assistantMessageId ?? 0) || null
               current.status = 'STREAMING'
+              if (typeof data.answerMode === 'string') {
+                current.answerMode = data.answerMode
+              }
+              if (data.sendScope && typeof data.sendScope === 'object') {
+                current.sendScope = data.sendScope as SseSendScope
+              }
             }
             if (data.sessionId != null) {
               sessionId.value = Number(data.sessionId)
@@ -255,6 +302,27 @@ export function useSseChat(): UseSseChatResult {
             if (current) {
               current.status = data.finishReason === 'cancelled' ? 'CANCELLED' : 'COMPLETED'
               current.latencyMs = data.latencyMs
+              if (data.answerStatus) {
+                current.answerStatus = data.answerStatus as AnswerStatus
+              }
+              if (typeof data.degraded === 'boolean') {
+                current.degraded = data.degraded
+              }
+              if (Array.isArray(data.usedFactIds)) {
+                current.usedFactIds = data.usedFactIds
+              }
+              if (Array.isArray(data.gaps)) {
+                current.gaps = data.gaps
+              }
+              if (Array.isArray(data.followUps)) {
+                current.followUps = data.followUps
+              }
+              if (Array.isArray(data.claims)) {
+                current.claims = data.claims
+              }
+              if (Array.isArray(data.evidence)) {
+                current.evidence = data.evidence
+              }
             }
             if (data.assistantMessageId) {
               const withId = findMessage(assistantMessage.key)

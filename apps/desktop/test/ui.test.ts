@@ -14,6 +14,11 @@ describe('router table (UT-UI-001)', () => {
     const paths = router.getRoutes().map((route) => route.path)
     expect(paths).toContain('/')
     expect(paths).toContain('/history')
+    // V0.2：岗位 JD 管理（TASK-072）、匹配分析（TASK-074）、模拟面试工作台（TASK-083）
+    expect(paths).toContain('/jobs')
+    expect(paths).toContain('/match')
+    expect(paths).toContain('/interview')
+    expect(paths).toContain('/training-history')
     expect(paths).toContain('/providers')
     expect(paths).toContain('/settings')
     expect(paths).toContain('/about')

@@ -17,6 +17,129 @@ export interface StubAi {
 
 const CHUNKS = ['JVM', ' 内存模型', '包含堆、方法区', '、虚拟机栈等']
 
+/**
+ * JD 解析桩输出（TASK-072）。
+ *
+ * 后端系统提示词以 `JD_DATA_START` 数据区标记 JD 原文；检测到该标记时返回合法 JSON，
+ * 其余问答仍返回 `CHUNKS`，避免影响既有 E2E。
+ */
+const JD_PARSE_RESPONSE = JSON.stringify({
+  seniority: 'MID',
+  yearsRequired: 3,
+  domain: '电商',
+  requirements: [
+    {
+      category: 'MUST',
+      skill: 'Java',
+      level: '精通',
+      evidenceHint: '精通 Java',
+    },
+    {
+      category: 'NICE',
+      skill: 'Kafka',
+      level: '熟悉',
+      evidenceHint: '熟悉 Kafka 优先',
+    },
+  ],
+})
+
+/**
+ * 简历解析桩输出（TASK-074 E2E 准备事实用）。
+ *
+ * 每条 excerpt 必须逐字来自 E2E 传入的简历文本（校验器会做原文定位）；
+ * 事实默认 PENDING，由测试再通过 API 确认，避免绕过确认流程。
+ */
+const RESUME_PARSE_RESPONSE = JSON.stringify({
+  works: [
+    {
+      company: '某支付公司',
+      position: '后端开发',
+      period: '2021.07-2024.01',
+      summary: '负责支付系统后端开发',
+      excerpt: '工作经历：2021.07-2024.01 某支付公司 后端开发',
+    },
+  ],
+  projects: [
+    {
+      name: '支付网关重构',
+      role: '后端开发',
+      period: '2021.07-2024.01',
+      techStack: ['Redis', 'Kafka'],
+      summary: '负责缓存与消息队列改造',
+      excerpt: '项目：支付网关重构',
+    },
+  ],
+  facts: [
+    {
+      category: 'RESPONSIBILITY',
+      content: '负责支付系统缓存重构，使用 Redis 分布式锁',
+      projectName: '支付网关重构',
+      techTerms: ['Redis'],
+      excerpt: '负责支付系统缓存重构，使用 Redis 分布式锁',
+    },
+    {
+      category: 'TECH_USAGE',
+      content: '熟悉 Kafka',
+      projectName: '支付网关重构',
+      techTerms: ['Kafka'],
+      excerpt: '熟悉 Kafka',
+    },
+  ],
+})
+
+/**
+ * 证据化问答桩输出（TASK-080）。
+ *
+ * 后端三区 Prompt 以 `ZONE1_USER_FACTS_START` 标记证据区；从请求中读取第一条包含
+ * Redis 的 `fact_id`，按 ADR-022 的结构化格式返回（PROJECT 引用该 fact + 一条 GENERAL）。
+ * 这样 E2E 验证的是真实核查链路，而不是绕过校验。
+ */
+function evidenceAnswer(requestBody: string): string {
+  const matches = requestBody.matchAll(/fact_id=(\d+)/g)
+  let factId: number | null = null
+  let firstFactId: number | null = null
+  for (const match of matches) {
+    const id = Number(match[1])
+    if (firstFactId == null) {
+      firstFactId = id
+    }
+    const start = match.index ?? 0
+    if (requestBody.slice(start, start + 800).includes('Redis')) {
+      factId = id
+      break
+    }
+  }
+  if (factId == null) {
+    factId = firstFactId
+  }
+  if (factId == null) {
+    return JSON.stringify({
+      answerMarkdown: '资料中未找到可直接引用的个人经历。缓存击穿可通过互斥重建解决。',
+      usedFactIds: [],
+      claims: [
+        { text: '缓存击穿可通过互斥重建解决', factId: null, kind: 'GENERAL' },
+      ],
+      gaps: ['未找到与问题相关的个人经历证据'],
+      followUps: [],
+    })
+  }
+  return JSON.stringify({
+    answerMarkdown:
+      '我负责支付系统缓存重构，使用 Redis 分布式锁。\n\n缓存击穿可通过互斥重建解决。',
+    usedFactIds: [factId],
+    claims: [
+      {
+        text: '我负责支付系统缓存重构，使用 Redis 分布式锁',
+        factId,
+        kind: 'PROJECT',
+      },
+      { text: '缓存击穿可通过互斥重建解决', factId: null, kind: 'GENERAL' },
+    ],
+    gaps: ['建议补充该项目的量化指标'],
+    followUps: ['如果缓存雪崩你怎么处理？'],
+  })
+}
+
 export async function startStubAi(): Promise<StubAi> {
   let hits = 0
 
@@ -32,26 +155,56 @@ export async function startStubAi(): Promise<StubAi> {
       return
     }
 
+    // 语音转写（TASK-085/086 E2E）：OpenAI 兼容 /audio/transcriptions
+    if (url.includes('/audio/transcriptions')) {
+      request.on('data', () => {})
+      request.on('end', () => {
+        hits += 1
+        const body = JSON.stringify({
+          text: '请介绍 Redis 缓存经验',
+          language: 'zh',
+          duration: 2.5,
+        })
+        response.writeHead(200, { 'Content-Type': 'application/json' })
+        response.end(body)
+      })
+      return
+    }
+
     // 对话补全（SSE）
     if (url.includes('/chat/completions')) {
-      hits += 1
-      response.writeHead(200, {
-        'Content-Type': 'text/event-stream;charset=UTF-8',
-        'Cache-Control': 'no-cache',
+      let requestBody = ''
+      request.on('data', (chunk) => {
+        requestBody += chunk
       })
-      for (const chunk of CHUNKS) {
+      request.on('end', () => {
+        hits += 1
+        response.writeHead(200, {
+          'Content-Type': 'text/event-stream;charset=UTF-8',
+          'Cache-Control': 'no-cache',
+        })
+        let chunks: string[] = CHUNKS
+        if (requestBody.includes('ZONE1_USER_FACTS_START')) {
+          chunks = [evidenceAnswer(requestBody)]
+        } else if (requestBody.includes('JD_DATA_START')) {
+          chunks = [JD_PARSE_RESPONSE]
+        } else if (requestBody.includes('RESUME_DATA_START')) {
+          chunks = [RESUME_PARSE_RESPONSE]
+        }
+        for (const chunk of chunks) {
+          response.write(
+            `data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`,
+          )
+        }
         response.write(
-          `data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`,
+          `data: ${JSON.stringify({
+            choices: [{ delta: {}, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 12, completion_tokens: 8 },
+          })}\n\n`,
         )
-      }
-      response.write(
-        `data: ${JSON.stringify({
-          choices: [{ delta: {}, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 12, completion_tokens: 8 },
-        })}\n\n`,
-      )
-      response.write('data: [DONE]\n\n')
-      response.end()
+        response.write('data: [DONE]\n\n')
+        response.end()
+      })
       return
     }
 

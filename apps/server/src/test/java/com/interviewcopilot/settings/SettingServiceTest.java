@@ -51,7 +51,7 @@ class SettingServiceTest {
     void getReturnsTwelveSeedKeys() throws Exception {
         mockMvc.perform(get("/settings").header("X-ICP-Token", TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(12))
+                .andExpect(jsonPath("$.data.length()").value(13))
                 .andExpect(jsonPath("$.data['app.theme']").value("system"))
                 .andExpect(jsonPath("$.data['app.language']").value("zh-CN"))
                 .andExpect(jsonPath("$.data['chat.contextMessageLimit']").value("20"))
@@ -204,6 +204,6 @@ class SettingServiceTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(objectMapper.readTree(response).path("data").size()).isEqualTo(12);
+        assertThat(objectMapper.readTree(response).path("data").size()).isEqualTo(13);
     }
 }

@@ -59,6 +59,23 @@ public interface CredentialService {
      */
     void delete(String providerCode);
 
+    // ---- V0.2 TASK-084：STT 供应商凭据（独立前缀，ADR-025） ----
+
+    /**
+     * 保存或覆盖 STT 供应商的 API Key（target 前缀 {@code InterviewCopilot:stt-provider:}）。
+     * 与 AI 供应商凭据互不影响（同一 code 可同时存在）。
+     */
+    void saveStt(String sttProviderCode, String apiKey);
+
+    /** 读取 STT 供应商的 API Key；未配置时抛 {@code CONFIG_KEY_UNAVAILABLE}。 */
+    String loadStt(String sttProviderCode);
+
+    /** STT 供应商是否已保存可用凭据。 */
+    boolean existsStt(String sttProviderCode);
+
+    /** 删除 STT 供应商的凭据（幂等）。 */
+    void deleteStt(String sttProviderCode);
+
     /** 当前生效的存储后端。 */
     CredentialBackend backend();
 

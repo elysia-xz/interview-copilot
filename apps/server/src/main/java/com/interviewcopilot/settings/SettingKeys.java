@@ -27,6 +27,8 @@ public final class SettingKeys {
     public static final String UI_SHORTCUT_TOGGLE_FLOATING = "ui.shortcut.toggleFloating";
     public static final String UI_SHORTCUT_QUICK_SEND = "ui.shortcut.quickSend";
     public static final String PRIVACY_LOG_PROMPT_CONTENT = "privacy.logPromptContent";
+    /** V0.2 TASK-087：语音输入总开关，默认关闭。 */
+    public static final String PRIVACY_VOICE_INPUT_ENABLED = "privacy.voiceInputEnabled";
     public static final String TRAY_ENABLED = "tray.enabled";
 
     /** 12 个默认设置（与 Flyway V2 种子逐字一致，基线 §6.2）。 */
@@ -42,6 +44,7 @@ public final class SettingKeys {
             Map.entry(UI_SHORTCUT_TOGGLE_FLOATING, "CommandOrControl+Shift+Space"),
             Map.entry(UI_SHORTCUT_QUICK_SEND, "CommandOrControl+Shift+Enter"),
             Map.entry(PRIVACY_LOG_PROMPT_CONTENT, "false"),
+            Map.entry(PRIVACY_VOICE_INPUT_ENABLED, "false"),
             Map.entry(TRAY_ENABLED, "true"));
 
     public static boolean isKnown(String key) {

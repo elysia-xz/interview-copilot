@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   'ui.shortcut.toggleFloating': 'CommandOrControl+Shift+Space',
   'ui.shortcut.quickSend': 'CommandOrControl+Shift+Enter',
   'privacy.logPromptContent': false,
+  'privacy.voiceInputEnabled': false,
   'tray.enabled': true,
 } as const
 
@@ -49,6 +50,7 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   'ui.shortcut.toggleFloating': 'CommandOrControl+Shift+Space',
   'ui.shortcut.quickSend': 'CommandOrControl+Shift+Enter',
   'privacy.logPromptContent': 'false',
+  'privacy.voiceInputEnabled': 'false',
   'tray.enabled': 'true',
 }
 

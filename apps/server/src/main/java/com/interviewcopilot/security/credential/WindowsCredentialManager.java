@@ -68,7 +68,11 @@ public class WindowsCredentialManager implements CredentialService {
 
     @Override
     public void save(String providerCode, String apiKey) {
-        String target = requireTarget(providerCode);
+        saveAtTarget(requireTarget(providerCode), apiKey);
+    }
+
+    /** 按完整 target 写入（供 AI/STT 两种前缀共用；TASK-084）。 */
+    void saveAtTarget(String target, String apiKey) {
         if (!MaskUtil.hasText(apiKey)) {
             throw new BusinessException(ErrorCode.COMMON_VALIDATION_FAILED, "API Key 不能为空");
         }
@@ -84,7 +88,7 @@ public class WindowsCredentialManager implements CredentialService {
                     "当前环境不支持系统凭据存储，无法保存 API Key");
         }
 
-        synchronized (lockFor(providerCode)) {
+        synchronized (lockFor(target)) {
             try {
                 byte[] secret = key.getBytes(StandardCharsets.UTF_8);
                 try {
@@ -106,8 +110,12 @@ public class WindowsCredentialManager implements CredentialService {
 
     @Override
     public String load(String providerCode) {
-        String target = requireTarget(providerCode);
-        synchronized (lockFor(providerCode)) {
+        return loadAtTarget(requireTarget(providerCode));
+    }
+
+    /** 按完整 target 读取。 */
+    String loadAtTarget(String target) {
+        synchronized (lockFor(target)) {
             try {
                 byte[] bytes = store.read(target);
                 if (bytes == null || bytes.length == 0) {
@@ -132,8 +140,12 @@ public class WindowsCredentialManager implements CredentialService {
 
     @Override
     public boolean exists(String providerCode) {
-        String target = requireTarget(providerCode);
-        synchronized (lockFor(providerCode)) {
+        return existsAtTarget(requireTarget(providerCode));
+    }
+
+    /** 按完整 target 判断是否存在。 */
+    boolean existsAtTarget(String target) {
+        synchronized (lockFor(target)) {
             try {
                 byte[] bytes = store.read(target);
                 boolean present = bytes != null && bytes.length > 0;
@@ -151,8 +163,12 @@ public class WindowsCredentialManager implements CredentialService {
 
     @Override
     public void delete(String providerCode) {
-        String target = requireTarget(providerCode);
-        synchronized (lockFor(providerCode)) {
+        deleteAtTarget(requireTarget(providerCode));
+    }
+
+    /** 按完整 target 删除。 */
+    void deleteAtTarget(String target) {
+        synchronized (lockFor(target)) {
             try {
                 boolean removed = store.delete(target);
                 log.info("credential delete (removed={}, backend={})", removed, store.backend().ref());
@@ -162,6 +178,38 @@ public class WindowsCredentialManager implements CredentialService {
                         ErrorCode.CONFIG_CREDENTIAL_DELETE_FAILED,
                         "无法删除系统凭据，请稍后重试或检查系统凭据存储");
             }
+        }
+    }
+
+    @Override
+    public void saveStt(String sttProviderCode, String apiKey) {
+        saveAtTarget(requireSttTarget(sttProviderCode), apiKey);
+    }
+
+    @Override
+    public String loadStt(String sttProviderCode) {
+        return loadAtTarget(requireSttTarget(sttProviderCode));
+    }
+
+    @Override
+    public boolean existsStt(String sttProviderCode) {
+        try {
+            return existsAtTarget(requireSttTarget(sttProviderCode));
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    @Override
+    public void deleteStt(String sttProviderCode) {
+        deleteAtTarget(requireSttTarget(sttProviderCode));
+    }
+
+    private static String requireSttTarget(String sttProviderCode) {
+        try {
+            return MaskUtil.sttTargetFor(sttProviderCode);
+        } catch (IllegalArgumentException error) {
+            throw new BusinessException(ErrorCode.COMMON_VALIDATION_FAILED, "STT 供应商 code 不合法");
         }
     }
 
@@ -179,7 +227,7 @@ public class WindowsCredentialManager implements CredentialService {
         }
     }
 
-    private Object lockFor(String providerCode) {
-        return locks.computeIfAbsent(providerCode, code -> new Object());
+    private Object lockFor(String key) {
+        return locks.computeIfAbsent(key, value -> new Object());
     }
 }

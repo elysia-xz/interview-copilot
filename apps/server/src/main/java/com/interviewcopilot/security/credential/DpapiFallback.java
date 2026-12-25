@@ -73,10 +73,27 @@ public class DpapiFallback implements SecretStore {
         return Files.exists(fileFor(providerCode));
     }
 
+    /** STT 供应商凭据文件（单独子目录，避免与 AI 供应商 code 重名时文件互相覆盖）。 */
+    public Path sttFileFor(String sttProviderCode) {
+        return secretsDir.resolve("stt").resolve(sttProviderCode + ".bin");
+    }
+
+    /** 按任意支持的 target 判断是否存在（不尝试解密）。 */
+    public boolean existsTarget(String target) {
+        return Files.exists(fileForTarget(target));
+    }
+
+    private Path fileForTarget(String target) {
+        if (target != null && target.startsWith(MaskUtil.STT_TARGET_PREFIX)) {
+            return sttFileFor(extractProviderCode(target));
+        }
+        return fileFor(extractProviderCode(target));
+    }
+
     @Override
     public byte[] read(String target) {
         String providerCode = extractProviderCode(target);
-        Path file = fileFor(providerCode);
+        Path file = fileForTarget(target);
         if (!Files.exists(file)) {
             return null;
         }
@@ -115,9 +132,10 @@ public class DpapiFallback implements SecretStore {
             payload[0] = FORMAT_VERSION;
             System.arraycopy(blob, 0, payload, 1, blob.length);
 
-            Files.createDirectories(secretsDir);
-            Path file = fileFor(providerCode);
-            Path temp = Files.createTempFile(secretsDir, providerCode + "-", ".tmp");
+            Path file = fileForTarget(target);
+            Path parent = file.getParent();
+            Files.createDirectories(parent == null ? secretsDir : parent);
+            Path temp = Files.createTempFile(parent == null ? secretsDir : parent, providerCode + "-", ".tmp");
             Files.write(temp, payload);
             try {
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING,
@@ -141,25 +159,34 @@ public class DpapiFallback implements SecretStore {
 
     @Override
     public boolean delete(String target) {
-        String providerCode = extractProviderCode(target);
         try {
-            return Files.deleteIfExists(fileFor(providerCode));
+            return Files.deleteIfExists(fileForTarget(target));
         } catch (IOException error) {
             throw new CredentialStoreException(
                     CredentialStoreException.Operation.DELETE, -1, "DPAPI 文件删除失败", error);
         }
     }
 
-    /** 从 CredMan target 反推 provider code（两种后端共用同一 target 命名规则）。 */
+    /**
+     * 从 CredMan target 反推 provider code（两种后端共用同一 target 命名规则）。
+     * 支持 AI 供应商前缀与 STT 供应商前缀（V0.2 TASK-084）。
+     */
     static String extractProviderCode(String target) {
-        if (target == null || !target.startsWith(MaskUtil.TARGET_PREFIX)) {
+        if (target == null) {
             throw new IllegalArgumentException("非法的 target");
         }
-        String code = target.substring(MaskUtil.TARGET_PREFIX.length());
-        if (!MaskUtil.isValidProviderCode(code)) {
+        String rawCode;
+        if (target.startsWith(MaskUtil.STT_TARGET_PREFIX)) {
+            rawCode = target.substring(MaskUtil.STT_TARGET_PREFIX.length());
+        } else if (target.startsWith(MaskUtil.TARGET_PREFIX)) {
+            rawCode = target.substring(MaskUtil.TARGET_PREFIX.length());
+        } else {
+            throw new IllegalArgumentException("非法的 target");
+        }
+        if (!MaskUtil.isValidProviderCode(rawCode)) {
             throw new IllegalArgumentException("非法的 provider code");
         }
-        return code;
+        return rawCode;
     }
 
     private static CredentialStoreException corrupted() {

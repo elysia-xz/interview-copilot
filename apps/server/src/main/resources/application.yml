@@ -48,7 +48,9 @@ server:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
-      file-size-threshold: 0
+      # 所有允许的上传（单个 ≤5 MB）都保持在内存中，不写临时文件：
+      # 简历/岗位导入只在内存解析；TASK-085 的语音转写要求“音频零落盘”（ADR-026）。
+      file-size-threshold: 6MB
   error:
     # 关闭默认 /error 白页，异常统一走 GlobalExceptionHandler
     whitelabel:
