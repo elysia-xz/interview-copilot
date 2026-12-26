@@ -1,5 +1,8 @@
 # Interview Copilot 测试计划（TEST-PLAN）
 
+> **V0.2 增量（2026-12-26）**：本文主体仍描述 V0.1 契约（已冻结的 V0.1 基线/交付文档）；V0.2 新增的数据表、API、错误码、权限与隐私变化见 [V0.2-IMPLEMENTATION.md](./V0.2-IMPLEMENTATION.md) 与 ADR-021～026。
+
+
 > **文档编号**：ICP-DOC-TEST-PLAN-001
 > **版本**：v0.1.0
 > **日期**：2026-11-30

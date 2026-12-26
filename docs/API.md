@@ -1,5 +1,8 @@
 # Interview Copilot 本地 API 规范（API.md）
 
+> **V0.2 增量（2026-12-26）**：本文主体仍描述 V0.1 契约（已冻结的 V0.1 基线/交付文档）；V0.2 新增的数据表、API、错误码、权限与隐私变化见 [V0.2-IMPLEMENTATION.md](./V0.2-IMPLEMENTATION.md) 与 ADR-021～026。
+
+
 > 本文档定义 Interview Copilot V0.1 本地 HTTP/SSE 接口契约，供 Electron 渲染进程（前端）、
 > Spring Boot 服务端（后端）与测试三方共同遵循。
 > **事实来源**：`docs/_design-baseline.md` §7（API 基线）；端点路径、请求/响应字段、SSE 事件、

@@ -140,6 +140,102 @@ class FlywayMigrationTest {
         }
     }
 
+    /**
+     * AUD-05：从 V0.1.0 数据库（仅 V1 基础表 + V2 种子）升级到最新（V10）——
+     * 旧会话/消息/用户设置必须保留，新表/新列/新设置键必须就位，升级后仍可写入。
+     */
+    @Test
+    void upgradesFromV010DatabasePreservingExistingData(@TempDir Path tempDir) throws Exception {
+        Path dbFile = tempDir.resolve("v010-upgrade.db");
+        String url = "jdbc:sqlite:" + dbFile.toString().replace('\\', '/');
+
+        // 1) 只迁到 V2，模拟 V0.1.0 已安装用户的数据目录
+        Flyway.configure()
+                .dataSource(url, null, null)
+                .locations("classpath:db/migration")
+                .baselineOnMigrate(false)
+                .validateOnMigrate(true)
+                .cleanDisabled(true)
+                .outOfOrder(false)
+                .target("2")
+                .load()
+                .migrate();
+        long oldSession;
+        try (Connection conn = DriverManager.getConnection(url); Statement st = conn.createStatement()) {
+            assertThat(count(st, "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1"))
+                    .as("升级前应只有 V1、V2 两个成功迁移").isEqualTo(2);
+            assertThat(count(st, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project_fact'"))
+                    .as("V0.1.0 库还没有 V0.2 的表").isZero();
+
+            st.executeUpdate("INSERT INTO chat_session (title, scene) VALUES ('V0.1 老会话', 'QA')");
+            oldSession = singleLong(st, "SELECT id FROM chat_session WHERE title = 'V0.1 老会话'");
+            st.executeUpdate("INSERT INTO chat_message (session_id, seq, role, content, status) "
+                    + "VALUES (" + oldSession + ", 1, 'user', 'V0.1 老问题', 'COMPLETED')");
+            // 用户改过的设置必须保留（不能被升级重播种覆盖）
+            st.executeUpdate("UPDATE app_setting SET setting_value = 'dark' WHERE setting_key = 'app.theme'");
+        }
+
+        // 2) 正常启动：迁移到最新
+        var result = flyway(dbFile).migrate();
+        assertThat(result.success).isTrue();
+        assertThat(result.migrationsExecuted).isEqualTo(countMigrationFiles() - 2);
+
+        try (Connection conn = DriverManager.getConnection(url); Statement st = conn.createStatement()) {
+            // 旧数据仍在
+            assertThat(singleString(st, "SELECT title FROM chat_session WHERE id = " + oldSession))
+                    .isEqualTo("V0.1 老会话");
+            assertThat(singleString(st, "SELECT content FROM chat_message WHERE session_id = " + oldSession))
+                    .isEqualTo("V0.1 老问题");
+            assertThat(singleString(st, "SELECT setting_value FROM app_setting WHERE setting_key = 'app.theme'"))
+                    .as("用户设置不能被升级覆盖").isEqualTo("dark");
+            assertThat(count(st, "SELECT COUNT(*) FROM app_setting"))
+                    .as("旧 12 项 + 新语音总开关 = 13，且无重复").isEqualTo(13);
+            assertThat(singleString(st,
+                    "SELECT setting_value FROM app_setting WHERE setting_key = 'privacy.voiceInputEnabled'"))
+                    .isEqualTo("false");
+
+            // 旧会话的新增列可空（不破坏旧行）
+            try (ResultSet rs = st.executeQuery("SELECT resume_id, job_id, answer_mode FROM chat_session WHERE id = "
+                    + oldSession)) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getObject(1)).isNull();
+                assertThat(rs.getObject(2)).isNull();
+                assertThat(rs.getObject(3)).isNull();
+            }
+
+            // 新表/新列就位
+            assertThat(count(st, "SELECT COUNT(*) FROM pragma_table_info('chat_session') "
+                    + "WHERE name IN ('resume_id','job_id','answer_mode')")).isEqualTo(3);
+            assertThat(count(st, "SELECT COUNT(*) FROM pragma_table_info('interview_session') "
+                    + "WHERE name IN ('user_role','ai_persona','transcript_retention','voice_enabled','stt_provider_id')"))
+                    .isEqualTo(5);
+            assertThat(count(st, "SELECT COUNT(*) FROM pragma_table_info('interview_evaluation') "
+                    + "WHERE name = 'user_role'")).isEqualTo(1);
+            for (String table : List.of("project_fact", "job_profile", "profile_job_match",
+                    "answer_evidence", "interview_evaluation", "stt_provider", "voice_utterance")) {
+                assertThat(count(st, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='" + table + "'"))
+                        .as("缺少 V0.2 表：" + table).isEqualTo(1);
+            }
+
+            // 升级后仍可写入：新面试会话默认 DISCARD / voice_enabled=0
+            st.executeUpdate("INSERT INTO chat_session (title, scene) VALUES ('升级后新会话', 'MOCK_INTERVIEW')");
+            long newSession = singleLong(st, "SELECT id FROM chat_session WHERE title = '升级后新会话'");
+            st.executeUpdate("INSERT INTO interview_session (session_id, mode) VALUES (" + newSession
+                    + ", 'MOCK_INTERVIEW')");
+            assertThat(singleString(st, "SELECT transcript_retention FROM interview_session WHERE session_id = "
+                    + newSession)).isEqualTo("DISCARD");
+            assertThat(count(st, "SELECT COUNT(*) FROM interview_session WHERE session_id = " + newSession
+                    + " AND voice_enabled = 0")).isEqualTo(1);
+            // 新表可写入（STT provider / 转写记录）
+            st.executeUpdate("INSERT INTO stt_provider (code, name, protocol, base_url) "
+                    + "VALUES ('upgrade-stt', '升级测试 STT', 'OPENAI_STT', 'https://example.invalid/v1')");
+            st.executeUpdate("INSERT INTO voice_utterance (session_id, speaker, text) VALUES (" + newSession
+                    + ", 'USER', '升级后转写')");
+            assertThat(count(st, "SELECT COUNT(*) FROM voice_utterance WHERE session_id = " + newSession))
+                    .isEqualTo(1);
+        }
+    }
+
     @Test
     void badMigrationFailsAndLeavesNoProjectTables(@TempDir Path tempDir) throws Exception {
         Path sqlDir = tempDir.resolve("migration");
@@ -175,6 +271,13 @@ class FlywayMigrationTest {
     private static String singleString(Statement st, String sql) throws Exception {
         try (ResultSet rs = st.executeQuery(sql)) {
             return rs.next() ? rs.getString(1) : null;
+        }
+    }
+
+    private static long singleLong(Statement st, String sql) throws Exception {
+        try (ResultSet rs = st.executeQuery(sql)) {
+            assertThat(rs.next()).as("查询无结果：" + sql).isTrue();
+            return rs.getLong(1);
         }
     }
     /** 统计 classpath 上 db/migration 下的迁移脚本数量。 */

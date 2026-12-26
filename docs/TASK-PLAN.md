@@ -3137,6 +3137,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 **统计**：DONE 27（代码/自动化收口）/ 发布前外部验收待执行 3 项（共 27）。
 
+
+
+> 2026-12-26 第二轮整改（2026-12-26 下午）：AUD-04 主交付文档增量同步（新增 docs/V0.2-IMPLEMENTATION.md + 11 份文档顶部指引）；AUD-05 新增 FlywayMigrationTest.upgradesFromV010DatabasePreservingExistingData（V0.1.0→V10 迁移，保留旧数据/设置）；AUD-06 新增 ParentProcessWatchdog（ICP_PARENT_PID，强杀 Electron 后 Java 退出）+ E2E-PROC-001。verify 8/8（后端 730、前端 492、bundle 1905.2/1910）；全量 E2E 39 passed / 1 skipped（桌面空闲时）。
+
 > 2026-12-26 发布前审查整改：AUD-01 发送竞态已修复并补单测/E2E；AUD-02 STT 供应商设置界面已补（SttProviderSettings.vue，4 单测）；E2E 用例加固并新增 E2E-SEND-001；bundle 总预算 1900→1910 KB（显式 +10KB）。仍待：AUD-04 文档同步、AUD-05 升级迁移测试、AUD-06 异常退出验证、AUD-09；以及 D10 真实 STT、真实麦克风与 0.2.0 构建。详见 docs/reports/ACCEPTANCE-0.2.0.md 第 7 节。更正：任务表实际为 TASK-065～091 共 27 项；此前沿用 R2 的“共 22 项”（070–091 口径）合计有误，现按表内实际行数口径统计。
 
 > 迁移版本说明（2026-12-24）：TASK-071 新增 `V5__v02_jd_parse_prompt.sql`（`JD_PARSE`）；TASK-077 新增 `V6__v02_evidence_qa_prompt.sql`（`QA_EVIDENCE`）；TASK-081 新增 `V7__v02_interview_role_model.sql`（`interview_session` 加 `user_role`/`ai_persona`/`transcript_retention`/`voice_enabled`）。`stt_provider_id` 列由 TASK-084 的 V8 与 `stt_provider` 表一起新增（SQLite 不允许外键指向尚不存在的表，否则删除 `chat_session` 级联时会失败）；后续 V0.2 迁移版本号从 V8 起顺延。TASK-082 不新增迁移（计划由匹配 focus 确定性生成，进度从 `chat_message` 推导）；TASK-084 新增 `V8__v02_stt_provider_and_voice.sql`（`stt_provider`、`interview_session.stt_provider_id`、`voice_utterance`——后两者与 V8 表一起创建，`TASK-085` 直接使用 V8 结构）。

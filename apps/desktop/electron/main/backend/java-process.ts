@@ -88,6 +88,8 @@ export function spawnBackend(options: SpawnOptions): BackendHandle {
       ICP_LOCAL_TOKEN: options.token,
       ICP_LOG_DIR: options.logDir,
       ICP_ENV: options.isDev ? 'dev' : 'prod',
+      // AUD-06：后端守护据此检测 Electron 异常退出（强杀/崩溃）并自行退出，避免残留 java.exe
+      ICP_PARENT_PID: String(process.pid),
     },
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],

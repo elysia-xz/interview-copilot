@@ -1,5 +1,8 @@
 # Interview Copilot ER 图（ER-DIAGRAM.md）
 
+> **V0.2 增量（2026-12-26）**：本文主体仍描述 V0.1 契约（已冻结的 V0.1 基线/交付文档）；V0.2 新增的数据表、API、错误码、权限与隐私变化见 [V0.2-IMPLEMENTATION.md](./V0.2-IMPLEMENTATION.md) 与 ADR-021～026。
+
+
 | 项目 | 内容 |
 |---|---|
 | 文档名称 | ER-DIAGRAM.md — Interview Copilot 实体关系图 |

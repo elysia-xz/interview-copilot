@@ -5821,3 +5821,39 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 ## 未关闭项
 
 AUD-04 主交付文档 V0.2 同步；AUD-05 V0.1.0→V10 升级迁移测试；AUD-06 异常退出 Java 进程清理验证；AUD-09 日志自动扫描测试/训练记录页专属 E2E。外部：D10 真实 STT 供应商与数据政策、真实麦克风手工验收、0.2.0 版本提升/安装包构建。
+---
+---
+
+# 批次 88：发布前审查整改第二轮（AUD-04 / AUD-05 / AUD-06，2026-12-26 下午）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 88） |
+| 执行日期 | 2026-12-26 |
+| 范围 | 文档增量同步、V0.1.0→V10 升级迁移测试、异常退出清理守护 |
+| 结论 | verify 8/8；后端 **730 passed**、前端 **492 passed**（44 文件）；typecheck 通过；bundle 1905.2/1910 KB；全量 E2E **39 passed / 1 skipped（6.0m，桌面空闲时）** |
+
+## 内容与证据
+
+| 审计项 | 处理 | 验证 |
+|---|---|---|
+| AUD-04 文档未同步 | 新增 `docs/V0.2-IMPLEMENTATION.md`；11 份 V0.1 交付文档顶部加 V0.2 增量指引；README 与 `使用说明.txt` 标注 V0.2 未发布；冻结基线未改 | 文档存在与指引；`git diff --name-only origin/main -- docs/_design-baseline.md` 为空 |
+| AUD-05 升级迁移 | `FlywayMigrationTest.upgradesFromV010DatabasePreservingExistingData`：先迁到目标 V2（V0.1.0）→ 写入旧会话/消息 + 改 app.theme=dark → 迁到 V10 → 旧数据/设置保留、13 个设置、新列/新表存在、新写入默认 DISCARD/voice_enabled=0 | `FlywayMigrationTest` 5 passed；verify 后端 730 passed |
+| AUD-06 强杀残留 | Electron spawn 后端注入 `ICP_PARENT_PID`；`ParentProcessWatchdog`（2s 轮询 ProcessHandle）→ 父进程消失 System.exit(0)；测试 `ParentProcessWatchdogTest`（3）；E2E `process-lifecycle.spec.ts` E2E-PROC-001（强杀真实 Electron 主进程 PID 后轮询监听后端端口的 java PID 消失） | 单测 3 passed；E2E-PROC-001 隔离 8.9s passed；全量 E2E 含其通过 |
+
+## 全量 E2E 复核
+
+- 2026-12-26 12:03–12:09，桌面空闲（前台 Program Manager，空闲内存约 3.8 GB）：**39 passed / 1 skipped（6.0m）**。含 FLOAT-003/004（12:08 前曾因全屏游戏占前台失败 2 例）、E2E-SEND-001、E2E-PROC-001 全部通过。跳过项为需真实 Key 的可选 `real-provider.spec.ts`。
+- 对照：11:45 全屏游戏 `AzurPromilia` 前台时同构建 FLOAT-003/004 失败；纯 Electron 探针（无本项目代码）在那种环境下 `alwaysOnTop:true` 后 `isAlwaysOnTop()` 仍 false → 环境性；未放宽断言。
+
+## 缺陷与修正
+
+| 编号 | 问题 | 处理 |
+|---|---|---|
+| D-171 | 首版升级测试把 `oldSession` 声明在 try 块内导致后续引用编译失败 | 提到 try 外；重跑 5 passed |
+| D-172 | 第一版“强杀 Electron 探针”用了 `app.process().pid`，并非真实 Electron 主进程 PID（electron PID 列表中没有它），因此“Java 残留”结论无效 | 改用 `app.evaluate(() => process.pid)` 取真实主进程 PID；修复后强杀该 PID → electron 进程全消失、java 在 1.5s 内消失；E2E-PROC-001 用同样方法自动化并通过 |
+| D-173 | `ParentProcessWatchdog.start()` 在触发退出后仍可重新启动 | 增加 `fired` 标志阻止重新启动；单测覆盖 |
+
+## 未执行/未关闭
+
+真实 STT 供应商与数据政策 D10（未批准）、真实麦克风打包环境手工验收、AUD-09（日志自动扫描测试、训练记录页专属 E2E）、0.2.0 版本提升与安装包构建/安装升级卸载测试；`app.spec` E2E-CHAT-002 一次无法解释的失败（未复现）。

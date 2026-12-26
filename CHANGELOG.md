@@ -11,12 +11,13 @@
 ## [Unreleased] — 计划 0.2.0（代码已收口，未发布）
 
 > 2026-12-25 收口说明：TASK-065～091 的代码与自动化门禁通过（verify 8/8、后端 726、前端 486、全量 E2E 37 passed / 1 skipped）。
-> 2026-12-26 发布前只读审查整改：修复 AUD-01 发送竞态、补 STT 供应商设置界面（AUD-02）、加固 E2E 等待条件；verify 8/8、后端 726、前端 492（44 文件），全量 E2E 见 `docs/reports/TEST-REPORT-V0.1.md` 批次 87。
+> 2026-12-26 发布前只读审查整改：修复 AUD-01 发送竞态、补 STT 供应商设置界面（AUD-02）、加固 E2E 等待条件；第二轮补文档增量同步（AUD-04）、V0.1→V10 升级迁移测试（AUD-05）、强杀 Electron 后 Java 残留守护（AUD-06）。verify 8/8、后端 730、前端 492（44 文件）；全量 E2E 结果见 `docs/reports/TEST-REPORT-V0.1.md` 批次 87/88。
 > **尚未发布 0.2.0**：真实 STT 供应商验证/数据政策（D10）与打包环境真实麦克风手工验收待执行；版本号尚未提升，安装包未构建。
 > 详见 `docs/reports/ACCEPTANCE-0.2.0.md`。
 
 ### Added（新增）
 
+- **V0.2 实现增量文档（AUD-04，2026-12-26）**：新增 `docs/V0.2-IMPLEMENTATION.md`，汇总 V0.2 的迁移 V3～V10、新表/列、全部新 API 与错误码、设置/系统属性、前端路由与组件、STT 隐私边界。11 份 V0.1 交付文档（API/DATABASE/SECURITY/ARCHITECTURE/PRD/ELECTRON/DEVELOPMENT/DEPLOYMENT/AI-INTEGRATION/ER-DIAGRAM/TEST-PLAN）顶部加「V0.2 增量」指引；README 与 `使用说明.txt` 标注 V0.2 未发布。冻结基线 `_design-baseline.md` 未改。
 - **STT 语音供应商设置界面（AUD-02 / 2026-12-26）**：设置页新增「STT 语音供应商」区（`SttProviderSettings.vue`）：列表只显示 Key 是否已配置与末 4 位、新增/编辑（code 创建后只读、Key 留空不覆盖）/测试连通/启用停用/删除（确认后调用 DELETE，凭据与供应商一并清理）；测试只调用 `/stt/providers/{id}/test`（上游 `GET /models`，不上传音频、不产生转写费用）；保存后立即清除表单中的明文 Key。复用既有 `/stt/providers` API，无新增后端接口。
 - **历史训练记录与对比（TASK-090）**：后端新增 `GET /interview/sessions`（按开始时间倒序的训练历史，含角色、评价轮次、是否已有报告）与 `GET /interview/sessions/compare?left&right`（并列返回两份报告 + “不计算分数差值、不绘制进步曲线”说明；缺失/已删除记录 404）。前端新增 `/training-history`「训练记录」页：历史列表、生成评价、查看单场报告、选择训练 A/B 并列对比（两列展示盲区/缺口/建议/下一轮主题及原话）。删除会话后历史不残留，评价级联删除。
 - **训练报告与建议（TASK-089）**：新增 `GET /interview/sessions/{id}/report`，基于已保存评价与回答原话确定性生成单场报告：分组评价；盲区仅来自实际低分（≤2）维度并带原话证据；缺口来自拒评维度或未覆盖岗位要求；按顺序给出具体主题+动作+原因的建议；下一轮主题优先岗位要求技能（MUST→NICE 顺序）。空场次/有回答未评价给出明确提示且不编造；无总分、百分比或趋势。评价引擎基线校准（项目表达/逻辑基础分 2→1）使低分可达，同时保持“有分必有原话引用”。
@@ -41,6 +42,8 @@
 
 ### Fixed（修复）
 
+- **Electron 崩溃/被强杀后 Java 后端成为孤儿进程（AUD-06，2026-12-26）**：正常退出走 `before-quit → /admin/shutdown → taskkill`，异常退出则无清理。Electron spawn 后端时注入 `ICP_PARENT_PID`（`electron/main/backend/java-process.ts`）；后端启动类在 `SpringApplication.run` 后启动 `ParentProcessWatchdog`（2s 轮询 `ProcessHandle.of(pid).isAlive()`；父进程消失 → `System.exit(0)` 触发 Spring shutdown hook 释放 SQLite/端口）；独立 `java -jar` 无该变量，行为不变。新增 `ParentProcessWatchdogTest`（3）与 `e2e/specs/process-lifecycle.spec.ts` E2E-PROC-001（强杀真实 Electron 主进程后 Java 在 15s 内退出；实测 8.9s passed）。
+- **V0.1.0 数据库升级到 V10 的迁移未验证（AUD-05，2026-12-26）**：`FlywayMigrationTest.upgradesFromV010DatabasePreservingExistingData`：先把临时库迁到 `target=2`（= V0.1.0 的 V1+V2）→ 写入旧 chat_session/chat_message 并修改 app.theme=dark → 迁移到最新 V10 → 断言旧会话/消息/用户设置保留、app_setting 恰 13 项且 `privacy.voiceInputEnabled='false'`、旧 chat_session 新列为 NULL、`interview_session` 5 个新列、`interview_evaluation.user_role`、新表可写入、升级后新面试会话默认 `DISCARD`、`voice_enabled=0`。
 - **启动/刷新后立即发送会丢掉提问（AUD-01，P1）**：模型列表尚在加载时 `ChatView.onSend` 看到 `selection=null`，只弹“请先在供应商页配置…”并 `return`，而 `ChatInput` 已在 emit 前清空输入框，问题静默丢失。现 `onSend` 会等待首屏供应商/模型加载完成后再判定，仍无可用模型时用 `restoreText()` 把未被受理的提问回填输入框（不覆盖用户新输入）；新增 `views.test.ts` 2 个确定性回归测试（延迟 `/models`、无模型回填）与 `e2e/specs/send-readiness.spec.ts`（延迟首个 `/models` 1.5s 后立即发送仍成功）。
 - **E2E 偶发失败加固（AUD-03）**：`stub-ai` 对“长回答测试”以 ~120ms 间隔保持流打开约 6 秒（E2E-CHAT-002 停止按钮才可稳定观察）；`floating-ipc` 的置顶断言改为 `expect.poll`；新增 `E2E-SEND-001` 覆盖 AUD-01。
 - **渲染层 bundle 总预算 1900 → 1910 KB（显式调整，2026-12-26）**：AUD-02 的 STT 设置界面使合计 1905.2 KB。单文件预算不变，合计预算 +10 KB（+0.5%）并记录于 `docs/reports/ACCEPTANCE-0.2.0.md`；后续前端新增功能须先做体积优化。

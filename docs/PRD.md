@@ -1,5 +1,8 @@
 # Interview Copilot 产品需求文档（PRD）
 
+> **V0.2 增量（2026-12-26）**：本文主体仍描述 V0.1 契约（已冻结的 V0.1 基线/交付文档）；V0.2 新增的数据表、API、错误码、权限与隐私变化见 [V0.2-IMPLEMENTATION.md](./V0.2-IMPLEMENTATION.md) 与 ADR-021～026。
+
+
 > 本文档定义 Interview Copilot V0.1 的产品需求，服从 [`docs/_design-baseline.md`](./_design-baseline.md)（唯一事实来源）。文中出现的端口、路径、版本、表名、API、错误码、IPC 通道、环境变量、任务 ID 均与基线逐字一致；基线未覆盖而本文确需补充的细节，一律以 `> 设计补充：…` 标注，不构成对基线的偏离。如与基线冲突，以基线为准，并按基线 §14 登记 ADR 后同步修订本文。引用约定：本文中"基线 §x"指 `_design-baseline.md`；"本文 §x"或未加"基线"限定的 §x 指本 PRD 章节。
 
 | 项目 | 内容 |

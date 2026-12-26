@@ -6,6 +6,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
+import com.interviewcopilot.common.runtime.ParentProcessWatchdog;
+
 /**
  * Interview Copilot 本地后端服务启动类。
  *
@@ -27,5 +29,23 @@ public class InterviewCopilotApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(InterviewCopilotApplication.class, args);
+        startParentWatchdog();
+    }
+
+    /**
+     * AUD-06：由 Electron 主进程通过 {@code ICP_PARENT_PID} 启用。Electron 崩溃/被强杀时
+     * 子进程不会收到正常 shutdown 请求，这里检测到父进程消失后退出 JVM（触发 Spring shutdown hook），
+     * 避免残留旧 java.exe 继续占用端口与 SQLite 句柄。独立运行后端时无此变量，行为不变。
+     */
+    private static void startParentWatchdog() {
+        long parentPid = ParentProcessWatchdog.parseParentPid(
+                System.getenv(ParentProcessWatchdog.ENV_PARENT_PID));
+        if (parentPid <= 0) {
+            return;
+        }
+        new ParentProcessWatchdog(parentPid, 2_000L,
+                pid -> ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false),
+                () -> System.exit(0))
+                .start();
     }
 }

@@ -76,3 +76,16 @@ TASK-065～091 的代码与自动化门禁已收口；**V0.2 尚未达到正式�
 | 体积门禁 | STT 设置界面使合计 1905.2 KB；**总预算 1900 → 1910 KB（+0.5%）**，单文件预算不变；`scripts/check-bundle-size.mjs` 注释说明，`docs/PROJECT-STATUS.md` 与 CHANGELOG 记录 | `verify` 8/8 PASS（后端 726、前端 492 / 44 文件） |
 
 仍待处理（审查未关闭项）：AUD-04 主交付文档未随 V0.2 更新（API/DATABASE/SECURITY/ARCHITECTURE/PRD/ELECTRON 等仍是 V0.1；README/使用说明仍 0.1.0）；AUD-05 V0.1.0→V10 升级迁移测试缺失；AUD-06 异常退出 Java 残留未验证；AUD-09 日志自动扫描测试/训练记录页专属 E2E 缺失；以及外部验收（真实 STT 供应商/D10、真实麦克风）与 0.2.0 版本提升/安装包构建。
+
+### 7.1 第二轮整改（2026-12-26 下午）
+
+| 审计项 | 处理 | 验证 |
+|---|---|---|
+| AUD-04 主交付文档未同步 | 新增 `docs/V0.2-IMPLEMENTATION.md`（V3～V10 迁移、全部新 API/错误码/设置/系统属性、前端路由/组件、STT 隐私边界、限制）；11 份 V0.1 交付文档（API/DATABASE/SECURITY/ARCHITECTURE/PRD/ELECTRON/DEVELOPMENT/DEPLOYMENT/AI-INTEGRATION/ER-DIAGRAM/TEST-PLAN）顶部加「V0.2 增量」指引；README 与 `使用说明.txt` 标注 V0.2 未发布。**冻结基线 `_design-baseline.md` 未改动** | 文件存在 + 各文档顶部指引；`git diff --name-only` 确认基线无变化 |
+| AUD-05 V0.1.0→V10 升级迁移未测 | `FlywayMigrationTest.upgradesFromV010DatabasePreservingExistingData`：临时库先迁到 `target=2`（V0.1.0 的 V1+V2）→ 写入旧会话/消息并把 `app.theme` 改为 dark → 迁移到最新 V10 → 断言旧数据与用户设置保留、`app_setting` 恰 13 项、`privacy.voiceInputEnabled=false`、chat_session 新列 NULL、interview_session 5 个新列、`interview_evaluation.user_role`、新表可写、升级后新面试会话默认 DISCARD/voice_enabled=0 | `FlywayMigrationTest` 5 tests passed（含新用例） |
+| AUD-06 异常退出 Java 残留未验证 | Electron spawn 后端注入 `ICP_PARENT_PID`；后端 `InterviewCopilotApplication` 在启动后启动 `ParentProcessWatchdog`（2s 轮询父进程是否存活 → 消失则 `System.exit(0)` 触发 Spring shutdown hook 释放 SQLite/端口）；独立 java -jar 不启用。新增 `ParentProcessWatchdogTest`（3）与 `e2e/specs/process-lifecycle.spec.ts` E2E-PROC-001（用 `app.evaluate(() => process.pid)` 拿真实 Electron 主进程 PID 后 `SIGKILL`，轮询监听后端端口的 java PID 应消失） | 单测 3 passed；E2E-PROC-001 隔离通过（8.9s）；全量 E2E 中通过 |
+| 最终门禁 | `npm run verify` 8/8：后端 **730 passed**、前端 **492 passed**（44 文件）、typecheck 通过、bundle **1905.2 KB / 1910 KB**；全量 E2E（桌面空闲、前台为 Program Manager）：**39 passed / 1 skipped（6.0m）**（跳过项为需真实 Key 的可选 real-provider；含 FLOAT-003/004、E2E-SEND-001、E2E-PROC-001 全部通过） | 见 `TEST-REPORT-V0.1.md` 批次 88 |
+
+**环境性失败复核**：同日有全屏游戏占用前台时，全量 E2E 的 FLOAT-003/004 失败（`isAlwaysOnTop()` 恒 false）；纯 Electron 探针（无本项目代码）同样复现，游戏退出后同一构建全量 39 passed / 1 skipped → 判定环境性，已记录，未放宽断言。
+
+**仍待（外部/未做）**：真实 STT 供应商验证与数据政策（D10）未确认；真实麦克风打包环境手工验收未做；AUD-09 日志自动扫描测试/训练记录页专属 E2E；0.2.0 版本号提升、安装包构建与安装/升级/卸载测试；`app.spec` 此前一次无法解释的 `E2E-CHAT-002` 失败（点击等待超时、快照显示设置页；未复现）保留待查。
