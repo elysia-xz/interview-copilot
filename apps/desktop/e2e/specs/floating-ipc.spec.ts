@@ -84,27 +84,35 @@ test.describe('E2E-FLOAT-003 透明度与置顶', () => {
 
     // 置顶：开启后悬浮窗 isAlwaysOnTop 为真，主窗口不受影响
     await callIpc(page, 'setAlwaysOnTop', { enabled: true })
-    const flags = await app.evaluate(async ({ BrowserWindow }) => {
-      const floating = BrowserWindow.getAllWindows().find((item) =>
-        item.webContents.getURL().includes('#/floating'),
-      )
-      const main = BrowserWindow.getAllWindows().find(
-        (item) => !item.webContents.getURL().includes('#/floating'),
-      )
-      return { floating: floating?.isAlwaysOnTop() ?? null, main: main?.isAlwaysOnTop() ?? null }
-    })
-    expect(flags.floating).toBe(true)
-    expect(flags.main).toBe(false)
+    // Windows 上原生置顶标记可能稍后才可读：用轮询而不是 IPC 返回后立刻断言
+    const readFlags = (): Promise<{ floating: boolean | null; main: boolean | null }> =>
+      app.evaluate(async ({ BrowserWindow }) => {
+        const floating = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('#/floating'),
+        )
+        const main = BrowserWindow.getAllWindows().find(
+          (item) => !item.webContents.getURL().includes('#/floating'),
+        )
+        return {
+          floating: floating?.isAlwaysOnTop() ?? null,
+          main: main?.isAlwaysOnTop() ?? null,
+        }
+      })
+    await expect.poll(async () => (await readFlags()).floating).toBe(true)
+    expect((await readFlags()).main).toBe(false)
 
     // 关闭置顶
     await callIpc(page, 'setAlwaysOnTop', { enabled: false })
-    const off = await app.evaluate(async ({ BrowserWindow }) => {
-      const floating = BrowserWindow.getAllWindows().find((item) =>
-        item.webContents.getURL().includes('#/floating'),
+    await expect
+      .poll(async () =>
+        app.evaluate(async ({ BrowserWindow }) => {
+          const floating = BrowserWindow.getAllWindows().find((item) =>
+            item.webContents.getURL().includes('#/floating'),
+          )
+          return floating?.isAlwaysOnTop() ?? null
+        }),
       )
-      return floating?.isAlwaysOnTop() ?? null
-    })
-    expect(off).toBe(false)
+      .toBe(false)
   })
 
   test('E2E-FLOAT-004 重启后按设置恢复透明度与置顶', async () => {

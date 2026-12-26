@@ -29,8 +29,15 @@ const FILE_BUDGETS = [
   { match: /^vendor-misc-.*\.js$/, maxKb: 260 * scale, label: '其它三方依赖' },
 ]
 
-/** 全部资源合计上限（KB），含 CSS。 */
-const TOTAL_BUDGET_KB = 1900
+/**
+ * 全部资源合计上限（KB），含 CSS。
+ *
+ * 2026-12-26（V0.2 收口）：按发布前审查 AUD-02 新增「STT 语音供应商」设置界面
+ * （SettingsView + SttProviderSettings，约 +12.4 KB）。单文件预算不变；
+ * 合计预算由 1900 调整为 1910（+0.5%）并记录在 docs/reports/ACCEPTANCE-0.2.0.md，
+ * 这是显式的门禁调整而非静默超限。后续如再新增前端功能应先做体积优化。
+ */
+const TOTAL_BUDGET_KB = 1910
 
 function kb(bytes) {
   return Math.round((bytes / 1024) * 10) / 10

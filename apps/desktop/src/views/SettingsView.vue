@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import ErrorNotice from '../components/common/ErrorNotice.vue'
 import ShortcutSettings from '../components/settings/ShortcutSettings.vue'
+import SttProviderSettings from '../components/settings/SttProviderSettings.vue'
 import { createThemeController } from '../composables/useThemeController'
 import { normalizeThemePreference, type ThemePreference } from '../services/theme'
 import { present, type PresentedError } from '../composables/useErrorHandler'
@@ -174,6 +175,12 @@ function onRetry(): void {
           </span>
         </div>
         <TraySettings />
+      </section>
+
+      <!-- STT 语音供应商（AUD-02）：与 AI 供应商分开配置，Key 只进本机凭据库 -->
+      <section class="settings-group">
+        <h3>STT 语音供应商</h3>
+        <SttProviderSettings />
       </section>
 
       <!-- 悬浮窗 -->

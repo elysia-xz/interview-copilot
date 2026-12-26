@@ -132,7 +132,7 @@ test.describe('E2E-CHAT 问答链路', () => {
     await page.reload()
     await page.waitForLoadState('domcontentloaded')
 
-    // 断开上游：让流保持打开，便于验证停止
+    // 桩对“长回答测试”保持流打开（约 6 秒），保证「停止」按钮可被观察到
     const textarea = page.locator('textarea').first()
     await textarea.fill('长回答测试')
     await page.getByRole('button', { name: '发送' }).click()

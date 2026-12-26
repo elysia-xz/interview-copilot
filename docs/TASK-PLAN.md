@@ -3135,7 +3135,9 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 | TASK-090 | 历史训练记录与对比 | P7 | **DONE（代码；2026-12-25）** |
 | TASK-091 | 端到端、安全、隐私与版本验收 | 收口 | **自动化收口 DONE（2026-12-25）；外部验收待执行**（真实 STT 供应商/数据政策 D10、真实麦克风手工验收、0.2.0 版本提升与发布） |
 
-**统计**：DONE 27（代码/自动化收口）/ 发布前外部验收待执行 3 项（共 27）。更正：任务表实际为 TASK-065～091 共 27 项；此前沿用 R2 的“共 22 项”（070–091 口径）合计有误，现按表内实际行数口径统计。
+**统计**：DONE 27（代码/自动化收口）/ 发布前外部验收待执行 3 项（共 27）。
+
+> 2026-12-26 发布前审查整改：AUD-01 发送竞态已修复并补单测/E2E；AUD-02 STT 供应商设置界面已补（SttProviderSettings.vue，4 单测）；E2E 用例加固并新增 E2E-SEND-001；bundle 总预算 1900→1910 KB（显式 +10KB）。仍待：AUD-04 文档同步、AUD-05 升级迁移测试、AUD-06 异常退出验证、AUD-09；以及 D10 真实 STT、真实麦克风与 0.2.0 构建。详见 docs/reports/ACCEPTANCE-0.2.0.md 第 7 节。更正：任务表实际为 TASK-065～091 共 27 项；此前沿用 R2 的“共 22 项”（070–091 口径）合计有误，现按表内实际行数口径统计。
 
 > 迁移版本说明（2026-12-24）：TASK-071 新增 `V5__v02_jd_parse_prompt.sql`（`JD_PARSE`）；TASK-077 新增 `V6__v02_evidence_qa_prompt.sql`（`QA_EVIDENCE`）；TASK-081 新增 `V7__v02_interview_role_model.sql`（`interview_session` 加 `user_role`/`ai_persona`/`transcript_retention`/`voice_enabled`）。`stt_provider_id` 列由 TASK-084 的 V8 与 `stt_provider` 表一起新增（SQLite 不允许外键指向尚不存在的表，否则删除 `chat_session` 级联时会失败）；后续 V0.2 迁移版本号从 V8 起顺延。TASK-082 不新增迁移（计划由匹配 focus 确定性生成，进度从 `chat_message` 推导）；TASK-084 新增 `V8__v02_stt_provider_and_voice.sql`（`stt_provider`、`interview_session.stt_provider_id`、`voice_utterance`——后两者与 V8 表一起创建，`TASK-085` 直接使用 V8 结构）。
 
@@ -3565,7 +3567,7 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [x] 卸载/复位停止音轨并关闭指示
   - [x] 真实麦克风仅打包环境手工验收（本轮用假 MediaRecorder 走通真实前端+后端+本地桩上游链路）
 - **测试**：`voice-input.test.ts`（9）、`media-permission.test.ts`（3）、`e2e/specs/voice.spec.ts`（1 passed）；后端 709 passed、前端 483 passed、`verify` 8/8。
-- **未执行项**：真实麦克风录音（打包环境手工验收，参照 `docs/reports/VOICE-MANUAL-ACCEPTANCE.md` 待补）；真实 STT 供应商（无 Key/D10 未确认）；设置页「语音功能总开关」（默认关，属 TASK-087）；STT 供应商配置 UI（本任务未提供设置页，API 已具备 TASK-084）。
+- **未执行项**：真实麦克风录音（打包环境手工验收，参照 `docs/reports/VOICE-MANUAL-ACCEPTANCE.md` 待补）；真实 STT 供应商（无 Key/D10 未确认）；设置页「语音功能总开关」（默认关，属 TASK-087）；STT 供应商配置 UI（2026-12-26 已补：`SttProviderSettings.vue`，见 `docs/reports/ACCEPTANCE-0.2.0.md` 第 7 节）。
 - **证据**：`TEST-REPORT-V0.1.md` 批次 81。
 
 ## B.19 TASK-087 完整任务卡（代码已完成）

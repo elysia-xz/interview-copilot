@@ -11,11 +11,13 @@
 ## [Unreleased] — 计划 0.2.0（代码已收口，未发布）
 
 > 2026-12-25 收口说明：TASK-065～091 的代码与自动化门禁通过（verify 8/8、后端 726、前端 486、全量 E2E 37 passed / 1 skipped）。
+> 2026-12-26 发布前只读审查整改：修复 AUD-01 发送竞态、补 STT 供应商设置界面（AUD-02）、加固 E2E 等待条件；verify 8/8、后端 726、前端 492（44 文件），全量 E2E 见 `docs/reports/TEST-REPORT-V0.1.md` 批次 87。
 > **尚未发布 0.2.0**：真实 STT 供应商验证/数据政策（D10）与打包环境真实麦克风手工验收待执行；版本号尚未提升，安装包未构建。
 > 详见 `docs/reports/ACCEPTANCE-0.2.0.md`。
 
 ### Added（新增）
 
+- **STT 语音供应商设置界面（AUD-02 / 2026-12-26）**：设置页新增「STT 语音供应商」区（`SttProviderSettings.vue`）：列表只显示 Key 是否已配置与末 4 位、新增/编辑（code 创建后只读、Key 留空不覆盖）/测试连通/启用停用/删除（确认后调用 DELETE，凭据与供应商一并清理）；测试只调用 `/stt/providers/{id}/test`（上游 `GET /models`，不上传音频、不产生转写费用）；保存后立即清除表单中的明文 Key。复用既有 `/stt/providers` API，无新增后端接口。
 - **历史训练记录与对比（TASK-090）**：后端新增 `GET /interview/sessions`（按开始时间倒序的训练历史，含角色、评价轮次、是否已有报告）与 `GET /interview/sessions/compare?left&right`（并列返回两份报告 + “不计算分数差值、不绘制进步曲线”说明；缺失/已删除记录 404）。前端新增 `/training-history`「训练记录」页：历史列表、生成评价、查看单场报告、选择训练 A/B 并列对比（两列展示盲区/缺口/建议/下一轮主题及原话）。删除会话后历史不残留，评价级联删除。
 - **训练报告与建议（TASK-089）**：新增 `GET /interview/sessions/{id}/report`，基于已保存评价与回答原话确定性生成单场报告：分组评价；盲区仅来自实际低分（≤2）维度并带原话证据；缺口来自拒评维度或未覆盖岗位要求；按顺序给出具体主题+动作+原因的建议；下一轮主题优先岗位要求技能（MUST→NICE 顺序）。空场次/有回答未评价给出明确提示且不编造；无总分、百分比或趋势。评价引擎基线校准（项目表达/逻辑基础分 2→1）使低分可达，同时保持“有分必有原话引用”。
 - **双角色证据化评价（TASK-088）**：V10 给 `interview_evaluation` 增加 `user_role` 快照列；新增 `POST /interview/sessions/{id}/evaluations`，确定性评价最近一条“候选人式回答”（CANDIDATE → `user` 消息/我（候选人）；INTERVIEWER → `assistant` 消息/AI（模拟我））。五维度（技术准确性/技术深度/项目表达/逻辑清晰/JD 覆盖）各给 1–5 分或拒评（null）；每个有分数的维度必须带**逐字来自回答的原话 `quote`**，无依据不给分；全部无依据时 `refused=true`。不调用模型、不输出总分或百分比；同题重复评价全量替换（幂等）；无回答 400、面试不存在 404。迁移脚本排序测试改为按版本号数值排序以兼容 V10。
@@ -38,6 +40,10 @@
 - **岗位 JD 智能解析（TASK-071）**：新增 `POST /jobs/{id}/parse`，从 JD 原文抽取必备/加分/经验/领域/软技能五类要求，并回填年限、职级、领域；结果先经严格 JSON schema 校验，失败置 `parse_status=FAILED` 且不写半成品；重解析只替换待确认要求，保留用户已确认/已拒绝项；不写入任何个人资料表。新增内置提示词 `JD_PARSE`（V5 迁移）。
 
 ### Fixed（修复）
+
+- **启动/刷新后立即发送会丢掉提问（AUD-01，P1）**：模型列表尚在加载时 `ChatView.onSend` 看到 `selection=null`，只弹“请先在供应商页配置…”并 `return`，而 `ChatInput` 已在 emit 前清空输入框，问题静默丢失。现 `onSend` 会等待首屏供应商/模型加载完成后再判定，仍无可用模型时用 `restoreText()` 把未被受理的提问回填输入框（不覆盖用户新输入）；新增 `views.test.ts` 2 个确定性回归测试（延迟 `/models`、无模型回填）与 `e2e/specs/send-readiness.spec.ts`（延迟首个 `/models` 1.5s 后立即发送仍成功）。
+- **E2E 偶发失败加固（AUD-03）**：`stub-ai` 对“长回答测试”以 ~120ms 间隔保持流打开约 6 秒（E2E-CHAT-002 停止按钮才可稳定观察）；`floating-ipc` 的置顶断言改为 `expect.poll`；新增 `E2E-SEND-001` 覆盖 AUD-01。
+- **渲染层 bundle 总预算 1900 → 1910 KB（显式调整，2026-12-26）**：AUD-02 的 STT 设置界面使合计 1905.2 KB。单文件预算不变，合计预算 +10 KB（+0.5%）并记录于 `docs/reports/ACCEPTANCE-0.2.0.md`；后续前端新增功能须先做体积优化。
 
 - **前端测试配置在 Vitest 5 下失效导致偶发超时**（D-145）：`test.poolOptions` 已被移除，并发限制未生效，Windows 慢机下一次 `verify` 会因 37 个 worker 启动高峰让动态 import 页面测试超时；改用顶层 `maxWorkers/minWorkers` 并把 `testTimeout` 上调到 30s。
 - **简历/JD 解析报「尚未设置默认模型」**（D-143）：通过供应商页配置供应商、模型并设为默认（`ai_model.is_default=1`）后，解析仍要求手工写入 `app_setting` 的 `ai.defaultProviderId`/`ai.defaultModelKey`，而界面从未写入这两个设置项，导致正常用户配置后无法解析。现新增默认模型选择：全局设置均未配置时，回退到启用模型（优先 `is_default`，否则首个可用模型），与问答页选择链一致；简历解析与 JD 解析共用。

@@ -32,6 +32,9 @@ const settingsStore = useSettingsStore()
 const { streaming: _streaming } = storeToRefs(sessionStore)
 
 const chat = useSseChat()
+const chatInputRef = ref<{ restoreText?: (value: string) => void } | null>(null)
+/** 首屏供应商/模型加载的共享 Promise：发送时若模型尚未就绪，等待它完成后再判定。 */
+let providersBootstrap: Promise<void> | null = null
 
 /** 流式错误 → 统一展示模型（TASK-036）：保留已生成内容，仅追加错误条。 */
 const errorDismissed = ref(false)
@@ -107,8 +110,11 @@ async function loadContextOptions(): Promise<void> {
 }
 
 onMounted(async () => {
-  await ensureProvidersLoaded()
-  pickDefaultSelection()
+  providersBootstrap = (async () => {
+    await ensureProvidersLoaded()
+    pickDefaultSelection()
+  })()
+  await providersBootstrap
   await syncSessionMessages(sessionStore.currentSessionId)
   void loadContextOptions()
 })
@@ -208,7 +214,22 @@ watch(
 
 async function onSend(question: string): Promise<void> {
   if (!selection.value) {
+    // AUD-01：启动/刷新后模型列表可能仍在加载。先等首屏加载完成，不能把“还在加载”误判成“未配置供应商”。
+    try {
+      if (providersBootstrap) {
+        await providersBootstrap
+      }
+    } catch {
+      // 加载失败：下面统一按无可用模型处理
+    }
+    if (!selection.value) {
+      pickDefaultSelection()
+    }
+  }
+  if (!selection.value) {
     ElMessage.warning('请先在「供应商」页配置并启用一个 AI 供应商与模型')
+    // 输入框在 emit('send') 前已清空：未受理的提问必须回填，避免用户输入丢失（AUD-01）
+    chatInputRef.value?.restoreText?.(question)
     return
   }
   sessionStore.setStreaming(true)
@@ -406,6 +427,7 @@ async function onRetry(): Promise<void> {
     </div>
 
     <ChatInput
+      ref="chatInputRef"
       :streaming="chat.isStreaming.value"
       :disabled="!ui.isBackendReady"
       @send="onSend"

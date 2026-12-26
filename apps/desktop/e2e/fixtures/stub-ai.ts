@@ -191,6 +191,43 @@ export async function startStubAi(): Promise<StubAi> {
         } else if (requestBody.includes('RESUME_DATA_START')) {
           chunks = [RESUME_PARSE_RESPONSE]
         }
+        if (requestBody.includes('长回答测试')) {
+          // E2E-CHAT-002：停止按钮用例需要一个“保持打开”的流。
+          // 以 ~120ms 间隔持续输出约 6 秒，保证测试能看到「停止」并点击；连接断开时立刻停止计时器。
+          let sent = 0
+          const total = 50
+          let timer: NodeJS.Timeout | null = null
+          const stopTimer = (): void => {
+            if (timer) {
+              clearInterval(timer)
+              timer = null
+            }
+          }
+          response.on('close', stopTimer)
+          timer = setInterval(() => {
+            if (response.writableEnded || response.destroyed) {
+              stopTimer()
+              return
+            }
+            sent += 1
+            if (sent >= total) {
+              stopTimer()
+              response.write(
+                `data: ${JSON.stringify({
+                  choices: [{ delta: {}, finish_reason: 'stop' }],
+                  usage: { prompt_tokens: 12, completion_tokens: 8 },
+                })}\n\n`,
+              )
+              response.write('data: [DONE]\n\n')
+              response.end()
+              return
+            }
+            response.write(
+              `data: ${JSON.stringify({ choices: [{ delta: { content: CHUNKS[sent % CHUNKS.length] } }] })}\n\n`,
+            )
+          }, 120)
+          return
+        }
         for (const chunk of chunks) {
           response.write(
             `data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`,

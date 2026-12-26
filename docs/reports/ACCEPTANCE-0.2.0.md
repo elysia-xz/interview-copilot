@@ -63,3 +63,16 @@ C1–C5 细节：`AnswerVerifierTest`（16）、`AnswerVerificationServiceTest`�
 ## 6. 结论
 
 TASK-065～091 的代码与自动化门禁已收口；**V0.2 尚未达到正式发布条件**：真实 STT 供应商验证/数据政策（D10）与打包环境真实麦克风手工验收未完成，版本号提升与 0.2.0 安装包构建未执行。待这两项外部/手工验收通过后，再提升版本、构建并归档发布证据。
+
+## 7. 发布前只读审查整改（2026-12-26）
+
+2026-12-26 00:15–00:40 的只读审查确认：无 P0；1 个已复现 P1 发送竞态（AUD-01）；STT 供应商没有配置界面（AUD-02，P1，若语音属于对外能力）；E2E 不稳定（AUD-03）。本次整改：
+
+| 审计项 | 处理 | 验证 |
+|---|---|---|
+| AUD-01 发送竞态 | `ChatView.onSend` 等待首屏供应商/模型加载完成后再判定；仍无模型时 `ChatInput.restoreText()` 回填未被受理的提问；`ChatInput` 暴露 `restoreText` | `views.test.ts` +2（延迟 /models 时发送会等待并最终发出；无模型时提示并回填）；`e2e/specs/send-readiness.spec.ts` E2E-SEND-001（延迟 1.5s 仍成功）通过 |
+| AUD-02 STT 供应商无 UI | 设置页新增「STT 语音供应商」区 + `components/settings/SttProviderSettings.vue`：列表（仅末 4 位 keyHint）、新增/编辑（code 只读、留空 Key 不覆盖）、测试连通（仅 `/stt/providers/{id}/test`）、启用/停用、删除（window.confirm 后 DELETE）、保存后清空明文 Key；`stt-api.ts` 增加 create/update/delete/test 函数 | `stt-settings.test.ts` 4 例通过；无新增后端接口 |
+| AUD-03 E2E 不稳定 | `stub-ai.ts` 对“长回答测试”以 120ms 间隔保持流约 6s（停止按钮可稳定观察）；`floating-ipc.spec.ts` 置顶断言改 `expect.poll` | 整改后一次全量：**38 passed / 1 skipped**（5.2m，2026-12-26 11:18）；后一次全量 36 passed / 2 failed / 1 skipped，失败为 FLOAT-003/004，纯 Electron 探针（无本项目代码）复现 `isAlwaysOnTop()` 恒 false，当时前台为全屏游戏 AzurPromilia → 环境性失败，未改测试绕过 |
+| 体积门禁 | STT 设置界面使合计 1905.2 KB；**总预算 1900 → 1910 KB（+0.5%）**，单文件预算不变；`scripts/check-bundle-size.mjs` 注释说明，`docs/PROJECT-STATUS.md` 与 CHANGELOG 记录 | `verify` 8/8 PASS（后端 726、前端 492 / 44 文件） |
+
+仍待处理（审查未关闭项）：AUD-04 主交付文档未随 V0.2 更新（API/DATABASE/SECURITY/ARCHITECTURE/PRD/ELECTRON 等仍是 V0.1；README/使用说明仍 0.1.0）；AUD-05 V0.1.0→V10 升级迁移测试缺失；AUD-06 异常退出 Java 残留未验证；AUD-09 日志自动扫描测试/训练记录页专属 E2E 缺失；以及外部验收（真实 STT 供应商/D10、真实麦克风）与 0.2.0 版本提升/安装包构建。

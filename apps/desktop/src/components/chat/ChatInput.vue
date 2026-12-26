@@ -39,7 +39,17 @@ function stop(): void {
   emit('stop')
 }
 
-defineExpose({ text })
+/**
+ * 回填未受理的提问（AUD-01）：发送前输入框已清空，若父组件拒绝这次发送，
+ * 必须把文本还给用户，避免输入丢失。仅在输入框仍为空时回填，不覆盖用户新输入。
+ */
+function restoreText(value: string): void {
+  if (text.value.trim().length === 0) {
+    text.value = value
+  }
+}
+
+defineExpose({ text, restoreText })
 </script>
 
 <template>

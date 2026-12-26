@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { resetEndpointCache, setEndpointProvider } from '../src/services/http'
+import { useUiStore } from '../src/stores/ui'
 
 /**
  * 页面级行为测试（TASK-041）：ChatView / SettingsView 的空态、错误态与关键交互。
@@ -21,6 +22,18 @@ const routerPush = vi.fn()
 vi.mock('vue-router', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('vue-router')
   return { ...actual, useRouter: () => ({ push: routerPush }) }
+})
+
+// SettingsView 的子组件在页面级测试里不需要真实网络请求（其自身行为由 stt-settings.test.ts 覆盖）
+vi.mock('../src/components/settings/SttProviderSettings.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      setup() {
+        return () => h('div', { class: 'stt-settings-stub' })
+      },
+    }),
+  }
 })
 
 const Passthrough = defineComponent({
@@ -189,6 +202,157 @@ describe('UT-UITEST-001 ChatView 页面行为', () => {
     expect(context.text()).toContain('不发送简历全文')
     // 未选择简历 → 不显示“证据化问答已启用”标签
     expect(wrapper.find('[data-testid="evidence-mode-tag"]').exists()).toBe(false)
+  })
+
+  it('AUD-01：模型还在加载时发送会等加载完成后再发出，不误报“无可用模型”', async () => {
+    let releaseModels!: (value: Response) => void
+    const modelsResponse = new Promise<Response>((resolve) => {
+      releaseModels = resolve
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/models?enabledOnly=true')) {
+        return modelsResponse
+      }
+      if (url.endsWith('/providers')) {
+        return jsonResponse({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 1,
+                code: 'p1',
+                name: '测试供应商',
+                protocol: 'OPENAI_COMPATIBLE',
+                hasCredential: true,
+                enabled: true,
+              },
+            ],
+          },
+        })
+      }
+      if (url.includes('/chat/completions')) {
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.close()
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        )
+      }
+      return jsonResponse({ success: true, data: { items: [] } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    message.warning.mockClear()
+
+    const ChatView = (await import('../src/views/ChatView.vue')).default
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(ChatView, {
+      global: { components: { ...components, ...childStubs }, plugins: [pinia] },
+    })
+    useUiStore(pinia).setBackendStatus('READY')
+    // 首屏加载已开始，但模型列表响应仍未返回（模拟慢环境）
+    await flushPromises()
+    const textarea = wrapper.find('textarea.chat-input__field')
+    expect(textarea.exists()).toBe(true)
+    await textarea.setValue('问题')
+    const sendButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().replace(/\s+/g, '') === '发送')
+    expect(sendButton).toBeTruthy()
+    await sendButton!.trigger('click')
+    await flushPromises()
+
+    // 不得把“模型还在加载”误判成“未配置供应商”，也不得提前发出
+    expect(message.warning).not.toHaveBeenCalled()
+    expect(
+      fetchMock.mock.calls.some(([input]) => String(input).includes('/chat/completions')),
+    ).toBe(false)
+
+    releaseModels(
+      jsonResponse({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 10,
+              providerId: 1,
+              providerCode: 'p1',
+              providerName: '测试供应商',
+              protocol: 'OPENAI_COMPATIBLE',
+              modelKey: 'e2e-model',
+              displayName: '测试模型',
+              isDefault: true,
+              enabled: true,
+              sortOrder: 1,
+            },
+          ],
+        },
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(input).includes('/chat/completions')),
+      ).toBe(true)
+    })
+    expect(message.warning).not.toHaveBeenCalled()
+  })
+
+  it('AUD-01：仍无可用模型时拒绝发送、给出提示并把未被受理的问题回填输入框', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/providers')) {
+        return jsonResponse({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 1,
+                code: 'p1',
+                name: '测试供应商',
+                protocol: 'OPENAI_COMPATIBLE',
+                hasCredential: true,
+                enabled: true,
+              },
+            ],
+          },
+        })
+      }
+      if (url.includes('/models?enabledOnly=true')) {
+        return jsonResponse({ success: true, data: { items: [] } })
+      }
+      return jsonResponse({ success: true, data: { items: [] } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    message.warning.mockClear()
+
+    const ChatView = (await import('../src/views/ChatView.vue')).default
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(ChatView, {
+      global: { components: { ...components, ...childStubs }, plugins: [pinia] },
+    })
+    useUiStore(pinia).setBackendStatus('READY')
+    await flushPromises()
+    await flushPromises()
+    await wrapper.find('textarea.chat-input__field').setValue('问题')
+    const sendButton = wrapper
+      .findAll('button')
+      .find((button) => button.text().replace(/\s+/g, '') === '发送')
+    expect(sendButton).toBeTruthy()
+    await sendButton!.trigger('click')
+    await flushPromises()
+
+    expect(message.warning).toHaveBeenCalled()
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/chat/completions'))).toBe(
+      false,
+    )
+    // 输入框在 emit 前已清空 → 父组件拒绝后必须回填，不能让提问丢失
+    expect(
+      (wrapper.find('textarea.chat-input__field').element as HTMLTextAreaElement).value,
+    ).toBe('问题')
   })
 })
 

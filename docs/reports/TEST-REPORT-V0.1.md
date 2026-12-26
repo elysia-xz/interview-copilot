@@ -5790,3 +5790,34 @@ Windows 10 21H2、SmartScreen 实拦、真实 Anthropic/Gemini、真人键鼠、
 - 新增 `docs/reports/ACCEPTANCE-0.2.0.md`：防编造 10 场景到测试证据映射、语音 5 类降级与音频零落盘/留存两态证据、双角色与评价证据、安全红线核查、未达发布条件说明。
 - 版本：代码仍为 0.1.0；0.2.0 版本提升、安装包构建、发布归档未执行（待外部验收后）。
 - 已知缺口如实列出：设置页 STT 供应商 CRUD UI 未提供；日志自动扫描缺少测试；训练记录页未新增专属 E2E。
+---
+---
+
+# 批次 87：发布前只读审查整改（AUD-01 / AUD-02 / AUD-03，2026-12-26）
+
+| 项目 | 内容 |
+|---|---|
+| 报告 ID | TEST-REPORT-V0.1（批次 87） |
+| 执行日期 | 2026-12-26 |
+| 范围 | 00:15–00:40 只读审查发现问题的整改（非新功能） |
+| 结论 | verify 8/8；后端 726 passed；前端 492 passed（44 文件）；typecheck 通过。全量 E2E：整改后正常环境 38 passed / 1 skipped（5.2m）；随后在全屏游戏占用前台时 36 passed / 2 failed / 1 skipped（FLOAT-003/004，环境性，见下） |
+
+## 整改内容
+
+1. **AUD-01（P1）发送竞态**：`ChatView.onSend` 若 `selection` 为空，先等待首屏 `providersBootstrap`（`ensureProvidersLoaded`+`pickDefaultSelection`）完成；仍无模型才提示；`ChatInput` 暴露 `restoreText()`，`ChatView` 在拒绝发送时回填未被受理的问题（仅在输入框为空时，不覆盖用户新输入）。
+   - 新增单测（`views.test.ts`）：延迟 `/models` 时发送会等待并最终真正调用 `/chat/completions`（不误报）；无模型时提示且回填文本。
+   - 新增 E2E `send-readiness.spec.ts` E2E-SEND-001：用 `page.route` 延迟首个 `/models` 1.5s 后立即发送，回答出现且无“请先在供应商页配置”提示。通过。
+2. **AUD-02 STT 供应商无 UI**：新增 `components/settings/SttProviderSettings.vue` 并嵌入 `SettingsView` 的「STT 语音供应商」区；`stt-api.ts` 增加 create/update/delete/test。列表仅显示 Key 是否已配置与末 4 位；新增/编辑（code 创建后只读、留空 Key 不覆盖）；测试连通只调 `/stt/providers/{id}/test`；启用/停用；删除前 `window.confirm`。保存后清空明文 Key。新增 `stt-settings.test.ts` 4 例通过。无新增后端接口。
+3. **AUD-03 E2E 不稳**：`stub-ai.ts` 对“长回答测试”每 120ms 输出一次、保持流约 6 秒（连接断开清计时器）；`floating-ipc.spec.ts` 置顶断言由立即断言改为 `expect.poll`。
+4. **Bundle 总预算**：STT 设置界面使合计 1905.2 KB。`scripts/check-bundle-size.mjs` 总预算 1900→1910 KB（显式 +0.5%，单文件预算不变，已写明理由）；verify 通过。
+
+## 环境性 E2E 失败（未绕过）
+
+- 2026-12-26 11:45 全量重跑 36 passed / 2 failed / 1 skipped：`floating-ipc.spec.ts` FLOAT-003（置顶期望 true 实际 false，`expect.poll` 15s 仍 false）与 FLOAT-004（重启恢复 alwaysOnTop true 实际 false，透明度 0.7 正常）。
+- 诊断：`C:\icp-env\tmp\probe-electron-aot.cjs` 的纯 Electron 探针（无本项目代码，`BrowserWindow({alwaysOnTop:true})` 后 `setAlwaysOnTop(true)`/`isAlwaysOnTop()`）同样恒为 false；同时前台窗口为全屏游戏 `AzurPromilia`。隔离重跑 floating-ipc 亦失败（2 failed）。
+- 判定为**环境性**：全屏游戏占用前台时 Windows/Electron 的置顶 API 返回 false；同一代码在 11:18（无此环境）时全量 38 passed / 1 skipped。未修改断言标准去绕过。
+- 仍需：在不运行全屏游戏的桌面重新跑一次全量 E2E 以确认最终状态。
+
+## 未关闭项
+
+AUD-04 主交付文档 V0.2 同步；AUD-05 V0.1.0→V10 升级迁移测试；AUD-06 异常退出 Java 进程清理验证；AUD-09 日志自动扫描测试/训练记录页专属 E2E。外部：D10 真实 STT 供应商与数据政策、真实麦克风手工验收、0.2.0 版本提升/安装包构建。
