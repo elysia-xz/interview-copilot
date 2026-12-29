@@ -23,6 +23,8 @@ export const IPC = {
   windowOpenMain: 'icp:window:open-main',
   windowSetAlwaysOnTop: 'icp:window:set-always-on-top',
   windowSetOpacity: 'icp:window:set-opacity',
+  // TASK-092（V0.3 技术验证）：悬浮窗点击穿透开关与恢复
+  windowSetIgnoreMouseEvents: 'icp:window:set-ignore-mouse-events',
   // TASK-048：渲染层切换主题时同步主进程 nativeTheme（影响原生控件/滚动条）
   windowSetNativeTheme: 'icp:window:set-native-theme',
 
@@ -50,6 +52,7 @@ export const INVOKE_CHANNELS = [
   IPC.windowOpenMain,
   IPC.windowSetAlwaysOnTop,
   IPC.windowSetOpacity,
+  IPC.windowSetIgnoreMouseEvents,
   IPC.windowSetNativeTheme,
   IPC.shortcutList,
   IPC.shortcutUpdate,
@@ -126,6 +129,20 @@ export interface OpacityResult {
   opacity: number
 }
 
+/** TASK-092：仅悬浮窗生效；ignore=false 恢复鼠标交互。 */
+export interface SetIgnoreMouseEventsPayload {
+  ignore: boolean
+}
+
+export interface IgnoreMouseEventsResult {
+  ok: boolean
+  ignore?: boolean
+  /** 是否已作用到真实悬浮窗（未创建时为 false，仅记录状态，创建时套用）。 */
+  applied?: boolean
+  target?: 'floating'
+  code?: string
+}
+
 export interface ShortcutListResult {
   items: ShortcutItem[]
 }
@@ -189,6 +206,8 @@ export interface IcpApi {
     openMain(): Promise<OkResult>
     setAlwaysOnTop(payload: SetAlwaysOnTopPayload): Promise<AlwaysOnTopResult>
     setOpacity(payload: SetOpacityPayload): Promise<OpacityResult>
+    /** TASK-092：悬浮窗点击穿透（仅悬浮窗；ignore=false 恢复鼠标交互）。 */
+    setIgnoreMouseEvents(payload: SetIgnoreMouseEventsPayload): Promise<IgnoreMouseEventsResult>
     /** TASK-052：订阅最大化状态变化（返回取消订阅函数）。 */
     onWindowMaximized(listener: (payload: WindowMaximizedPayload) => void): () => void
     /** TASK-048：同步主进程原生主题（system/light/dark）。 */

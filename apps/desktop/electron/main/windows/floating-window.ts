@@ -29,6 +29,8 @@ import { defaultFloatingBounds, nextToggleAction, sanitizeFloating } from './flo
 let floatingWindow: BrowserWindow | null = null
 let alwaysOnTop = true
 let opacity = FLOATING_OPACITY_DEFAULT
+/** TASK-092：点击穿透状态（仅悬浮窗；不持久化，重启/退出后恢复默认 false）。 */
+let ignoreMouseEvents = false
 
 
 function primaryWorkArea(): { x: number; y: number; width: number; height: number } {
@@ -98,6 +100,7 @@ export function createFloatingWindow(): BrowserWindow {
   if (alwaysOnTop) {
     floatingWindow.setAlwaysOnTop(true, 'floating')
   }
+  applyIgnoreMouseEvents(floatingWindow)
 
   // 加载悬浮窗路由（hash 模式）
   const devUrl = process.env.ELECTRON_RENDERER_URL
@@ -160,6 +163,7 @@ export function showFloatingWindow(): void {
     window.setAlwaysOnTop(true, 'floating')
   }
   window.setOpacity(opacity)
+  applyIgnoreMouseEvents(window)
   window.show()
   window.focus()
 }
@@ -203,6 +207,23 @@ export function setFloatingOpacity(value: number): number {
   return clamped
 }
 
+/**
+ * TASK-092：设置悬浮窗点击穿透（`setIgnoreMouseEvents`）。仅作用于悬浮窗、不作用于主窗口；
+ * `ignore=false` 恢复鼠标交互。窗口尚未创建时只记录状态，创建/显示时套用（返回是否已作用）。
+ */
+export function setFloatingIgnoreMouseEvents(ignore: boolean): boolean {
+  ignoreMouseEvents = ignore
+  if (!floatingWindowExists()) {
+    return false
+  }
+  applyIgnoreMouseEvents(floatingWindow!)
+  return true
+}
+
+function applyIgnoreMouseEvents(window: BrowserWindow): void {
+  window.setIgnoreMouseEvents(ignoreMouseEvents)
+}
+
 /** 应用退出前销毁悬浮窗（避免残留窗口）。 */
 export function destroyFloatingWindow(): void {
   if (!floatingWindowExists()) {
@@ -224,12 +245,14 @@ export function floatingWindowState(): {
   visible: boolean
   alwaysOnTop: boolean
   opacity: number
+  ignoreMouseEvents: boolean
 } {
   return {
     exists: floatingWindowExists(),
     visible: floatingWindowVisible(),
     alwaysOnTop,
     opacity,
+    ignoreMouseEvents,
   }
 }
 

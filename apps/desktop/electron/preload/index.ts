@@ -11,7 +11,9 @@ import {
   type OkResult,
   type OpacityResult,
   type OpenExternalPayload,
+  type IgnoreMouseEventsResult,
   type SetAlwaysOnTopPayload,
+  type SetIgnoreMouseEventsPayload,
   type SetOpacityPayload,
   type SetNativeThemePayload,
   type WindowMaximizedPayload,
@@ -60,6 +62,10 @@ const api: IcpApi = {
       ipcRenderer.invoke(IPC.windowSetAlwaysOnTop, payload),
     setOpacity: (payload: SetOpacityPayload): Promise<OpacityResult> =>
       ipcRenderer.invoke(IPC.windowSetOpacity, payload),
+    setIgnoreMouseEvents: (
+      payload: SetIgnoreMouseEventsPayload,
+    ): Promise<IgnoreMouseEventsResult> =>
+      ipcRenderer.invoke(IPC.windowSetIgnoreMouseEvents, payload),
     onWindowMaximized: (listener: (payload: WindowMaximizedPayload) => void): (() => void) =>
       subscribe<WindowMaximizedPayload>(IPC.windowMaximizedEvent, listener),
     setNativeTheme: (payload: SetNativeThemePayload): Promise<OkResult> =>

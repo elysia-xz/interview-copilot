@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
+import { computed, ref } from 'vue'
 
 import { SETTING_LIMITS, useSettingsStore } from '../../stores/settings'
 
@@ -32,6 +33,33 @@ const alwaysOnTop = computed({
     void applyAlwaysOnTop(value)
   },
 })
+
+/**
+ * TASK-092 技术验证：点击穿透开关（不持久化）。
+ * 开启后悬浮窗不再接收鼠标事件；用户需回到此设置页关闭以恢复（主窗口不受影响）。
+ */
+const ignoreMouseEvents = ref(false)
+const ignorePending = ref(false)
+
+async function onIgnoreMouseEvents(value: boolean | string | number | undefined): Promise<void> {
+  const next = value === true
+  ignorePending.value = true
+  try {
+    const result = await window.icp?.window?.setIgnoreMouseEvents?.({ ignore: next })
+    if (result && result.ok === false) {
+      ElMessage.warning('点击穿透设置被拒绝（参数无效）')
+      return
+    }
+    ignoreMouseEvents.value = next
+    if (result && result.applied === false) {
+      ElMessage.info('悬浮窗尚未打开：点击穿透将在悬浮窗创建时生效')
+    }
+  } catch {
+    ElMessage.warning('点击穿透设置失败（悬浮窗可能尚未打开）')
+  } finally {
+    ignorePending.value = false
+  }
+}
 
 async function applyOpacity(value: number): Promise<void> {
   try {
@@ -68,6 +96,20 @@ async function applyAlwaysOnTop(value: boolean): Promise<void> {
       <label class="settings-row__label">始终置顶</label>
       <el-switch v-model="alwaysOnTop" />
       <span class="settings-row__hint">仅作用于悬浮窗；主窗口不受影响</span>
+    </div>
+
+    <div class="settings-row" data-testid="floating-ignore-mouse-row">
+      <label class="settings-row__label">点击穿透（技术验证）</label>
+      <el-switch
+        :model-value="ignoreMouseEvents"
+        :loading="ignorePending"
+        data-testid="floating-ignore-mouse-switch"
+        @update:model-value="onIgnoreMouseEvents"
+      />
+      <span class="settings-row__hint">
+        开启后鼠标点击会穿过悬浮窗（只影响悬浮窗，不持久化）。请回到本设置关闭以恢复鼠标交互；
+        开启前也可用托盘「显示主窗口」返回。
+      </span>
     </div>
   </section>
 </template>

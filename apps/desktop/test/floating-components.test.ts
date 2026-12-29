@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /**
  * UT-FLOAT-002：悬浮窗子组件（TASK-044）。
@@ -23,6 +25,27 @@ const ButtonStub = defineComponent({
 })
 
 const components = { ElButton: ButtonStub }
+
+describe('UT-FLOAT-003 悬浮窗拖拽区（TASK-092）', () => {
+  it('工具栏是拖拽区（icp-drag），按钮与输入区是 no-drag；CSS 声明 -webkit-app-region', async () => {
+    const FloatingToolbar = (await import('../src/components/floating/FloatingToolbar.vue'))
+      .default
+    const toolbar = mount(FloatingToolbar, { global: { components } })
+    expect(toolbar.element.className).toContain('icp-drag')
+    const button = toolbar.find('button')
+    expect(button.exists()).toBe(true)
+    expect(button.classes()).toContain('icp-no-drag')
+
+    const FloatingInput = (await import('../src/components/floating/FloatingInput.vue')).default
+    const input = mount(FloatingInput, { props: { streaming: false }, global: { components } })
+    expect(input.classes()).toContain('icp-no-drag')
+
+    const css = readFileSync(join(__dirname, '../src/styles/tailwind.css'), 'utf-8')
+    expect(css).toMatch(/\.icp-drag\s*\{[^}]*-webkit-app-region:\s*drag/)
+    expect(css).toMatch(/\.icp-no-drag\s*\{[^}]*-webkit-app-region:\s*no-drag/)
+    // 真实鼠标拖动为 Windows 人工验收项（自动化不验证系统拖拽）
+  })
+})
 
 describe('UT-FLOAT-002 FloatingInput', () => {
   async function mountInput(props: { streaming?: boolean; disabled?: boolean } = {}) {

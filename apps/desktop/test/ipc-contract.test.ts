@@ -45,9 +45,16 @@ function extractSubscribedKeys(source: string): string[] {
 }
 
 describe('ipc channel contract', () => {
-  it('defines 17 invoke channels and 3 event channels', () => {
-    expect(INVOKE_CHANNELS).toHaveLength(17)
+  it('defines 18 invoke channels and 3 event channels', () => {
+    expect(INVOKE_CHANNELS).toHaveLength(18)
     expect(EVENT_CHANNELS).toHaveLength(3)
+  })
+
+  it('TASK-092：点击穿透通道在声明列表与 preload 白名单中', () => {
+    expect(INVOKE_CHANNELS).toContain(IPC.windowSetIgnoreMouseEvents)
+    expect(IPC.windowSetIgnoreMouseEvents).toBe('icp:window:set-ignore-mouse-events')
+    expect(preloadSource).toContain('IPC.windowSetIgnoreMouseEvents')
+    expect(preloadSource).toContain('setIgnoreMouseEvents:')
   })
 
   it('every invoke channel follows the icp:<domain>:<action> naming rule', () => {

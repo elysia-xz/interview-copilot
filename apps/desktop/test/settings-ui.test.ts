@@ -74,12 +74,25 @@ const components = {
 describe('UT-SETUI-001 悬浮窗设置即时预览', () => {
   const setOpacity = vi.fn(async () => ({ ok: true, opacity: 0.8 }))
   const setAlwaysOnTop = vi.fn(async () => ({ ok: true, enabled: true }))
+  const setIgnoreMouseEvents = vi.fn(async () => ({
+    ok: true,
+    ignore: true,
+    applied: true,
+    target: 'floating',
+  }))
 
   beforeEach(() => {
     setActivePinia(createPinia())
     setOpacity.mockClear()
     setAlwaysOnTop.mockClear()
-    vi.stubGlobal('icp', { window: { setOpacity, setAlwaysOnTop } })
+    setIgnoreMouseEvents.mockClear()
+    setIgnoreMouseEvents.mockImplementation(async () => ({
+      ok: true,
+      ignore: true,
+      applied: true,
+      target: 'floating',
+    }))
+    vi.stubGlobal('icp', { window: { setOpacity, setAlwaysOnTop, setIgnoreMouseEvents } })
   })
 
   afterEach(() => {
@@ -124,6 +137,37 @@ describe('UT-SETUI-001 悬浮窗设置即时预览', () => {
     await flushPromises()
 
     expect(elMessage.warning).toHaveBeenCalled()
+  })
+
+  it('TASK-092：切换点击穿透调用 setIgnoreMouseEvents 并支持恢复', async () => {
+    const wrapper = await mountFloating()
+    const toggle = wrapper.find('[data-testid="floating-ignore-mouse-switch"]')
+    expect(toggle.exists()).toBe(true)
+
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(setIgnoreMouseEvents).toHaveBeenLastCalledWith({ ignore: true })
+
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(setIgnoreMouseEvents).toHaveBeenLastCalledWith({ ignore: false })
+    // 不持久化为设置项（仅本次运行状态）
+    expect(Object.keys(window.localStorage)).toEqual([])
+  })
+
+  it('TASK-092：点击穿透 IPC 返回 applied:false 时提示悬浮窗尚未打开', async () => {
+    setIgnoreMouseEvents.mockResolvedValueOnce({
+      ok: true,
+      ignore: true,
+      applied: false,
+      target: 'floating',
+    } as never)
+    const wrapper = await mountFloating()
+    await wrapper.find('[data-testid="floating-ignore-mouse-switch"]').trigger('click')
+    await flushPromises()
+    expect(elMessage.info).toHaveBeenCalledWith(
+      '悬浮窗尚未打开：点击穿透将在悬浮窗创建时生效',
+    )
   })
 })
 

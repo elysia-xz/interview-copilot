@@ -202,7 +202,7 @@ apps/desktop/
 |---|---|---|
 | `main/index.ts` | `app.whenReady()` 前后编排：单实例锁、`app.setPath('userData')`、日志初始化、`registerIpcHandlers()`、CSP 注入、启动后端、创建窗口、注册快捷键与托盘；`before-quit` / `will-quit` / `second-instance` 事件 | 不直接写业务 SQL；不创建超过 §2.1 的窗口；不把令牌写入日志 |
 | `windows/main-window.ts` | 创建 1280×820 主窗口（`frame:false`、最小 1024×680）、`ready-to-show` 显示、标题固定、最小化/最大化/关闭行为、几何变化去抖保存 | 不调用 `setContentProtection`；不改标题为其他应用名 |
-| `windows/floating-window.ts` | 创建 520×420 悬浮窗（范围 380×260–900×720）、`frame:false`、`alwaysOnTop`、`skipTaskbar:false`、Esc 隐藏、关闭即隐藏、透明度/置顶应用 | 不设 `skipTaskbar:true`；不设鼠标穿透；不随前台应用改名/换图标 |
+| `windows/floating-window.ts` | 创建 520×420 悬浮窗（范围 380×260–900×720）、`frame:false`、`alwaysOnTop`、`skipTaskbar:false`、Esc 隐藏、关闭即隐藏、透明度/置顶应用 | 不设 `skipTaskbar:true`；V0.3 TASK-092 起提供**默认关闭、仅用户显式开启**的点击穿透开关（`setIgnoreMouseEvents`，不持久化，可从主窗口设置关闭恢复；不用于隐藏/规避）；不随前台应用改名/换图标 |
 | `windows/tray.ts` | 托盘图标、tooltip、菜单（显示主窗口 / 悬浮窗 / 打开数据目录 / 退出）、单击行为 | 不提供"隐藏到录屏不可见"类入口 |
 | `backend/java-process.ts` | 组装 `java -jar` 命令与环境变量、管道落盘、退出监控、崩溃恢复（3 次，2/5/10 s）、停止（admin/shutdown → 5 s → `taskkill /PID <pid> /T /F`） | 不用 `shell:true`；不把 `ICP_LOCAL_TOKEN` 放进命令行参数 |
 | `backend/port-picker.ts` | 在 `127.0.0.1` 上顺序探测 18765–18774，返回首个可用端口 | 不监听 `0.0.0.0`；不一次性随机端口 |
@@ -689,12 +689,15 @@ app.on('second-instance', () => {
 | `icp:window:open-main` | invoke | — | `{ok}` |
 | `icp:window:set-always-on-top` | invoke | `{enabled}` | `{ok, enabled, applied, target:'floating'}`（仅悬浮窗；未创建时 `applied:false`） |
 | `icp:window:set-opacity` | invoke | `{opacity}` | `{ok, opacity, applied, target:'floating'}`，范围 0.6–1.0（越界 clamp） |
+| `icp:window:set-ignore-mouse-events` | invoke | `{ignore: boolean}` | `{ok, ignore, applied, target:'floating'}`（**TASK-092 V0.3 技术验证**：仅悬浮窗点击穿透；未创建时 `applied:false` 并记录状态，创建/显示时套用；不持久化；非法入参 `{ok:false, code:'INVALID_ARGUMENT'}`） |
 | `icp:window:set-native-theme` | invoke | `{theme:'system'\|'light'\|'dark'}` | `{ok}`；只改 `nativeTheme.themeSource`（原生控件/滚动条），不影响页面内容 |
 | `icp:event:window-maximized` | event | — | `{maximized:boolean}`；主窗口最大化/还原时广播，用于标题栏图标同步 |
 | `icp:shortcut:list` | invoke | — | `{items:[{action,accelerator,registered}]}` |
 | `icp:shortcut:update` | invoke | `{action,accelerator}` | `{ok, conflict?:string}` |
 | `icp:event:shortcut-triggered` | event | — | `{action:'toggle_floating'\|'quick_send'}` |
 | `icp:clipboard:write-text` | invoke | `{text}` | `{ok}` |
+
+补充（V0.3 TASK-092 技术验证）：icp:window:set-ignore-mouse-events 是 V0.1 冻结基线 §5 表之外的新增 IPC，按 ARCHITECTURE.md §7.3「新增 IPC 通道」流程登记在本表（不改基线正文）；默认关闭、只能由用户从设置页「点击穿透（技术验证）」开关或经白名单 preload 方法 window.icp.window.setIgnoreMouseEvents({ignore}) 调用，仅作用于悬浮窗，ignore:false 恢复鼠标交互；不持久化，重启/销毁后默认关闭。
 
 补充说明（不引入新通道）：
 
@@ -832,6 +835,7 @@ preload 只做轻量类型守卫（`typeof input?.url === 'string'`），非法�
 | `icp:app:open-external` | `url` 为字符串且 ≤2048 字符；经 §12.3 白名单校验 |
 | `icp:window:set-always-on-top` | `enabled` 为 boolean；发起窗口必须是悬浮窗 |
 | `icp:window:set-opacity` | `opacity` 为 number 且 `0.6 <= opacity <= 1.0`；发起窗口必须是悬浮窗 |
+| `icp:window:set-ignore-mouse-events`（TASK-092） | `ignore` 必须为 boolean（其他类型/缺失返回 `{ok:false,code:'INVALID_ARGUMENT'}`，不抛异常）；只作用于悬浮窗；主窗口/悬浮窗的渲染层均可调用（设置页在主窗口） |
 | `icp:shortcut:update` | `action` ∈ `{toggle_floating, quick_send}`；`accelerator` 为字符串且能被 Electron 解析、包含至少一个修饰键 |
 | `icp:clipboard:write-text` | `text` 为字符串；长度上限 1 MB（防止渲染层误传巨大文本导致 IPC 序列化卡顿） |
 | 其余无参通道 | 不接收额外参数；忽略多余参数但记录 debug 日志 |

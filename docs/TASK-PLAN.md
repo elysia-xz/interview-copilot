@@ -3636,3 +3636,48 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **测试**：后端 726 passed、前端 486 passed、`typecheck` 通过、`verify` 8/8（`MAVEN_ARGS=-o`）。前端 bundle 合计 1891.9 KB / 1900 KB（接近预算上限，后续新增前端代码需注意）。
 - **未执行项**：本轮未跑 E2E；真实 STT/麦克风验证同前；未按维度计算进步曲线（按需求不虚构）。
 - **证据**：`TEST-REPORT-V0.1.md` 批次 85。
+---
+
+# 附录 C：V0.3 Epic — TASK-092 Electron 悬浮窗技术验证（2026-12-29）
+
+> 追加式：本节不改 V0.1 的 TASK-001～064 与 V0.2 的 TASK-065～091 任何记录；冻结基线 `_design-baseline.md` 未改。V0.3 方向（双模式 Training Mode + Copilot Mode、桌面体验优先）来自 2026-12-29 任务输入；本任务只做悬浮窗技术验证，不提前开发快捷键、系统音频采集、实时 AI 回答或完整双模式业务。
+
+## C.1 状态总表
+
+| 任务 | 名称 | 阶段 | 状态 |
+|---|---|---|---|
+| TASK-092 | Electron 悬浮窗技术验证（点击穿透开关与恢复 + 生命周期自动化验证） | V0.3 验证 | **自动化验证通过；Windows 人工验收待执行（不标 DONE）** |
+
+**统计**：TASK-092 = 自动化通过 / 人工验收待执行；不计入 V0.2 的 27 项。
+
+## C.2 TASK-092 完整任务卡
+
+- **任务 ID**：TASK-092
+- **任务名称**：Electron 悬浮窗技术验证（V0.3）
+- **需求描述**：在不破坏现有主窗口的前提下验证独立 BrowserWindow 悬浮窗：独立显示、alwaysOnTop、setOpacity、拖动、隐藏/恢复、setIgnoreMouseEvents 点击穿透及恢复、主窗口与悬浮窗独立生命周期、应用退出清理；不引入第三方依赖；不修改 Java 后端；不接真实 AI/麦克风。
+- **既有实现复用（V0.1 TASK-043/044/050/051/056）**：`electron/main/windows/floating-window.ts`（独立 frameless BrowserWindow、520×420、范围 380×260–900×720、skipTaskbar:false、默认 alwaysOnTop、关闭即隐藏 hide 不销毁、几何持久化 window-state.json、page-title-updated 固定标题「Interview Copilot — AI 辅助」、退出时 destroy）；`ipc/window.ts` 的 toggle-floating / set-always-on-top / set-opacity（现有）；`FloatingView.vue` / `FloatingToolbar.vue` / `FloatingInput.vue` / `FloatingLayout.vue`；`FloatingSettings.vue`（不透明度/置顶实时预览）；`main-window.ts` 主窗口；`index.ts` before-quit 清理。
+- **本次新增（缺失项）**：
+  - `packages/shared/src/ipc.ts`：`IPC.windowSetIgnoreMouseEvents = 'icp:window:set-ignore-mouse-events'`；加入 `INVOKE_CHANNELS`（17→18）；`SetIgnoreMouseEventsPayload{ignore:boolean}`、`IgnoreMouseEventsResult`、`IcpApi.window.setIgnoreMouseEvents`。
+  - `electron/preload/index.ts`：白名单方法 `setIgnoreMouseEvents(payload)` → `ipcRenderer.invoke(IPC.windowSetIgnoreMouseEvents, payload)`；不暴露 ipcRenderer/Node。
+  - `electron/main/windows/floating-window.ts`：新增模块级 `ignoreMouseEvents`（默认 false，不持久化）；`setFloatingIgnoreMouseEvents(ignore)`（仅悬浮窗；窗口未创建时只记录并返回 false；已创建则调用 `setIgnoreMouseEvents(ignore)` 并返回 true）；创建与 `showFloatingWindow()` 时套用；`floatingWindowState()` 增加 `ignoreMouseEvents`。
+  - `electron/main/ipc/window.ts`：handler 仅接受 `ignore: boolean`，否则返回 `{ok:false, code:'INVALID_ARGUMENT'}`（不抛异常）；成功 `{ok:true, ignore, applied, target:'floating'}`。不接收字符串命令、不接受路径/程序/参数，不扩大为系统命令执行。
+  - `src/components/settings/FloatingSettings.vue`：新增「点击穿透（技术验证）」`el-switch`（`data-testid="floating-ignore-mouse-switch"`）；调用新 IPC；`applied:false` 时提示「悬浮窗尚未打开：点击穿透将在悬浮窗创建时生效」；不写入设置项/localStorage。
+- **验收标准**：
+  - [x] 独立 BrowserWindow、主窗口与悬浮窗共存（既有 + E2E-WIN-001 / E2E-V03-001 / E2E-V03-002）
+  - [x] 多次 toggle 不重复生成；悬浮窗单实例（E2E-V03-001：4 次 toggle 始终 1 个 `#/floating` 窗口；UT-WIN-003 单实例）
+  - [x] alwaysOnTop / setOpacity 既有自动化（`FloatingSettings` 单测、E2E-FLOAT-003）**注**：全屏独占游戏占前台时 Windows 的 `isAlwaysOnTop()` 可返回 false（纯 Electron 探针复现），未作为失败依据；正常桌面下通过
+  - [x] 隐藏/恢复（E2E-V03-001 显示→隐藏→显示→隐藏；E2E-WIN-001；既有）
+  - [x] 拖动区静态验证：FloatingToolbar `icp-drag`、按钮/输入区 `icp-no-drag`、CSS `-webkit-app-region`（UT-FLOAT-003 + E2E-V03-001 computed style）；**真实鼠标拖动未自动化 → 人工验收**
+  - [x] 点击穿透切换：IPC 契约/校验/恢复（E2E-V03-002）、主进程状态套用（UT-WIN-003 3 例）、设置页开关（UT-SETUI-001 +2 例）；**真实鼠标点击穿过悬浮窗为 Windows 人工验收**
+  - [x] 主窗口关闭时的处理：关闭主窗口后悬浮窗存活、应用继续，从悬浮窗 `openMain` 可重建主窗口（E2E-V03-003）；无悬浮窗时 window-all-closed → app.quit（既有逻辑）
+  - [x] 应用退出清理：`before-quit` 销毁托盘/悬浮窗 → backend.stop → app.exit；E2E fixture `launched.close()` 断言无残留；E2E-PROC-001 强杀 Electron 主进程后 Java 经 `ICP_PARENT_PID` 守护退出（AUD-06）
+  - [x] IPC 权限边界：仅 boolean + 仅悬浮窗；preload 白名单与 `INVOKE_CHANNELS` 完全一致（ipc-contract 18 通道断言）
+  - [x] 现有 V0.2 测试不回归：`npm run verify` 8/8（后端 730 passed、前端 499 passed / 45 文件、typecheck 通过、bundle 1907 KB / 1910 KB）
+  - [ ] **Windows 人工验收（待执行）**：真实鼠标拖动、真实点击穿透与恢复、真实置顶/阴影/多显示器、主窗口关闭后的托盘行为等（步骤见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §7）
+- **自动化测试**：`floating-ignore-mouse.test.ts`（3，主进程状态）；`settings-ui.test.ts`（新增 2，点击穿透开关/未打开提示）；`floating-components.test.ts`（新增 1，拖拽区静态检查）；`ipc-contract.test.ts`（通道 17→18 + 新通道白名单断言）；E2E `floating-v03.spec.ts`（3 passed）。全量 E2E 结果见报告。
+- **冲突（已报告，未改基线/ADR）**：
+  1. 冻结基线 §5 的 IPC 表是 V0.1 表，不含新通道；按 `ARCHITECTURE.md` §7.3 新 IPC 流程增量登记到 `docs/ELECTRON.md`（不改基线正文）；既有先例：TASK-048 `windowSetNativeTheme`、TASK-052 `appOpenLogDir` 亦为基线表外通道。
+  2. 主窗口关闭语义文档相互冲突：`TASK-PLAN.md:2151`（TASK-047）与 `PRD FR-002 设计补充` 称「主窗口关闭=退出整机应用」；`ELECTRON.md:637/640` 称 `tray.enabled=true` 时关闭=隐藏、window-all-closed 不退出；**实际代码**是主窗口 close 直接销毁（无 preventDefault/hide）；若悬浮窗仍存在（隐藏或可见），window-all-closed 不触发 → 应用继续运行、悬浮窗存活，可通过悬浮窗「主窗口」按钮或托盘「显示主窗口」重建；若悬浮窗不存在，window-all-closed → app.quit。TASK-092 未改变此行为，仅用 E2E-V03-003 记录实际行为；需在后续任务由 Lead 决定统一哪份文档/行为。
+  3. `ELECTRON.md` §二层校验表写「set-always-on-top / set-opacity 发起窗口必须是悬浮窗」，但实际代码允许主窗口（设置页）调用；既有文档-实现偏差，未在 TASK-092 修改。
+- **未执行 / 限制**：真实 Windows 鼠标拖动与点击穿透人工验收未做（本任务不得标 DONE）；未做打包（0.2.0 未发布）；未改 Java 后端；未接真实 AI/STT/麦克风；未新增加速度快捷键；未实现完整双模式业务。
+- **证据**：`docs/reports/TASK-092-FLOATING-VALIDATION.md`；自动化命令与结果见该报告。

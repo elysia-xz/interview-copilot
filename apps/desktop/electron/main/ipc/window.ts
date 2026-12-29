@@ -5,6 +5,7 @@ import { IPC } from '@interview-copilot/shared'
 import {
   floatingWindowExists,
   setFloatingAlwaysOnTop,
+  setFloatingIgnoreMouseEvents,
   setFloatingOpacity,
   toggleFloatingWindow,
 } from '../windows/floating-window'
@@ -95,5 +96,15 @@ export function registerWindowIpc(): void {
       applied: floatingWindowExists(),
       target: 'floating',
     }
+  })
+
+  // TASK-092：点击穿透。只接受 boolean ignore；只作用于悬浮窗（主窗口不受影响）。
+  ipcMain.handle(IPC.windowSetIgnoreMouseEvents, (_event, payload: { ignore?: unknown }) => {
+    const ignore = payload?.ignore
+    if (typeof ignore !== 'boolean') {
+      return { ok: false, code: 'INVALID_ARGUMENT' }
+    }
+    const applied = setFloatingIgnoreMouseEvents(ignore)
+    return { ok: true, ignore, applied, target: 'floating' }
   })
 }
