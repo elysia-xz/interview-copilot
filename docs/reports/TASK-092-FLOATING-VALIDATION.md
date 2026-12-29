@@ -130,3 +130,23 @@
 - `docs/ELECTRON.md`（新 IPC 通道、说明与校验规则）
 - `docs/reports/TASK-092-FLOATING-VALIDATION.md`（本文件，新增）
 - `CHANGELOG.md`（Unreleased 的 TASK-092 技术验证条目）
+
+## 10. Windows 本机验收辅助执行记录（2026-12-29）
+
+> 环境：Windows（1920×1080、100% 缩放）；用当前构建（`627057a` 的 out/main + build/server）。
+
+**方法与限制（如实说明）**：本会话的 Computer Use 报告 `systemInput: false`（不能发送真实系统级鼠标/键盘输入）；计划先用记事本切前台，但 CUA 申请“记事本”访问时审批超时，未重试、未使用记事本。替代做法：用 Playwright 驱动应用 UI/IPC，加上一个**临时自建的 Windows Forms 顶层窗口**（位于 420,180 500×300）作为“其他应用窗口”切换前台；用只读 Win32 API（`GetWindowLongPtr` 的 `WS_EX_TOPMOST`/`WS_EX_TRANSPARENT`/`WS_EX_LAYERED`、`GetLayeredWindowAttributes`、`EnumWindows` 的 Z 序、`WindowFromPoint`）观察系统状态。脚本位于 `C:\icp-env\tmp\task092-manual-acceptance.cjs`、`win-inspect.ps1`、`task092-foreground-window.ps1`；结果 `C:\icp-env\tmp\task092-manual-result.json`（**20 PASS / 1 NOT_VERIFIED**）；截图 `task092-manual-shots\01-main.png`…`07-main-closed-floating.png`。
+> **不能替代物理鼠标的动作**：真实鼠标按住拖动窗口（Chromium 的 `-webkit-app-region: drag` 需要 OS 级输入）与真实点击/滚轮穿透；这两项仍标“待人工”。未使用 `SendInput`/脚本伪造系统输入。
+
+| 清单项 | 本轮结果 | 证据 |
+|---|---|---|
+| ① 悬浮窗创建与拖动 | **创建：PASS；拖动：NOT_VERIFIED；按钮/输入框不误触拖动：PASS** | `toggleFloating` → 窗口 `#/floating`，Win32 `Interview Copilot — AI 辅助` rect `1368,588–1904,1016`（Electron bounds 1376,588 520×420），`WS_EX_TOPMOST=true`。Playwright/CDP 在拖拽区（200,14）合成鼠标按下+移到（330,104）后 bounds **未变**（1376,588 520×420）→ CDP 合成事件无法替代真实拖动，保留人工项。输入框点击并填入「拖动/点击测试：输入框可用」成功且 bounds 不变；拖拽区按钮「主窗口」点击正常触发 `openMain`；E2E 已断言计算样式：toolbar=drag、button/input=no-drag |
+| ② 窗口置顶 | **PASS（其他顶层窗口切换前台后）** | 自建 WinForms 窗口（pid 39172，hwnd 591620）显示并成为前台（`GetForegroundWindow`）；Win32 Z 序：该前台窗口 z=21，悬浮窗 z=4 且 `WS_EX_TOPMOST=true`，主窗口 z=27 非 topmost → 悬浮窗压在前台普通窗口之上。未用记事本（见上） |
+| ③ 透明度 | **PASS** | 设置页 UI 聚焦滑块并按 8 次 ←：Electron `getOpacity()=0.76`，Win32 `GetLayeredWindowAttributes` alpha=193（≈0.76×255）；恢复后 opacity=0.92。截图 03/04 |
+| ④ 点击穿透 | **OS 命中测试 PASS；真实物理点击/滚动待人工** | 设置页「点击穿透（技术验证）」开关 → 悬浮窗 `WS_EX_TRANSPARENT=true`（layered、alpha 234）；同一屏幕点（1636,802）的 `WindowFromPoint` 由悬浮窗 hwnd 1902352 变为 Program Manager（桌面窗口，非悬浮窗）→ 系统命中测试已穿过悬浮窗。未发送真实物理点击与滚轮（systemInput=false）→ 按清单人工复核 |
+| ⑤ 点击穿透恢复 | **PASS** | 再次点设置开关 → `WS_EX_TRANSPARENT=false`；同一坐标 `WindowFromPoint` 回到悬浮窗 hwnd；截图 05 对应开启态设置 |
+| ⑥ 重启行为 | **PASS** | 开启穿透后 `app.close()` 正常退出（electron main 存活检查为 false）；用同一数据目录重启 → 新建悬浮窗 `WS_EX_TRANSPARENT=false`，`WindowFromPoint` 命中悬浮窗外层 hwnd；说明未持久化、重启恢复默认关闭 |
+| ⑦ 主窗口关闭 | **PASS（主窗口标题栏 ✕ → 悬浮窗存活 → 从悬浮窗重新打开主窗口）** | 点主窗口标题栏关闭按钮后：Electron main 仍存活、窗口列表仅剩 `#/floating`（visible）；点悬浮窗「主窗口」→ 主窗口 URL 回到 `#/` 且两窗口同时存在。托盘「显示主窗口」走同一个 `focusMainWindow()`（未实际点托盘菜单，系统输入不可用） |
+| ⑧ 应用退出清理 | **PASS（调用与托盘退出相同的 `app.quit()` 处理路径）** | 退出前本应用 electron PIDs：33988,39296,48912,52040,55128；退出后为空；java pid 39388 已不存在；后端端口不再监听。**未实际点托盘图标**（systemInput=false）；托盘「退出」菜单项的实现是 `app.quit()`，本次调用同一入口 |
+
+**其他记录**：测试用临时 provider「TASK-092 验收测试供应商」在退出前通过 `DELETE /providers/{id}` 清理（PASS），临时数据目录已删除；测试结束后前台已回到 DSH 窗口，无本应用残留进程。**本机验收中观测到既有 UI 问题**：悬浮窗截图同时出现两条顶栏（`FloatingLayout` 自带 header + `FloatingView` 内 `FloatingToolbar`，详见 §8 风险 5）。**结论**：TASK-092 仍**不标 DONE**——真实鼠标拖动、真实点击/滚轮穿透两项人工验收未完成；其余 7 项有自动化/Win32 证据（其中①的创建与按钮/输入交互、④的 OS 命中测试已通过）。`task092-manual-result.json` 内 `drag-mouse-cdp` 为 NOT_VERIFIED。

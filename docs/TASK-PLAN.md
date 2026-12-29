@@ -3646,9 +3646,9 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 任务 | 名称 | 阶段 | 状态 |
 |---|---|---|---|
-| TASK-092 | Electron 悬浮窗技术验证（点击穿透开关与恢复 + 生命周期自动化验证） | V0.3 验证 | **自动化验证通过；Windows 人工验收待执行（不标 DONE）** |
+| TASK-092 | Electron 悬浮窗技术验证（点击穿透开关与恢复 + 生命周期自动化验证） | V0.3 验证 | **自动化验证通过；Windows 本机验收辅助 20 PASS / 1 NOT_VERIFIED；真实鼠标拖动与真实点击/滚动穿透待人工（不标 DONE）** |
 
-**统计**：TASK-092 = 自动化通过 / 人工验收待执行；不计入 V0.2 的 27 项。
+**统计**：TASK-092 = 自动化通过 / 本机验收辅助 20 PASS / 1 NOT_VERIFIED（真实鼠标拖动与真实点击滚动穿透待人工）；不计入 V0.2 的 27 项。
 
 ## C.2 TASK-092 完整任务卡
 
@@ -3673,11 +3673,11 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [x] 应用退出清理：`before-quit` 销毁托盘/悬浮窗 → backend.stop → app.exit；E2E fixture `launched.close()` 断言无残留；E2E-PROC-001 强杀 Electron 主进程后 Java 经 `ICP_PARENT_PID` 守护退出（AUD-06）
   - [x] IPC 权限边界：仅 boolean + 仅悬浮窗；preload 白名单与 `INVOKE_CHANNELS` 完全一致（ipc-contract 18 通道断言）
   - [x] 现有 V0.2 测试不回归：`npm run verify` 8/8（后端 730 passed、前端 499 passed / 45 文件、typecheck 通过、bundle 1907 KB / 1910 KB）
-  - [ ] **Windows 人工验收（待执行）**：真实鼠标拖动、真实点击穿透与恢复、真实置顶/阴影/多显示器、主窗口关闭后的托盘行为等（步骤见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §7）
+  - [ ] **Windows 人工验收（部分执行，2026-12-29）**：报告 §10 记录 20 PASS / 1 NOT_VERIFIED（创建/置顶/透明度/点击穿透 OS 命中测试/恢复/重启/主窗口关闭/退出清理等由自动化+Win32 只读探针验证）；**真实鼠标拖动、真实物理点击/滚轮穿透未完成，待人工**（步骤见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §7/§10）
 - **自动化测试**：`floating-ignore-mouse.test.ts`（3，主进程状态）；`settings-ui.test.ts`（新增 2，点击穿透开关/未打开提示）；`floating-components.test.ts`（新增 1，拖拽区静态检查）；`ipc-contract.test.ts`（通道 17→18 + 新通道白名单断言）；E2E `floating-v03.spec.ts`（3 passed）。全量 E2E 结果见报告。
 - **冲突（已报告，未改基线/ADR）**：
   1. 冻结基线 §5 的 IPC 表是 V0.1 表，不含新通道；按 `ARCHITECTURE.md` §7.3 新 IPC 流程增量登记到 `docs/ELECTRON.md`（不改基线正文）；既有先例：TASK-048 `windowSetNativeTheme`、TASK-052 `appOpenLogDir` 亦为基线表外通道。
   2. 主窗口关闭语义文档相互冲突：`TASK-PLAN.md:2151`（TASK-047）与 `PRD FR-002 设计补充` 称「主窗口关闭=退出整机应用」；`ELECTRON.md:637/640` 称 `tray.enabled=true` 时关闭=隐藏、window-all-closed 不退出；**实际代码**是主窗口 close 直接销毁（无 preventDefault/hide）；若悬浮窗仍存在（隐藏或可见），window-all-closed 不触发 → 应用继续运行、悬浮窗存活，可通过悬浮窗「主窗口」按钮或托盘「显示主窗口」重建；若悬浮窗不存在，window-all-closed → app.quit。TASK-092 未改变此行为，仅用 E2E-V03-003 记录实际行为；需在后续任务由 Lead 决定统一哪份文档/行为。
   3. `ELECTRON.md` §二层校验表写「set-always-on-top / set-opacity 发起窗口必须是悬浮窗」，但实际代码允许主窗口（设置页）调用；既有文档-实现偏差，未在 TASK-092 修改。
-- **未执行 / 限制**：真实 Windows 鼠标拖动与点击穿透人工验收未做（本任务不得标 DONE）；未做打包（0.2.0 未发布）；未改 Java 后端；未接真实 AI/STT/麦克风；未新增加速度快捷键；未实现完整双模式业务。
+- **未执行 / 限制**：真实 Windows 系统级鼠标拖动、真实物理点击/滚轮穿透未做（systemInput=false；本任务不得标 DONE；其余本机验收辅助记录见报告 §10）；未做打包（0.2.0 未发布）；未改 Java 后端；未接真实 AI/STT/麦克风；未新增加速度快捷键；未实现完整双模式业务。
 - **证据**：`docs/reports/TASK-092-FLOATING-VALIDATION.md`；自动化命令与结果见该报告。

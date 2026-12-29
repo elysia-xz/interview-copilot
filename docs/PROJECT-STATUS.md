@@ -253,9 +253,9 @@ Sprint 3（TASK-043～056）：悬浮窗多窗口管理、全局快捷键、窗�
 |---|---|
 | 方向 | 双模式（Training Mode 模拟面试 + Copilot Mode 实时辅助）；首要突破点：桌面体验；技术栈 Electron + Vue 3 + TypeScript、Java 21 + Spring Boot 不变 |
 | 版本 | 未定（代码版本仍 0.1.0；V0.2 未发布，STT D10/真实麦克风待验收） |
-| 进度 | **TASK-092 Electron 悬浮窗技术验证：自动化通过；Windows 人工验收待执行（不标 DONE）** |
+| 进度 | **TASK-092 Electron 悬浮窗技术验证：自动化通过；Windows 本机验收辅助 20 PASS / 1 NOT_VERIFIED（2026-12-29）；真实鼠标拖动与真实点击/滚动穿透待人工（不标 DONE）** |
 | 已落地 | 复用既有独立悬浮窗（BrowserWindow、alwaysOnTop、setOpacity、拖拽 CSS region、关闭即隐藏/隐藏恢复、几何持久化、退出清理）；本次新增**点击穿透**：`ICP.windowSetIgnoreMouseEvents`（`icp:window:set-ignore-mouse-events`，boolean 校验、仅悬浮窗、默认关闭、不持久化、可从主窗口设置恢复）+ preload 白名单 + `FloatingSettings` 开关；`floatingWindowState()` 带 `ignoreMouseEvents`；创建/显示时套用。无 Java 后端改动、无新依赖/迁移 |
 | 验证 | `npm run verify` **8/8**（后端 **730 passed**、前端 **499 passed / 45 文件**、typecheck 通过、bundle **1907 KB / 1910 KB**）；`floating-ignore-mouse.test.ts` 3、`settings-ui` +2、`floating-components` +1、`ipc-contract` 通道 17→18；E2E `floating-v03.spec.ts` **3 passed**；全量 E2E **42 passed / 1 skipped（6.1m）**（第一次 41 passed/1 failed/1 skipped 为既有的 `history-settings` HIST-001 偶发 `AI_STREAM_INTERRUPTED`，隔离重跑 2/2 通过，非本次改动引入） |
-| 待人工验收 | 真实 Windows 鼠标拖动、真实点击穿透与恢复、真实置顶/透明度视觉、任务栏/托盘/关闭主窗口行为（步骤见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §7）→ 完成后才可标 TASK-092 DONE |
+| 待人工验收 | 2026-12-29 已用自动化 + Win32 只读探针执行大部分清单（20 PASS / 1 NOT_VERIFIED，详见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §10）：置顶（其他顶层窗口前台）、透明度 0.76/alpha 193、点击穿透 WS_EX_TRANSPARENT + WindowFromPoint、恢复、重启默认关、主窗口关闭后重建、退出清理 PASS；**真实鼠标拖动、真实物理点击/滚轮穿透仍待人工** → 完成后才可标 TASK-092 DONE |
 | 文档冲突（未改基线/ADR） | （1）新 IPC 不在 V0.1 冻结基线 §5 表 → 按 ARCHITECTURE §7.3 在 `docs/ELECTRON.md` 增量登记（先例：TASK-048/052 新通道）；（2）主窗口关闭语义：PRD FR-002/TASK-PLAN:2151 说退出整机，ELECTRON.md:637/640 说托盘时隐藏不退出；实际代码销毁主窗口、有悬浮窗时应用继续（E2E-V03-003 验证）；TASK-092 未改行为；（3）ELECTRON.md 说 set-always-on-top/set-opacity 发起窗口必须悬浮窗，实际设置页（主窗口）可调用——既有文档偏差；（4）V0.1 ELECTRON.md「不设鼠标穿透」→ TASK-092 默认关闭、用户显式开启的验证开关 |
 | 下一步 | 执行 TASK-092 Windows 人工验收并记录；若通过再标 DONE/WIP。V0.3 正式功能开工前需 Lead 用 ADR 统一主窗口关闭语义，并关注 bundle 余量仅约 3 KB。V0.2 发布外部验收（STT D10 / 真实麦克风）仍待用户 |
