@@ -3701,3 +3701,37 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 - **验收标准**：新动作在单测/集成/E2E 与 Windows 人工清单中均可验证；`INVOKE_CHANNELS`/`EVENT_CHANNELS` 与 preload 白名单一致（新 IPC 更新 `ipc-contract.test.ts`）；冲突/非法/重复不写设置；退出注销全部动作；`npm run verify` 与全量 E2E 通过；人工结果归档（未执行不得写通过）。
 - **明确不在本任务**：实时 AI 回答、音频采集、OCR、键鼠注入、隐藏/规避、完整 Copilot Mode 业务；主窗口关闭语义代码实现（ADR-027 批准后独立任务）、双顶栏统一 UI（建议独立小任务）。
 - **风险**：默认快捷键可能在用户机器上与其它应用冲突（必须用现有冲突 UI 暴露与回退）；新增设置键需 V11 迁移；当前 bundle 合计 1907/1910 KB（余 3 KB），新增 UI 前必须先评估/优化，不得默认提高上限（审查报告 §4）。
+
+---
+
+# 附录 D：V0.3 — TASK-096-A 本地实时 STT 技术验证（第一阶段，2026-12-29）
+
+> 状态：**STAGE-1 REVIEW PENDING（第一阶段检查报告已提交，等待审核）**。完整报告：`docs/reports/TASK-096-A-LOCAL-STT-VALIDATION.md`。
+> 编号：`git grep -n -i 'task-096\|096-a\|local-stt' HEAD` 当前 0 命中；原有 TASK-096 记录在当前仓库缺失，本任务按用户给定名称 **TASK-096-A** 登记（不改动任何已有编号）；编号归属待 Lead 确认。
+
+| 任务 | 名称 | 阶段 | 状态 |
+|---|---|---|---|
+| TASK-096-A | 本地实时 STT 技术验证（sherpa-onnx Windows CPU Sidecar） | V0.3 技术验证 | **STAGE-1 REVIEW PENDING**：检查/研究/选型完成；模型下载、安装、真实麦克风识别、性能、离线验证均 NOT TESTED |
+
+## D.1 第一阶段结论（只读检查 + 官方研究，未安装、未运行）
+
+- 环境：Windows 11（10.0.26300）x64；i7-12700H（14C/20T）、16 GB RAM；RTX 3060 Laptop（驱动 591.86）但**无 CUDA Toolkit**；Python 3.11.9 + venv；pip 列表中没有 sherpa-onnx / onnxruntime / websockets / sounddevice；C: 余 16.5 GB。
+- 官方：`k2-fsa/sherpa-onnx` master `46cd86d3a925ef7b6e7acad0a12832d5f933615b`，软件版本 **v2.0.4**（2026-12-09），**Apache-2.0**；PyPI `sherpa-onnx 2.0.4` / `sherpa-onnx-core` / `sherpa-onnx-bin` 均 Apache-2.0 声明；CPU wheel 支持 Windows x64 + Python 3.11；官方 CPU 安装方式 `pip install sherpa-onnx sherpa-onnx-bin`。
+- 首选候选：**`csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20`** 流式双语模型（HF sha `98590b7e…`，release 归档 487.6 MiB，Apache-2.0 声明于转换仓库、上游 `pfluo` 模型卡与 README）。
+- 备选（未首选，许可证来源待核实）：`…streaming-zipformer-zh-int8-2025-06-30`（126.5 MiB，Apache-2.0 声明，但上游 `yuekai/…` gated 且无 license 元数据）。
+- **关键风险**：官方 `python-api-examples/streaming_server.py` 的 `websockets.serve(..., host="", port=port)` 默认监听**所有网卡**，不符合 Sidecar 只监听回环的要求；阶段 2 必须用仅绑定 `127.0.0.1` 的临时副本并用连接表验证。官方 server 消息 `{"text","segment"}` 无显式 `is_final` 字段，需要定义并记录判断方式。
+- **架构冲突**：ADR-025（V0.2）排除 WebSocket/全双工与本地模型；本任务方向（独立 Python Sidecar + 本机 WebSocket + 本地 sherpa-onnx 流式模型）与其冲突 → 新增 ADR（建议 ADR-028）由 Lead 批准；本轮未改旧 ADR/基线。
+- **GPU：NOT VALIDATED**（有硬件、无 CUDA Toolkit、未运行）；**Phase 1 未下载模型/wheel、未安装依赖、未用真实麦克风、未运行推理**。
+
+## D.2 第二阶段（等待审核批准后才执行；本轮 NOT RUN）
+
+1. 独立临时目录 `C:\icp-env\tmp\task096a\` + `py -3.11 -m venv`；venv 内 `pip install --no-cache-dir sherpa-onnx==2.0.4 sherpa-onnx-bin==2.0.4 sherpa-onnx-core==2.0.4 websockets sounddevice`；`pip freeze`、许可证清单。
+2. 下载官方模型 release、SHA256、解压到临时目录；不写入仓库/正式数据目录。
+3. 临时 loopback-only Sidecar（仅把 host 改为 `127.0.0.1`，记录 diff）；CPU 显式 `--provider cpu`；确认 `Get-NetTCPConnection` 仅监听 127.0.0.1。
+4. 真实麦克风（用户本人）中文、中英混合、技术术语、正常/较快语速、短停顿、长句、连续多轮、异常恢复；记录原始 JSON 消息序列与时间戳。
+5. 性能：首个 Partial 延迟、Final 延迟、RTF、CPU、内存、模型加载时间、连续运行稳定性、模型/依赖实际大小；未测量不填数。
+6. 离线验证：断网后启动/识别/检查无外联；若不能安全断网则 NOT TESTED。
+7. GPU 如需验证，另行报告安装 CUDA 版 wheel 的必要性并获批准。
+8. 只写临时验证报告与临时文件；**不改生产代码/依赖/数据库/正式 STT Adapter/启动流程**。
+
+**审核需确认**：是否批准阶段 2 的模型下载、venv 安装与运行；是否接受首选模型与 Apache-2.0 初筛；是否允许使用真实麦克风（用户本人参与）；关于“记录实际音频”与“不持久化原始音频”的取舍（报告 §8 建议默认不存音频文件，经另行批准才可短期保存并删除）；是否新增 ADR-028；TASK-096-A 编号归属。
