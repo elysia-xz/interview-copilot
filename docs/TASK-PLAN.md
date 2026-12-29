@@ -3646,9 +3646,10 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
 
 | 任务 | 名称 | 阶段 | 状态 |
 |---|---|---|---|
-| TASK-092 | Electron 悬浮窗技术验证（点击穿透开关与恢复 + 生命周期自动化验证） | V0.3 验证 | **自动化验证通过；Windows 本机验收辅助 20 PASS / 1 NOT_VERIFIED；真实鼠标拖动与真实点击/滚动穿透待人工（不标 DONE）** |
+| TASK-092 | Electron 悬浮窗技术验证（点击穿透开关与恢复 + 生命周期自动化验证） | V0.3 验证 | **DONE（2026-12-29）** — 自动化验证通过；用户本人 2026-12-29 确认完成 Windows 人工验收（本机辅助 20 PASS / 1 NOT_VERIFIED；用户未提供逐项细节/截图，待补） |
+| TASK-093 | 全局快捷键与辅助状态增强（悬浮窗显隐 / 点击穿透恢复 / 暂停恢复辅助 / 冲突检测与自定义） | V0.3 | **草案（未开工；待评审/Lead 决策）** |
 
-**统计**：TASK-092 = 自动化通过 / 本机验收辅助 20 PASS / 1 NOT_VERIFIED（真实鼠标拖动与真实点击滚动穿透待人工）；不计入 V0.2 的 27 项。
+**统计**：TASK-092 = DONE（2026-12-29，自动化通过 + 用户确认人工验收完成；逐项人工证据待补）；TASK-093 = 草案（未开工、待评审）；不计入 V0.2 的 27 项。
 
 ## C.2 TASK-092 完整任务卡
 
@@ -3673,11 +3674,30 @@ TASK-001(1d) → TASK-003(0.5d) → TASK-005(1d) → TASK-006(1d) → TASK-007(1
   - [x] 应用退出清理：`before-quit` 销毁托盘/悬浮窗 → backend.stop → app.exit；E2E fixture `launched.close()` 断言无残留；E2E-PROC-001 强杀 Electron 主进程后 Java 经 `ICP_PARENT_PID` 守护退出（AUD-06）
   - [x] IPC 权限边界：仅 boolean + 仅悬浮窗；preload 白名单与 `INVOKE_CHANNELS` 完全一致（ipc-contract 18 通道断言）
   - [x] 现有 V0.2 测试不回归：`npm run verify` 8/8（后端 730 passed、前端 499 passed / 45 文件、typecheck 通过、bundle 1907 KB / 1910 KB）
-  - [ ] **Windows 人工验收（部分执行，2026-12-29）**：报告 §10 记录 20 PASS / 1 NOT_VERIFIED（创建/置顶/透明度/点击穿透 OS 命中测试/恢复/重启/主窗口关闭/退出清理等由自动化+Win32 只读探针验证）；**真实鼠标拖动、真实物理点击/滚轮穿透未完成，待人工**（步骤见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §7/§10）
+  - [x] **Windows 人工验收（2026-12-29，用户本人完成）**：用户明确确认「Windows 人工验收已由用户完成」→ 归档于报告 §11，据此关闭 TASK-092；**用户未提供逐项结果/环境/截图（待补）**。另本会话自动化 + Win32 只读探针记录 20 PASS / 1 NOT_VERIFIED（报告 §10；真实鼠标拖动/点击穿透由用户人工完成覆盖该 NOT_VERIFIED 项）
 - **自动化测试**：`floating-ignore-mouse.test.ts`（3，主进程状态）；`settings-ui.test.ts`（新增 2，点击穿透开关/未打开提示）；`floating-components.test.ts`（新增 1，拖拽区静态检查）；`ipc-contract.test.ts`（通道 17→18 + 新通道白名单断言）；E2E `floating-v03.spec.ts`（3 passed）。全量 E2E 结果见报告。
 - **冲突（已报告，未改基线/ADR）**：
   1. 冻结基线 §5 的 IPC 表是 V0.1 表，不含新通道；按 `ARCHITECTURE.md` §7.3 新 IPC 流程增量登记到 `docs/ELECTRON.md`（不改基线正文）；既有先例：TASK-048 `windowSetNativeTheme`、TASK-052 `appOpenLogDir` 亦为基线表外通道。
   2. 主窗口关闭语义文档相互冲突：`TASK-PLAN.md:2151`（TASK-047）与 `PRD FR-002 设计补充` 称「主窗口关闭=退出整机应用」；`ELECTRON.md:637/640` 称 `tray.enabled=true` 时关闭=隐藏、window-all-closed 不退出；**实际代码**是主窗口 close 直接销毁（无 preventDefault/hide）；若悬浮窗仍存在（隐藏或可见），window-all-closed 不触发 → 应用继续运行、悬浮窗存活，可通过悬浮窗「主窗口」按钮或托盘「显示主窗口」重建；若悬浮窗不存在，window-all-closed → app.quit。TASK-092 未改变此行为，仅用 E2E-V03-003 记录实际行为；需在后续任务由 Lead 决定统一哪份文档/行为。
-  3. `ELECTRON.md` §二层校验表写「set-always-on-top / set-opacity 发起窗口必须是悬浮窗」，但实际代码允许主窗口（设置页）调用；既有文档-实现偏差，未在 TASK-092 修改。
-- **未执行 / 限制**：真实 Windows 系统级鼠标拖动、真实物理点击/滚轮穿透未做（systemInput=false；本任务不得标 DONE；其余本机验收辅助记录见报告 §10）；未做打包（0.2.0 未发布）；未改 Java 后端；未接真实 AI/STT/麦克风；未新增加速度快捷键；未实现完整双模式业务。
+  3. `ELECTRON.md` §二层校验表写「set-always-on-top / set-opacity 发起窗口必须是悬浮窗」，但实际代码允许主窗口（设置页）调用；既有文档-实现偏差，已在 2026-12-29 工程审查中修正文档（见 `docs/reports/V0.3-ENGINEERING-AUDIT-2026-12-29.md`）。
+- **未执行 / 限制（TASK-092 结项时）**：本会话因 systemInput=false 未执行真实系统级鼠标拖动、真实物理点击/滚轮穿透；该两项已由用户本人 2026-12-29 确认完成（报告 §11；逐项细节未提供，待补）；其余本机验收辅助记录见报告 §10；未做打包（0.2.0 未发布）；未改 Java 后端；未接真实 AI/STT/麦克风；未新增加速度快捷键；未实现完整双模式业务。
 - **证据**：`docs/reports/TASK-092-FLOATING-VALIDATION.md`；自动化命令与结果见该报告。
+## C.3 TASK-093 任务卡草案（2026-12-29，未开工、待评审）
+
+> **状态：草案，不实施。** 编号检查：`TASK-093` 在 TASK-PLAN/PROJECT-STATUS/reports 检索为 0 处占用（下一个可用编号）。设计全文与证据见 `docs/reports/V0.3-ENGINEERING-AUDIT-2026-12-29.md` §9；此处登记范围以便评审。
+> 依赖：TASK-043（悬浮窗）、TASK-044（floating UI）、TASK-045（globalShortcut）、TASK-046（录制/校验）、TASK-047（托盘）、TASK-048/052（IPC 登记先例）、TASK-092（已 DONE）；如涉及主窗口关闭/隐藏后的恢复路径，另需 Lead 批准 ADR-027。不实现实时 AI、音频采集、OCR、键鼠注入、隐藏/规避。
+
+- **任务 ID**：TASK-093
+- **任务名称**：全局快捷键与辅助状态增强（悬浮窗显隐 / 点击穿透恢复 / 暂停恢复辅助 / 冲突检测与自定义）
+- **需求描述**：扩展现有 globalShortcut 动作注册表（当前硬编码 `toggle_floating`、`quick_send`），新增：
+  1. 保留 `toggle_floating` 显隐悬浮窗（既有）。
+  2. 新增 `restore_interaction`（“恢复悬浮窗交互”）：`setFloatingIgnoreMouseEvents(false)`，悬浮窗存在时显示并聚焦；托盘菜单新增对应可发现项；建议默认 `CommandOrControl+Alt+R`（需实机验证冲突，可自定义）。新增只读状态查询 IPC（如 `icp:window:get-floating-state`，含 ignoreMouseEvents/exists/visible 等）与状态变更事件（或等价的挂载时查询），修复主窗口重开后设置页开关与主进程实际穿透状态不同步的问题。
+  3. 新增 `toggle_assist_pause`（“暂停/恢复辅助”）：主进程唯一 `assistPaused` 状态；托盘“暂停辅助/恢复辅助”动态项、悬浮窗统一 header 的可见“已暂停辅助”标识（双顶栏统一见审查报告 §7）、`icp:event:assist-state` 广播；本任务无音频/推理管线，只建立状态、可见指示和未来采集/推理的 gate，**不实现实时 AI/音频**。
+  4. 冲突检测：继续使用 `validateAccelerator` + `globalShortcut.register` 失败返回 `{ok:false, reason:'conflict', conflict}` 的流程；同应用两动作抢同一组合键也必须判冲突；失败保留原注册、不写设置、UI 可见冲突；非法 accelerator 返回 `reason:'invalid'`。
+  5. 用户自定义：`ShortcutSettings.vue` 的 `ACTIONS` 不再硬编码两项；新增设置键（建议 `ui.shortcut.restoreInteraction`、`ui.shortcut.toggleAssistPause`），同步 `SettingKeys`/`SettingValidator`/前端 `SETTING_DEFAULTS`/`SHORTCUT_SETTING_KEYS`/`SHORTCUT_LABELS`/`accelerator.ts`/`ipc.ts` 的 `ShortcutAction`，并新增 **V11 迁移**；录制/Esc 取消/恢复默认/保存回滚沿用现有流程。
+  6. 注销与退出清理：`disposeShortcuts()`/`before-quit` 覆盖所有动作（不再只是两个动作的循环）；退出后无按键占用；重启按设置重新注册；`list()` 返回实际注册状态（含 `registered:false` 的冲突状态）。
+  7. 托盘状态同步：`tray.ts` 目前只在创建时 `setContextMenu` 一次；状态变化（快捷键/设置页/悬浮窗点击穿透变化）时重建/更新菜单；新增项不引入任何隐藏/伪装能力。
+  8. Windows 实际运行验收（人工）：其他应用焦点时全局键触发；冲突提示与原键回退；自定义→重启保持；穿透开启+主窗口关闭（含 `tray.enabled=false`）→恢复快捷键可恢复悬浮窗交互；暂停状态在主窗口/悬浮窗/托盘一致且可见；退出后按键已释放。
+- **验收标准**：新动作在单测/集成/E2E 与 Windows 人工清单中均可验证；`INVOKE_CHANNELS`/`EVENT_CHANNELS` 与 preload 白名单一致（新 IPC 更新 `ipc-contract.test.ts`）；冲突/非法/重复不写设置；退出注销全部动作；`npm run verify` 与全量 E2E 通过；人工结果归档（未执行不得写通过）。
+- **明确不在本任务**：实时 AI 回答、音频采集、OCR、键鼠注入、隐藏/规避、完整 Copilot Mode 业务；主窗口关闭语义代码实现（ADR-027 批准后独立任务）、双顶栏统一 UI（建议独立小任务）。
+- **风险**：默认快捷键可能在用户机器上与其它应用冲突（必须用现有冲突 UI 暴露与回退）；新增设置键需 V11 迁移；当前 bundle 合计 1907/1910 KB（余 3 KB），新增 UI 前必须先评估/优化，不得默认提高上限（审查报告 §4）。

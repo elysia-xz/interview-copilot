@@ -17,7 +17,7 @@
 
 ### Added（新增）
 
-- **V0.3 技术验证：Electron 悬浮窗点击穿透与生命周期（TASK-092，2026-12-29，未发布、人工验收待执行）**：新增受限 IPC icp:window:set-ignore-mouse-events（boolean 入参、仅悬浮窗、默认关闭、不持久化）、preload 白名单 window.icp.window.setIgnoreMouseEvents 与设置页「点击穿透（技术验证）」开关；窗口创建/显示时套用；ignore:false 恢复鼠标交互。新增主进程状态单测 3、界面/拖拽区/IPC 契约单测 4 与 E2E loating-v03.spec.ts 3（单实例+隐藏恢复、点击穿透契约、主窗口关闭后悬浮窗存活并可重建主窗口）。真实鼠标拖动、真实系统级点击穿透与置顶为 Windows 人工验收项（见 docs/reports/TASK-092-FLOATING-VALIDATION.md）。无 Java 后端改动、无新依赖。
+- **V0.3 技术验证：Electron 悬浮窗点击穿透与生命周期（TASK-092，2026-12-29 自动化 + 用户确认人工验收完成；仍属未发布）**：新增受限 IPC icp:window:set-ignore-mouse-events（boolean 入参、仅悬浮窗、默认关闭、不持久化）、preload 白名单 window.icp.window.setIgnoreMouseEvents 与设置页「点击穿透（技术验证）」开关；窗口创建/显示时套用；ignore:false 恢复鼠标交互。新增主进程状态单测 3、界面/拖拽区/IPC 契约单测 4 与 E2E `floating-v03.spec.ts` 3（单实例+隐藏恢复、点击穿透契约、主窗口关闭后悬浮窗存活并可重建主窗口）。2026-12-29 用户本人确认完成 Windows 人工验收（逐项细节待补）；见 `docs/reports/TASK-092-FLOATING-VALIDATION.md` §11。无 Java 后端改动、无新依赖。
 
 - **V0.2 实现增量文档（AUD-04，2026-12-26）**：新增 `docs/V0.2-IMPLEMENTATION.md`，汇总 V0.2 的迁移 V3～V10、新表/列、全部新 API 与错误码、设置/系统属性、前端路由与组件、STT 隐私边界。11 份 V0.1 交付文档（API/DATABASE/SECURITY/ARCHITECTURE/PRD/ELECTRON/DEVELOPMENT/DEPLOYMENT/AI-INTEGRATION/ER-DIAGRAM/TEST-PLAN）顶部加「V0.2 增量」指引；README 与 `使用说明.txt` 标注 V0.2 未发布。冻结基线 `_design-baseline.md` 未改。
 - **STT 语音供应商设置界面（AUD-02 / 2026-12-26）**：设置页新增「STT 语音供应商」区（`SttProviderSettings.vue`）：列表只显示 Key 是否已配置与末 4 位、新增/编辑（code 创建后只读、Key 留空不覆盖）/测试连通/启用停用/删除（确认后调用 DELETE，凭据与供应商一并清理）；测试只调用 `/stt/providers/{id}/test`（上游 `GET /models`，不上传音频、不产生转写费用）；保存后立即清除表单中的明文 Key。复用既有 `/stt/providers` API，无新增后端接口。
@@ -66,7 +66,6 @@
 
 ### Added（新增）
 
-- **V0.3 技术验证：Electron 悬浮窗点击穿透与生命周期（TASK-092，2026-12-29，未发布、人工验收待执行）**：新增受限 IPC icp:window:set-ignore-mouse-events（boolean 入参、仅悬浮窗、默认关闭、不持久化）、preload 白名单 window.icp.window.setIgnoreMouseEvents 与设置页「点击穿透（技术验证）」开关；窗口创建/显示时套用；ignore:false 恢复鼠标交互。新增主进程状态单测 3、界面/拖拽区/IPC 契约单测 4 与 E2E loating-v03.spec.ts 3（单实例+隐藏恢复、点击穿透契约、主窗口关闭后悬浮窗存活并可重建主窗口）。真实鼠标拖动、真实系统级点击穿透与置顶为 Windows 人工验收项（见 docs/reports/TASK-092-FLOATING-VALIDATION.md）。无 Java 后端改动、无新依赖。
 
 **桌面与窗口**
 - 主窗口（自绘标题栏、最小化/最大化/关闭、双击标题栏切换、最大化状态事件同步）

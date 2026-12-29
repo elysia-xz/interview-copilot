@@ -641,7 +641,9 @@ sequenceDiagram
 | 系统关机 / 注销 | Electron 收到退出信号，尽力执行 `admin/shutdown`；超时由 OS 结束进程，允许 Java 被强杀（不阻塞关机） |
 | 主进程崩溃 | 无法保证优雅退出；下次启动时由 `single instance` 与端口占用自检（见 §15）保证可用性，安装包冒烟需覆盖 |
 
-> 设计补充：`tray.enabled`（默认 `true`，基线 §6.2 的默认设置项）决定托盘是否存在与"关闭主窗口"的语义。V0.1 不在 UI 暴露关闭托盘的开关，避免用户误关闭后找不到后台服务；该设置仅作为配置项存在，读取失败时按 `true` 处理。
+> 设计补充：`tray.enabled`（默认 `true`，基线 §6.2 的默认设置项）决定托盘是否存在与"关闭主窗口"的语义。该设置已在设置页「托盘与隐私 → 启用系统托盘」暴露（`TraySettings.vue`；修改后保存、重启生效）；读取失败时按 `true` 处理。
+
+> **已知冲突（2026-12-29 审查，待 ADR 决策）**：上表「主窗口关闭按钮」「window-all-closed」与 PRD FR-002（关闭主窗口=退出应用、不实现关闭到托盘）、TASK-PLAN.md TASK-047 及当前代码不一致；实际代码为主窗口 close 仅持久化几何后销毁，window-all-closed 直接 pp.quit()（有悬浮窗时因仍有窗口不会触发）。在 Lead 批准 ADR 前，不把本节作为现行行为依据；见 docs/reports/V0.3-ENGINEERING-AUDIT-2026-12-29.md §2。
 
 ### 6.3 单实例二次启动行为
 
@@ -833,8 +835,8 @@ preload 只做轻量类型守卫（`typeof input?.url === 'string'`），非法�
 | 通道 | 校验规则 |
 |---|---|
 | `icp:app:open-external` | `url` 为字符串且 ≤2048 字符；经 §12.3 白名单校验 |
-| `icp:window:set-always-on-top` | `enabled` 为 boolean；发起窗口必须是悬浮窗 |
-| `icp:window:set-opacity` | `opacity` 为 number 且 `0.6 <= opacity <= 1.0`；发起窗口必须是悬浮窗 |
+| `icp:window:set-always-on-top` | `enabled` 为 boolean（兼容旧字段 `value` 的 boolean）；**不限制发起窗口**（主窗口设置页 `FloatingSettings.vue` 与悬浮窗渲染层均可调用），只作用于悬浮窗；非法参数返回 `{ok:false, code:'INVALID_ARGUMENT'}` |
+| `icp:window:set-opacity` | `opacity` 必须为 number（兼容旧字段 `value`）；**不限制发起窗口**（主窗口设置页与悬浮窗均可调用），只作用于悬浮窗；主进程按 0.6–1.0 clamp（NaN/Infinity 回退默认 0.92）；非 number 返回 `{ok:false, code:'INVALID_ARGUMENT'}` |
 | `icp:window:set-ignore-mouse-events`（TASK-092） | `ignore` 必须为 boolean（其他类型/缺失返回 `{ok:false,code:'INVALID_ARGUMENT'}`，不抛异常）；只作用于悬浮窗；主窗口/悬浮窗的渲染层均可调用（设置页在主窗口） |
 | `icp:shortcut:update` | `action` ∈ `{toggle_floating, quick_send}`；`accelerator` 为字符串且能被 Electron 解析、包含至少一个修饰键 |
 | `icp:clipboard:write-text` | `text` 为字符串；长度上限 1 MB（防止渲染层误传巨大文本导致 IPC 序列化卡顿） |
@@ -977,7 +979,7 @@ function assertTrustedSender(event: IpcMainInvokeEvent): void {
 - 透明度：`win.setOpacity(opacity)`（Windows 支持）；设置变更持久化到 `ui.floating.opacity`；越界值拒绝（§7.3）；
 - Esc 隐藏：主进程在悬浮窗 `webContents.on('before-input-event')` 中拦截 `key === 'Escape'` → `hide()`，避免依赖渲染层焦点状态；
 - 关闭即隐藏：`win.on('close', e => { if (!isQuitting) { e.preventDefault(); win.hide(); } })`；
-- 不设鼠标穿透（`setIgnoreMouseEvents` 禁止）、不设 `skipTaskbar:true`、不进入全屏、不设置 `setVisibleOnAllWorkspaces`（Windows 无意义且易与"幽灵窗口"混淆）。
+- 默认不启用鼠标穿透；**V0.3 TASK-092 起**仅允许通过用户显式开关（默认关闭、不持久化、`ignore:false` 可恢复）调用 `setIgnoreMouseEvents` 实现悬浮窗点击穿透（见 §7 的 `icp:window:set-ignore-mouse-events`；不用于隐藏/规避）。不设 `skipTaskbar:true`、不进入全屏、不设置 `setVisibleOnAllWorkspaces`（Windows 无意义且易与"幽灵窗口"混淆）。
 
 > 设计补充：悬浮窗默认位置为主显示器 `workArea` 右下角、距边缘 24 px；首次创建时若 `window-state.json` 无记录则使用该位置，并立即持久化。悬浮窗最小化按钮不提供（避免"最小化后找不到"的感知问题），仅提供"隐藏"与"关闭即隐藏"。
 
@@ -1052,7 +1054,7 @@ applySecurityHardening(win);   // §12.2：setWindowOpenHandler / will-navigate 
 | 红线 | 工程禁令 | 检查方式 |
 |---|---|---|
 | 不得规避录屏/共享检测 | **禁止**任何位置调用 `win.setContentProtection(...)`（两个窗口都不允许）；禁止通过 `setAlwaysOnTop` + 透明/穿透组合制造"录屏不可见"效果 | `rg "setContentProtection" apps/desktop` 必须无结果 |
-| 不得对录屏/共享隐藏窗口 | 禁止 `setIgnoreMouseEvents`、禁止 `setVisibleOnAllWorkspaces` 隐藏语义、禁止 `win.setSkipTaskbar(true)`（悬浮窗必须 `false`）、禁止隐藏主窗口进程（不写"无进程/无窗口"类逻辑） | 代码评审 + `rg "setSkipTaskbar\\s*\\(\\s*true" apps/desktop` 必须无结果 |
+| 不得对录屏/共享隐藏窗口 | 禁止用 `setIgnoreMouseEvents` 隐藏/规避录屏或隐藏窗口（**唯一例外**：TASK-092 的用户显式、默认关闭、可恢复的悬浮窗点击穿透，见 §8.2 与 `icp:window:set-ignore-mouse-events`；不持久化、不得用于隐藏）、禁止 `setVisibleOnAllWorkspaces` 隐藏语义、禁止 `win.setSkipTaskbar(true)`（悬浮窗必须 `false`）、禁止隐藏主窗口进程（不写"无进程/无窗口"类逻辑） | 代码评审 + `rg "setSkipTaskbar\\s*\\(\\s*true" apps/desktop` 必须无结果 |
 | 不得伪装窗口 | 窗口标题固定为 `Interview Copilot` / `Interview Copilot 悬浮助手`；`page-title-updated` 一律 `preventDefault()`；托盘图标、任务栏图标使用本项目图标；**禁止**随前台应用改名、换图标、伪装成会议/IDE/浏览器 | 代码评审 + 标题常量单测 |
 | 窗口标题与图标常显 | 主窗口、悬浮窗均设置 `title` 与图标；悬浮窗 `skipTaskbar:false` 使任务栏可见；自绘标题栏常显产品名；悬浮窗内容区顶部常显"AI 辅助"标识 | 手工验收 + 截图比对 |
 | 悬浮窗始终可被用户感知 | 不提供"幽灵模式"；透明度下限 0.6；`alwaysOnTop` 可被用户关闭；隐藏只能由用户主动操作（Esc/快捷键/关闭）；不得在后台自动隐藏或自动出现遮挡 | 设置页 + 手工验收 |
@@ -1063,8 +1065,8 @@ applySecurityHardening(win);   // §12.2：setWindowOpenHandler / will-navigate 
 代码评审检查命令（写入 PR 模板）：
 
 ```powershell
-rg -n "setContentProtection|setIgnoreMouseEvents|setVisibleOnAllWorkspaces|desktopCapturer|robotjs|nut\.js|SendInput" apps/desktop
-# 期望：无输出
+rg -n "setContentProtection|setVisibleOnAllWorkspaces|desktopCapturer|robotjs|nut\.js|SendInput" apps/desktop
+# 期望：无输出；setIgnoreMouseEvents 单独核对：仅允许 TASK-092 点击穿透链路（floating-window.ts / ipc/window.ts / preload/index.ts / shared/ipc.ts / FloatingSettings.vue 与对应测试），不得用于隐藏/规避录屏
 ```
 
 补充说明：
@@ -1578,7 +1580,7 @@ Interview Copilot 0.1.0（按用户安装）
 - [ ] 主进程、preload、渲染进程职责与 §2.1 一致；V0.1 未创建 `utilityProcess`。
 - [ ] 两个窗口的 `webPreferences` 均包含 `contextIsolation:true`、`nodeIntegration:false`、`sandbox:true`、`webviewTag:false`、`webSecurity:true`。
 - [ ] preload 仅暴露 §7 表内方法；`rg "ipcRenderer" apps/desktop/electron/preload` 无直接暴露。
-- [ ] `rg "setContentProtection|setIgnoreMouseEvents|setVisibleOnAllWorkspaces|desktopCapturer|robotjs|nut\\.js" apps/desktop` 无结果。
+- [ ] `rg "setContentProtection|setVisibleOnAllWorkspaces|desktopCapturer|robotjs|nut\\.js" apps/desktop` 无结果；`setIgnoreMouseEvents` 仅出现在 TASK-092 的默认关闭、用户可控、可恢复的点击穿透链路，未用于隐藏或规避录屏。
 - [ ] 生产 `devTools:false`、不提供调试协议入口（fuses 按 SECURITY §3.3 建议配置，§12.5、§16.1）；CSP 注入为 §12.4 的 `CSP_PROD` 字符串。
 - [ ] `setWindowOpenHandler` 一律 deny；`will-navigate` 仅放行应用自身 origin；外链仅 http/https 且拒绝回环。
 - [ ] 权限请求全部拒绝；未使用危险命令行开关。
